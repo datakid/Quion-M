@@ -1,0 +1,582 @@
+{
+  "power_query_editor": {
+    "description": "Standalone Power Query Editor UI model (core Power Query authoring experience without Excel or Power BI host wrappers)",
+    "window_layout": {
+      "title_bar": [
+        "Editor Title",
+        "Window Controls"
+      ],
+      "ribbon": {
+        "tabs": [
+          "File",
+          "Home",
+          "Transform",
+          "Add Column",
+          "View",
+          "Tools",
+          "Help"
+        ],
+        "home": {
+          "new_query": [
+            "New Source",
+            "Recent Sources",
+            "Enter Data",
+            "Blank Query"
+          ],
+          "data_sources": [
+            "Data Source Settings"
+          ],
+          "manage_queries": [
+            "Refresh Preview",
+            "Properties",
+            "Advanced Editor",
+            "Manage"
+          ],
+          "manage_columns": [
+            "Choose Columns",
+            "Go to Column",
+            "Remove Columns",
+            "Keep Columns",
+            "Remove Other Columns"
+          ],
+          "reduce_rows": [
+            "Keep Rows",
+            "Remove Rows",
+            "Keep Top Rows",
+            "Keep Bottom Rows",
+            "Keep Range of Rows",
+            "Keep Duplicates",
+            "Keep Errors",
+            "Remove Top Rows",
+            "Remove Bottom Rows",
+            "Remove Alternate Rows",
+            "Remove Duplicates",
+            "Remove Blank Rows",
+            "Remove Errors"
+          ],
+          "sort": [
+            "Sort Ascending",
+            "Sort Descending"
+          ],
+          "transform": [
+            "Split Column",
+            "Group By",
+            "Data Type",
+            "Detect Data Type",
+            "Use First Row as Headers",
+            "Replace Values",
+            "Fill",
+            "Pivot Column",
+            "Unpivot Columns"
+          ],
+          "combine": [
+            "Merge Queries",
+            "Merge Queries as New",
+            "Append Queries",
+            "Append Queries as New",
+            "Combine Files"
+          ],
+          "parameters": [
+            "Manage Parameters"
+          ]
+        },
+        "transform": {
+          "table": [
+            "Group By",
+            "Use First Row as Headers",
+            "Use Headers as First Row",
+            "Transpose",
+            "Reverse Rows",
+            "Count Rows"
+          ],
+          "any_column": [
+            "Data Type",
+            "Detect Data Type",
+            "Rename",
+            "Replace Values",
+            "Fill",
+            "Pivot Column",
+            "Unpivot Columns",
+            "Unpivot Other Columns",
+            "Move",
+            "Convert to List"
+          ],
+          "text_column": {
+            "format": [
+              "Lowercase",
+              "UPPERCASE",
+              "Capitalize Each Word",
+              "Trim",
+              "Clean",
+              "Add Prefix",
+              "Add Suffix"
+            ],
+            "extract": [
+              "Length",
+              "First Characters",
+              "Last Characters",
+              "Range",
+              "Text Before Delimiter",
+              "Text After Delimiter",
+              "Text Between Delimiters"
+            ],
+            "parse": [
+              "JSON",
+              "XML"
+            ]
+          },
+          "number_column": {
+            "statistics": [
+              "Sum",
+              "Average",
+              "Median",
+              "Minimum",
+              "Maximum",
+              "Standard Deviation",
+              "Count Values",
+              "Count Distinct Values"
+            ],
+            "standard": [
+              "Add",
+              "Subtract",
+              "Multiply",
+              "Divide",
+              "Integer-Divide",
+              "Modulo",
+              "Percentage",
+              "Percentage Of"
+            ],
+            "rounding": [
+              "Round",
+              "Round Down",
+              "Round Up"
+            ],
+            "scientific": [
+              "Power",
+              "Square Root",
+              "Absolute Value",
+              "Logarithm",
+              "Base-10 Logarithm",
+              "Exponent",
+              "Trigonometric"
+            ],
+            "information": [
+              "Is Even",
+              "Is Odd",
+              "Sign"
+            ]
+          },
+          "date_time_column": {
+            "date": [
+              "Date Only",
+              "Year",
+              "Start of Year",
+              "End of Year",
+              "Month",
+              "Start of Month",
+              "End of Month",
+              "Days in Month",
+              "Name of Month",
+              "Quarter",
+              "Start of Quarter",
+              "End of Quarter",
+              "Week",
+              "Start of Week",
+              "End of Week",
+              "Week of Year",
+              "Week of Month",
+              "Day",
+              "Start of Day",
+              "Day of Week",
+              "Name of Day",
+              "Day of Year",
+              "Age"
+            ],
+            "time": [
+              "Time Only",
+              "Hour",
+              "Minute",
+              "Second"
+            ],
+            "duration": [
+              "Total Days",
+              "Total Hours",
+              "Total Minutes",
+              "Total Seconds"
+            ]
+          },
+          "structured_column": [
+            "Expand",
+            "Aggregate",
+            "Extract Values"
+          ]
+        },
+        "add_column": {
+          "general": [
+            "Column From Examples",
+            "Custom Column",
+            "Invoke Custom Function",
+            "Duplicate Column"
+          ],
+          "text": [
+            "Length",
+            "First Characters",
+            "Last Characters",
+            "Range",
+            "Text Before Delimiter",
+            "Text After Delimiter",
+            "Text Between Delimiters"
+          ],
+          "number": [
+            "Statistics",
+            "Standard",
+            "Scientific",
+            "Rounding",
+            "Information"
+          ],
+          "date_time": [
+            "Date",
+            "Time",
+            "Duration"
+          ],
+          "structured_column": [
+            "Expand",
+            "Aggregate"
+          ],
+          "index_column": [
+            "From 0",
+            "From 1",
+            "Custom"
+          ],
+          "conditional_column": [
+            "Conditional Column"
+          ],
+          "custom": [
+            "Custom Column"
+          ]
+        },
+        "view": {
+          "layout": [
+            "Formula Bar",
+            "Query Settings",
+            "Queries Pane",
+            "Go to Column"
+          ],
+          "data_preview": [
+            "Column Quality",
+            "Column Distribution",
+            "Column Profile",
+            "Show Monospaced",
+            "Show Whitespace"
+          ],
+          "profiling_scope": [
+            "Top 1000 Rows",
+            "Entire Dataset"
+          ],
+          "advanced": [
+            "Advanced Editor",
+            "Query Dependencies"
+          ]
+        },
+        "tools": {
+          "diagnostics": [
+            "Start Diagnostics",
+            "Stop Diagnostics",
+            "Diagnose Step"
+          ]
+        },
+        "help": [
+          "Documentation",
+          "Support",
+          "Community",
+          "About"
+        ]
+      },
+      "queries_pane": {
+        "dock": "Left",
+        "controls": [
+          "Collapse/Expand Pane",
+          "Search Queries",
+          "Query List",
+          "Query Groups",
+          "Expand/Collapse Group",
+          "Selected Query Indicator"
+        ],
+        "actions": [
+          "Select",
+          "Create",
+          "Rename",
+          "Duplicate",
+          "Reference",
+          "Delete",
+          "Group",
+          "Move to Group",
+          "Drag and Drop"
+        ],
+        "context_menu": [
+          "New Query",
+          "New Parameter",
+          "New Group",
+          "Rename",
+          "Duplicate",
+          "Reference",
+          "Delete",
+          "Move To Group",
+          "Properties",
+          "Merge Queries",
+          "Append Queries",
+          "Advanced Editor"
+        ]
+      },
+      "data_preview": {
+        "dock": "Center",
+        "grid_elements": [
+          "Table Selector",
+          "Column Headers",
+          "Data Type Icons",
+          "Column Quality Bar",
+          "Column Distribution Chart",
+          "Filter Triggers",
+          "Sort Triggers",
+          "Row Index Column",
+          "Cell Grid",
+          "Structured Value Links (Table/List/Record)",
+          "Horizontal & Vertical Scrollbars"
+        ],
+        "column_profile_pane": [
+          "Column Statistics Summary",
+          "Value Distribution Histogram"
+        ],
+        "filter_menu": {
+          "common": [
+            "Select All",
+            "Remove Empty",
+            "Search Values",
+            "Load More",
+            "OK",
+            "Cancel"
+          ],
+          "text": [
+            "Equals",
+            "Does Not Equal",
+            "Begins With",
+            "Does Not Begin With",
+            "Ends With",
+            "Does Not End With",
+            "Contains",
+            "Does Not Contain",
+            "Is Empty",
+            "Is Not Empty"
+          ],
+          "number": [
+            "Equals",
+            "Does Not Equal",
+            "Greater Than",
+            "Greater Than or Equal To",
+            "Less Than",
+            "Less Than or Equal To",
+            "Between",
+            "Top N",
+            "Above Average",
+            "Below Average"
+          ],
+          "date": [
+            "Equals",
+            "Before",
+            "After",
+            "Between",
+            "In the Previous",
+            "In the Current",
+            "In the Next",
+            "Year",
+            "Quarter",
+            "Month",
+            "Week",
+            "Day"
+          ]
+        }
+      },
+      "query_settings": {
+        "dock": "Right",
+        "properties": [
+          "Query Name",
+          "Query Description"
+        ],
+        "applied_steps": [
+          "Step Sequence",
+          "Active Step Selection",
+          "Step Gear/Settings Trigger",
+          "Step Warning Indicator",
+          "Step Error Indicator"
+        ],
+        "step_context_menu": [
+          "Edit Settings",
+          "Rename",
+          "Delete",
+          "Delete Until End",
+          "Insert Step After",
+          "Move Up",
+          "Move Down",
+          "View Native Query"
+        ]
+      },
+      "formula_bar": {
+        "dock": "Top of Data Preview",
+        "controls": [
+          "Expand/Collapse Formula Bar",
+          "Cancel Edit",
+          "Commit/Apply Formula",
+          "M Formula Editor Input"
+        ]
+      },
+      "status_bar": [
+        "Preview Status / Query Folding Indicator",
+        "Execution / Evaluation Details",
+        "Column Count",
+        "Row Count",
+        "View Switchers"
+      ]
+    },
+    "dialogs_and_modals": {
+      "get_data": [
+        "Choose Data Source",
+        "Connection Settings",
+        "Authentication",
+        "Credentials",
+        "Privacy Levels",
+        "Navigator (Object Tree, Preview, Transform Data)"
+      ],
+      "data_source_settings": [
+        "Global Permissions",
+        "Current File Permissions",
+        "Edit Permissions",
+        "Clear Permissions",
+        "Change Credentials",
+        "Change Privacy Level"
+      ],
+      "manage_parameters": [
+        "New Parameter",
+        "Name",
+        "Description",
+        "Required",
+        "Type",
+        "Suggested Values",
+        "Current Value"
+      ],
+      "custom_column": [
+        "New Column Name",
+        "Custom Column Formula",
+        "Available Columns List",
+        "Available Functions / Constants",
+        "Syntax & Error Status"
+      ],
+      "conditional_column": [
+        "New Column Name",
+        "If / Else If Clauses (Column, Operator, Value/Column, Output)",
+        "Add Clause",
+        "Else Output"
+      ],
+      "column_from_examples": [
+        "From All Columns / From Selection",
+        "Example Cells",
+        "Inferred Output Preview",
+        "Done / Cancel"
+      ],
+      "split_column": [
+        "By Delimiter",
+        "By Number of Characters",
+        "By Positions",
+        "By Lowercase to Uppercase",
+        "By Digit to Non-Digit",
+        "Split Direction (Columns / Rows)",
+        "Delimiter Position (Left-most, Right-most, Each Occurrence)"
+      ],
+      "group_by": [
+        "Basic / Advanced Mode",
+        "Group By Columns",
+        "Aggregations (New Column Name, Operation, Column)",
+        "Add Aggregation"
+      ],
+      "merge_queries": [
+        "Primary Table & Columns",
+        "Secondary Table & Columns",
+        "Join Kind (Left Outer, Right Outer, Full Outer, Inner, Left Anti, Right Anti)",
+        "Use Fuzzy Matching (Similarity Threshold, Ignore Case, Match By Combining Text Parts, Transformation Table)"
+      ],
+      "append_queries": [
+        "Two Tables / Three or More Tables",
+        "Primary & Secondary Table / Tables List"
+      ],
+      "pivot_column": [
+        "Values Column",
+        "Advanced Options (Aggregate Function)"
+      ],
+      "replace_values": [
+        "Value to Find",
+        "Replace With",
+        "Advanced Options (Match Entire Cell Contents, Replace Using Special Characters)"
+      ],
+      "change_type": [
+        "Any",
+        "Binary",
+        "Logical",
+        "Text",
+        "Date",
+        "DateTime",
+        "DateTimeZone",
+        "Time",
+        "Duration",
+        "Decimal Number",
+        "Fixed Decimal Number",
+        "Whole Number",
+        "Percentage",
+        "Using Locale"
+      ],
+      "combine_files": [
+        "Sample File Selector",
+        "Transform Sample File Query",
+        "Generated Helper Queries & Parameter",
+        "Combined Output Preview"
+      ],
+      "advanced_editor": [
+        "M Script Text Area",
+        "Syntax Check / Token Highlighting",
+        "Done",
+        "Cancel"
+      ]
+    },
+    "context_menus": {
+      "column_header": [
+        "Copy",
+        "Remove",
+        "Remove Other Columns",
+        "Duplicate Column",
+        "Rename",
+        "Change Type",
+        "Replace Values",
+        "Fill (Down / Up)",
+        "Split Column",
+        "Group By",
+        "Move (Left, Right, To Beginning, To End)",
+        "Unpivot Columns",
+        "Unpivot Other Columns",
+        "Drill Down"
+      ],
+      "cell": [
+        "Copy",
+        "Drill Down",
+        "Replace Values",
+        "Extract",
+        "Filter by Selected Value",
+        "Filter by Excluding Selected Value"
+      ],
+      "table_corner": [
+        "Copy Table",
+        "Use First Row as Headers",
+        "Transpose",
+        "Reverse Rows",
+        "Count Rows"
+      ]
+    }
+  }
+}

@@ -1,0 +1,32 @@
+function selectGrid(el,e){let i=+el.dataset.col,k=grid.c[i],x=$('#grid').scrollLeft;if(e.shiftKey)sel=grid.c.slice(Math.min(i,active),Math.max(i,active)+1);else if(e.ctrlKey||e.metaKey){sel=sel.includes(k)&&sel.length>1?sel.filter(x=>x!==k):unique([...sel,k]);i=grid.c.indexOf(sel.at(-1))}else if(e.type!=='contextmenu'||!sel.includes(k))sel=[k];active=i;cellRow=+(el.closest('tr').dataset.r||0);if(view['Column Profile'])draw();else{all('[data-col]').forEach(n=>n.classList.toggle('sel',sel.includes(grid.c[n.dataset.col])));$('.focus')?.classList.remove('focus');if(el.tagName==='TD')el.classList.add('focus')}$('#grid').scrollLeft=x}
+function chooseStep(i){step=i;$('#grid').scrollTop=0;render()}
+document.addEventListener('click',e=>{let el=e.target;if(el.closest('#menu')||!q)return;menu.hidden=true;let b=el.closest('[data-a]'),a=b?.dataset.a,insert=el.closest('[data-insert]'),queryRow=el.closest('[data-query]'),stepRow=el.closest('[data-step]'),head=el.closest('[data-col]'),group=el.closest('[data-group]');try{
+ if(insert){let t=$('article textarea');t.setRangeText(insert.dataset.insert,t.selectionStart,t.selectionEnd,'end');t.focus();return}
+ if(dialog.open&&a)dialog.close()
+ if(group){let g=group.dataset.group;hiddenGroups.has(g)?hiddenGroups.delete(g):hiddenGroups.add(g);return queries()}
+ let anchor=b?.getBoundingClientRect();if(queryRow){if(+queryRow.dataset.query!==project.index)openQuery(+queryRow.dataset.query);if(small&&!a){view['Queries Pane']=false;queries()}}
+ if(stepRow&&+stepRow.dataset.step!==step)chooseStep(+stepRow.dataset.step)
+ if(head&&!el.closest('.resize'))selectGrid(head,e)
+ if(a)act(a,anchor)
+ }catch(err){notify(err.message)}})
+document.addEventListener('contextmenu',e=>{let el=e.target,r=el.closest('[data-query]'),s=el.closest('[data-step]'),h=el.closest('[data-col]'),point={left:e.clientX,bottom:e.clientY};if(!r&&!s&&!h)return;e.preventDefault();if(r){openQuery(+r.dataset.query);return act('Query Menu',point)}if(s){chooseStep(+s.dataset.step);return popup(['Edit Step','Rename Step','Insert Step','Move Up','Move Down','Delete Step','Delete Until End','Diagnose Step'],point)}selectGrid(h,e);popup(h.tagName==='TH'?['Copy Column','Rename Column','Data Type','Duplicate Column','Remove Selected Columns','Remove Other Columns','-','Replace Values','Fill','Split Column','Group By','Move Column','Unpivot Columns','Expand']:['Copy Cell','Drill Down','Replace Values','Keep Value','Exclude Value'],point)})
+document.addEventListener('dblclick',e=>{if(e.target.closest('th[data-col]')&&!e.target.closest('button'))act('Rename Column');if(e.target.closest('td[data-col]')){let v=grid.r[cellRow][col()];modal(col(),'<pre>'+esc(v&&typeof v==='object'?JSON.stringify(v,null,2):display(v))+'</pre>')}})
+document.addEventListener('keydown',e=>{if(e.key==='Escape')menu.hidden=true;if(dialog.open||!q||e.target.matches('textarea,input,select'))return;if((e.ctrlKey||e.metaKey)&&['z','y','s'].includes(e.key.toLowerCase())){e.preventDefault();act(({z:e.shiftKey?'Redo':'Undo',y:'Redo',s:'Download Project'})[e.key.toLowerCase()])}})
+$('#grid').onpointerdown=e=>{if(!e.target.matches('.resize'))return;e.preventDefault();let th=e.target.closest('th'),i=+th.dataset.col,x=e.clientX,w=th.offsetWidth;document.onpointermove=ev=>{widths[q.name+'|'+grid.c[i]]=Math.max(105,w+ev.clientX-x);draw()};document.onpointerup=()=>{document.onpointermove=document.onpointerup=null}}
+$('#queries').ondragstart=e=>{let n=e.target.closest('[data-query]');if(n)e.dataTransfer.setData('text/quion',n.dataset.query)}
+$('#queries').ondragover=e=>e.preventDefault()
+$('#queries').ondrop=e=>{e.preventDefault();let n=e.dataTransfer.getData('text/quion'),g=e.target.closest('[data-group]'),target=e.target.closest('[data-query]');if(n===''||(!g&&!target))return;checkpoint();let qs=project.queries,item=qs[n];item.group=g?g.dataset.group:qs[target.dataset.query].group;if(target){qs.splice(+n,1);qs.splice(+target.dataset.query,0,item)}project.index=qs.indexOf(q);render(true)}
+window.addEventListener('resize',()=>{menu.hidden=true;if(small!==(innerWidth<=960)){small=!small;view['Queries Pane']=view['Query Settings']=!small;if(q)render()}startRow=-1;rows()})
+window.addEventListener('error',e=>notify(e.message))
+function runChecks(){
+ let results=[],test=(name,fn)=>{try{if(!fn())fail('Unexpected result');results.push('✓ '+name)}catch(e){results.push('Failed: '+name+' · '+e.message)}},calc=code=>evaluate({steps:steps(code)}),data='#table({"Product", "Amount"}, {{"A", 12}, {"B", 6}, {"A", 3}})'
+ test('Row filter and calculation',()=>calc(`let Source = ${data}, #"Kept Rows" = Table.SelectRows(Source, each [Amount] > 5), Added = Table.AddColumn(#"Kept Rows", "Tax", each [Amount] * 2) in Added`).col('Tax').join(',')==='24,12')
+ test('Group and aggregate',()=>calc(`Table.Group(${data}, {"Product"}, {{"Total", each List.Sum([Amount])}})`).col('Total').join(',')==='15,6')
+ test('Nested joins',()=>calc(`Table.NestedJoin(${data}, {"Product"}, ${data}, {"Product"}, "Matches", JoinKind.LeftOuter)`).r[0].Matches.r.length===2)
+ test('Functions, lists and ranges',()=>calc('let Double = (n as number) => n * 2 in List.Sum(List.Transform({1..5}, Double))')===30)
+ test('Error recovery',()=>calc('try Number.FromText("unknown") otherwise 7')===7)
+ test('XLSX write and read',()=>{let wb=XLSX.utils.book_new(),ws=XLSX.utils.aoa_to_sheet([['Item','Value'],['Été',12.75]]);XLSX.utils.book_append_sheet(wb,ws,'Check');let bytes=XLSX.write(wb,{type:'array',bookType:'xlsx'}),r=XLSX.read(bytes).Sheets.Check;return r.A2.v==='Été'&&r.B2.v===12.75})
+ for(let x of project.queries)test('Final step · '+x.name,()=>{evaluate(x);return true})
+ modal('Engine checks','Local evaluation and in-memory workbook round trip.<pre>'+esc(results.join('\n'))+'</pre>')
+}
+try{start()}catch(e){starter();openQuery(0);notify('Storage unavailable. Use Download Project.')}
