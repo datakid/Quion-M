@@ -1,0 +1,44 @@
+theme,app,pair,foreground,background,ratio,threshold,result
+dark,-,text on bg,#F4EFE6,#14110F,16.42,4.5,pass
+dark,-,text on surface,#F4EFE6,#1D1916,15.24,4.5,pass
+dark,-,text on raised,#F4EFE6,#2A2521,13.24,4.5,pass
+dark,-,muted on bg,#A39A8E,#14110F,6.78,4.5,pass
+dark,-,muted on surface,#A39A8E,#1D1916,6.29,4.5,pass
+dark,-,muted on raised,#A39A8E,#2A2521,5.47,4.5,pass
+dark,-,cinnabar on bg,#F0503C,#14110F,5.3,4.5,pass
+dark,-,cinnabar on surface,#F0503C,#1D1916,4.92,4.5,pass
+dark,m,accent-text on bg,#2FE0A0,#14110F,11.01,4.5,pass
+dark,m,accent-text on surface,#2FE0A0,#1D1916,10.22,4.5,pass
+dark,m,accent-text on raised,#2FE0A0,#2A2521,8.87,4.5,pass
+dark,m,"accent fill vs bg (non-text, 1.4.11)",#2FE0A0,#14110F,11.01,3.0,pass
+dark,d,accent-text on bg,#FFB627,#14110F,10.72,4.5,pass
+dark,d,accent-text on surface,#FFB627,#1D1916,9.95,4.5,pass
+dark,d,accent-text on raised,#FFB627,#2A2521,8.64,4.5,pass
+dark,d,"accent fill vs bg (non-text, 1.4.11)",#FFB627,#14110F,10.72,3.0,pass
+dark,v,accent-text on bg,#A594FF,#14110F,7.41,4.5,pass
+dark,v,accent-text on surface,#A594FF,#1D1916,6.88,4.5,pass
+dark,v,accent-text on raised,#A594FF,#2A2521,5.98,4.5,pass
+dark,v,"accent fill vs bg (non-text, 1.4.11)",#6A45FF,#14110F,3.5,3.0,pass
+light,-,text on bg,#14110F,#F4EFE6,16.42,4.5,pass
+light,-,text on surface,#14110F,#FBF8F2,17.74,4.5,pass
+light,-,text on raised,#14110F,#EAE3D6,14.74,4.5,pass
+light,-,muted on bg,#6B635A,#F4EFE6,5.15,4.5,pass
+light,-,muted on surface,#6B635A,#FBF8F2,5.57,4.5,pass
+light,-,muted on raised,#6B635A,#EAE3D6,4.63,4.5,pass
+light,-,cinnabar on bg,#F0503C,#F4EFE6,3.1,4.5,FAIL
+light,-,cinnabar on surface,#F0503C,#FBF8F2,3.35,4.5,FAIL
+light,m,accent-text on bg,#0B7A55,#F4EFE6,4.67,4.5,pass
+light,m,accent-text on surface,#0B7A55,#FBF8F2,5.04,4.5,pass
+light,m,accent-text on raised,#0B7A55,#EAE3D6,4.19,4.5,FAIL
+light,m,"accent fill vs bg (non-text, 1.4.11)",#2FE0A0,#F4EFE6,1.49,3.0,FAIL
+light,d,accent-text on bg,#8A5A00,#F4EFE6,5.18,4.5,pass
+light,d,accent-text on surface,#8A5A00,#FBF8F2,5.59,4.5,pass
+light,d,accent-text on raised,#8A5A00,#EAE3D6,4.64,4.5,pass
+light,d,"accent fill vs bg (non-text, 1.4.11)",#FFB627,#F4EFE6,1.53,3.0,FAIL
+light,v,accent-text on bg,#6A45FF,#F4EFE6,4.69,4.5,pass
+light,v,accent-text on surface,#6A45FF,#FBF8F2,5.07,4.5,pass
+light,v,accent-text on raised,#6A45FF,#EAE3D6,4.21,4.5,FAIL
+light,v,"accent fill vs bg (non-text, 1.4.11)",#6A45FF,#F4EFE6,4.69,3.0,pass
+both,m,accent-ink on accent fill,#14110F,#2FE0A0,11.01,4.5,pass
+both,d,accent-ink on accent fill,#14110F,#FFB627,10.72,4.5,pass
+both,v,accent-ink on accent fill,#F4EFE6,#6A45FF,4.69,4.5,pass

@@ -1,0 +1,10 @@
+DEFINE
+    MEASURE Sales[Total Amount] = SUM ( Sales[Amount] )
+    MEASURE Sales[Total Qty] = SUM ( Sales[Quantity] )
+EVALUATE
+SUMMARIZECOLUMNS (
+    'Date'[Year],
+    "ByOrder", [Total Amount],
+    "ByShip", CALCULATE ( [Total Amount], USERELATIONSHIP ( Sales[ShipDate], 'Date'[Date] ) )
+)
+ORDER BY 'Date'[Year]

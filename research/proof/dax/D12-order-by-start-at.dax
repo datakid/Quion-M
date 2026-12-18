@@ -1,0 +1,4 @@
+EVALUATE
+Customer
+ORDER BY Customer[CustomerKey] ASC
+START AT 5

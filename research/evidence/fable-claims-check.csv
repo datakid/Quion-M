@@ -1,0 +1,14 @@
+claim,where,result,evidence
+M parser.js about 6 KB and m.js about 10 KB,PLAN 1,holds,6121 B and 10068 B
+D engine.js 12.6 KB,PLAN 1,holds,12572 B
+"icon file 358 KB identical in both repos, about 22x the M engine",PLAN 1,holds,"357796 B both, same SHA-256; 357796/16189 = 22.1"
+M storage IndexedDB quion-v1,PLAN 1,holds,indexedDB.open quion-v1 in data.js
+D storage localStorage quion.workspace.1,PLAN 1,holds,storage constant in app.js
+D worker with 15 s deadline,PLAN 1,holds,timer 15000 in app.js
+D editor CodeMirror 5,PLAN 1,holds,CodeMirror.version 5.65.16
+M README says checks have not been executed,PLAN 1,holds,README text
+both export .quion with incompatible JSON shapes,PLAN 1,holds,see legacy.csv format rows
+TRACE line anchors (29),TRACE,all resolve to the cited section,heading and first-line check against PLAN.md
+AUDIT GitHub links and line ranges (29),AUDIT,all resolve,evidence/github-link-check.csv
+AUDIT: CALCULATE restricts local tables one filter at a time,AUDIT D4,confirmed in code,engine.js CALCULATE loop with scope()
+AUDIT: M applySteps evaluates before checkpoint,AUDIT M4,confirmed in code,actions.js applySteps

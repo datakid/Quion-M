@@ -1,0 +1,11 @@
+DEFINE
+    MEASURE Sales[Total Amount] = SUM ( Sales[Amount] )
+    MEASURE Sales[Total Qty] = SUM ( Sales[Quantity] )
+EVALUATE
+SUMMARIZECOLUMNS (
+    'Product'[Category],
+    "Total", [Total Amount],
+    "AllProducts", CALCULATE ( [Total Amount], ALL ( 'Product' ) ),
+    "Share", DIVIDE ( [Total Amount], CALCULATE ( [Total Amount], ALL ( 'Product' ) ) )
+)
+ORDER BY 'Product'[Category]

@@ -1,0 +1,10 @@
+EVALUATE
+ROW (
+    "ZeroEqBlank", 0 = BLANK (),
+    "ZeroStrictEqBlank", 0 == BLANK (),
+    "BlankEqBlank", BLANK () = BLANK (),
+    "EmptyTextEqBlank", "" = BLANK (),
+    "BlankPlusOne", BLANK () + 1,
+    "DivideByZero", DIVIDE ( 1, 0 ),
+    "DivideAlt", DIVIDE ( 1, 0, -1 )
+)

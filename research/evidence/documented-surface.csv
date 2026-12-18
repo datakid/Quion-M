@@ -1,0 +1,23 @@
+source,pinned_commit,measure,count,caveat
+MicrosoftDocs/VBA-Docs,cfee1b35b419270636defdbee0ac96e5ded071bb,api/Excel.* pages,5996,page count classified by title keyword; not a reconciled symbol catalogue
+MicrosoftDocs/VBA-Docs,cfee1b35b419270636defdbee0ac96e5ded071bb,distinct Excel object-name segments,973,page count classified by title keyword; not a reconciled symbol catalogue
+MicrosoftDocs/VBA-Docs,cfee1b35b419270636defdbee0ac96e5ded071bb,Excel.Range.* pages,190,page count classified by title keyword; not a reconciled symbol catalogue
+MicrosoftDocs/VBA-Docs,cfee1b35b419270636defdbee0ac96e5ded071bb,Excel.WorksheetFunction.* pages,339,page count classified by title keyword; not a reconciled symbol catalogue
+MicrosoftDocs/VBA-Docs,cfee1b35b419270636defdbee0ac96e5ded071bb,Excel.Application.* pages,298,page count classified by title keyword; not a reconciled symbol catalogue
+MicrosoftDocs/VBA-Docs,cfee1b35b419270636defdbee0ac96e5ded071bb,Excel.Workbook.* pages,208,page count classified by title keyword; not a reconciled symbol catalogue
+MicrosoftDocs/VBA-Docs,cfee1b35b419270636defdbee0ac96e5ded071bb,Excel.Worksheet.* pages,101,page count classified by title keyword; not a reconciled symbol catalogue
+MicrosoftDocs/VBA-Docs,cfee1b35b419270636defdbee0ac96e5ded071bb,Excel pages titled property,3896,page count classified by title keyword; not a reconciled symbol catalogue
+MicrosoftDocs/VBA-Docs,cfee1b35b419270636defdbee0ac96e5ded071bb,Excel pages titled method,1354,page count classified by title keyword; not a reconciled symbol catalogue
+MicrosoftDocs/VBA-Docs,cfee1b35b419270636defdbee0ac96e5ded071bb,Excel pages titled object,344,page count classified by title keyword; not a reconciled symbol catalogue
+MicrosoftDocs/VBA-Docs,cfee1b35b419270636defdbee0ac96e5ded071bb,Excel pages titled enumeration,272,page count classified by title keyword; not a reconciled symbol catalogue
+MicrosoftDocs/VBA-Docs,cfee1b35b419270636defdbee0ac96e5ded071bb,Excel pages titled event,123,page count classified by title keyword; not a reconciled symbol catalogue
+MicrosoftDocs/VBA-Docs,cfee1b35b419270636defdbee0ac96e5ded071bb,Excel pages titled collection,7,page count classified by title keyword; not a reconciled symbol catalogue
+MicrosoftDocs/VBA-Docs,cfee1b35b419270636defdbee0ac96e5ded071bb,Language/Reference/User-Interface-Help pages,1310,page count classified by title keyword; not a reconciled symbol catalogue
+MicrosoftDocs/VBA-Docs,cfee1b35b419270636defdbee0ac96e5ded071bb,language pages titled function,140,page count classified by title keyword; not a reconciled symbol catalogue
+MicrosoftDocs/VBA-Docs,cfee1b35b419270636defdbee0ac96e5ded071bb,language pages titled statement,86,page count classified by title keyword; not a reconciled symbol catalogue
+MicrosoftDocs/VBA-Docs,cfee1b35b419270636defdbee0ac96e5ded071bb,language pages titled property,210,page count classified by title keyword; not a reconciled symbol catalogue
+MicrosoftDocs/VBA-Docs,cfee1b35b419270636defdbee0ac96e5ded071bb,language pages titled object,119,page count classified by title keyword; not a reconciled symbol catalogue
+MicrosoftDocs/VBA-Docs,cfee1b35b419270636defdbee0ac96e5ded071bb,language pages titled method,103,page count classified by title keyword; not a reconciled symbol catalogue
+MicrosoftDocs/VBA-Docs,cfee1b35b419270636defdbee0ac96e5ded071bb,language pages titled operator,22,page count classified by title keyword; not a reconciled symbol catalogue
+MicrosoftDocs/VBA-Docs,cfee1b35b419270636defdbee0ac96e5ded071bb,language pages titled keyword,19,page count classified by title keyword; not a reconciled symbol catalogue
+MicrosoftDocs/VBA-Docs,cfee1b35b419270636defdbee0ac96e5ded071bb,language pages with no matching title keyword,546,page count classified by title keyword; not a reconciled symbol catalogue

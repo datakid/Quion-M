@@ -1,0 +1,27 @@
+{
+ "schema": "quion-native-result/1",
+ "fields": {
+  "case_id": "string, matches file stem or V id",
+  "native_product": "for example Excel, Power BI Desktop",
+  "native_build": "full version string",
+  "compatibility": "DAX compatibility level or M version context",
+  "os": "string",
+  "locale": "Windows regional format and Excel UI language",
+  "date_system": "1900 or 1904",
+  "time_zone": "IANA or Windows id",
+  "input_hashes": "map of file name to SHA-256 from manifest.json",
+  "operator": "name or initials",
+  "run_time_utc": "ISO 8601",
+  "result": {
+   "kind": "scalar | record | list | table | error",
+   "columns": "for table: [{name, type}] where type is the product type name",
+   "rows": "for table: array of arrays of typed values",
+   "null_markers": "M null, DAX BLANK, VBA Empty and Null written as {\"$null\":\"m|dax|vba-empty|vba-null\"}; empty text as \"\" and never confused with them",
+   "error": "{\"code\",\"message\"} exactly as the product shows it"
+  },
+  "ordering": "exact | multiset",
+  "numeric_tolerance": "null for exact, otherwise owner-approved value per case",
+  "review_status": "captured | reviewed | disputed",
+  "output_sha256": "hash of the stored result file"
+ }
+}
