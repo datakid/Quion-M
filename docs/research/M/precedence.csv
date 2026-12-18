@@ -1,0 +1,12 @@
+level_low_to_high,spec_production,operators,grammar_text_form,reference_parser_grouping,case_ids
+1,logical-or-expression,or,right-recursive,left,M-spec-shape-or-chain
+2,logical-and-expression,and,left-recursive,left,M-spec-shape-and-chain;M-prec-and-over-or
+3,is-expression,is <type>,left-recursive,left,M-spec-shape-is-vs-and
+4,as-expression,as <type>,left-recursive,left,M-spec-shape-as-vs-equality
+5,equality-expression,= <>,right-recursive,left,M-spec-shape-equality-chain
+6,relational-expression,< > <= >=,right-recursive,left,M-spec-shape-relational-chain;M-prec-relational-equality
+7,additive-expression,+ - &,right-recursive,left,M-spec-shape-sub-chain;M-spec-shape-concat-plus
+8,multiplicative-expression,* /,right-recursive,left,M-spec-shape-div-chain
+9,metadata-expression,meta,single use (unary meta unary),metadata binds tighter than * and weaker than unary,M-spec-shape-meta-vs-unary;M-spec-shape-meta-vs-mul
+10,unary-expression,+ - not,prefix,not binds tighter than =,M-spec-shape-not-vs-equality
+11,type-expression and primary-expression,type invoke field item access,postfix chains,flat recursive primary,M-spec-shape-invoke-then-field

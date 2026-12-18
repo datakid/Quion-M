@@ -1,4 +1,4 @@
-const fail=m=>{throw Error(m)}, own=(o,k)=>o!=null&&Object.hasOwn(o,k), arr=x=>Array.isArray(x)?x:[x], unique=a=>[...new Set(a)], rec=p=>Object.fromEntries(p), mapObj=(c,f)=>rec(c.map((k,i)=>[k,f(k,i)])), iso=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')
+const fail=m=>{throw Object.assign(Error(m),{hard:false})}, own=(o,k)=>o!=null&&Object.hasOwn(o,k), arr=x=>Array.isArray(x)?x:[x], unique=a=>[...new Set(a)], rec=p=>Object.fromEntries(p), mapObj=(c,f)=>rec(c.map((k,i)=>[k,f(k,i)])), iso=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')
 const str=x=>'"'+String(x).replaceAll('#(','#(#)(').replaceAll('"','""').replaceAll('\n','#(lf)').replaceAll('\r','#(cr)')+'"', id=x=>/^[a-zA-Z_]\w*$/.test(x)&&!['let','in','if','each','true','false','null','type','try','error','not','and','or'].includes(x)?x:'#'+str(x), field=x=>'['+id(x)+']'
 const lit=x=>x==null?'null':x instanceof Date?`#datetime(${[x.getFullYear(),x.getMonth()+1,x.getDate(),x.getHours(),x.getMinutes(),x.getSeconds()].join(', ')})`:Array.isArray(x)?'{'+x.map(lit).join(', ')+'}':typeof x==='object'?'['+Object.keys(x).map(k=>id(k)+' = '+lit(x[k])).join(', ')+']':typeof x==='string'?str(x):String(x)
 class Tbl{
@@ -15,6 +15,17 @@ const eq=(a,b)=>a instanceof Date&&b instanceof Date?+a===+b:a===b,compare=(a,b)
 function change(a,ops){if(typeof ops[0]==='string')ops=[ops];let t={...a.t};for(let [k,,type] of ops){a.check(k);t[k]=type||'any'}return new Tbl(a.c,a.r.map(x=>{let y={...x};for(let [k,f] of ops)y[k]=f(x[k]??null);return y}),t)}
 function join(a,ak,b,bk,kind=0,nested){ak=arr(ak);bk=arr(bk);a.check(ak);let g=groups(b,bk),used=new Set,r=[],left=[1,3,4].includes(kind),right=[2,3,5].includes(kind);for(let x of a.r){let k=key(x,ak),m=g.get(k)||[];used.add(k);if(m.length?kind>=4:!left)continue;if(nested)r.push({...x,[nested]:b.rows(m)});else for(let y of m.length?m:[{}])r.push({...x,...y})}if(right)for(let [k,m] of g)if(!used.has(k))for(let y of m)r.push(nested?{[nested]:b.rows([y])}:y);return new Tbl(nested?[...a.c,nested]:unique([...a.c,...b.c]),r)}
 const clean=a=>a.filter(x=>x!=null),sum=a=>clean(a).reduce((s,v)=>s+num(v),0),range=(n,i=0,d=1)=>Array.from({length:n>=0&&n<=1000000?n:fail('Range out of bounds')},(_,j)=>i+j*d),cols=n=>range(n,1).map(i=>'Column'+i)
+// Shared browser and worker bindings for the M evaluator.
+function hostFor(sources){
+ const bindings={...lib}
+ bindings['Quion.Source']=key=>{const s=sources.find(x=>x.id===key);return s?fromRows(s.c,s.r):fail('Missing source: '+key)}
+ bindings['Excel.CurrentWorkbook']=()=>new Tbl(['Name','Content'],sources.map(s=>({Name:s.id,get Content(){return fromRows(s.c,s.r)}})))
+ bindings['File.Contents']=path=>{const file=String(path).split(/[\\/]/).pop(),list=sources.filter(x=>x.file===file);if(!list.length)throw Error('Missing snapshot: '+file);return list}
+ bindings['Excel.Workbook']=(list,headers=false)=>new Tbl(['Name','Data','Item','Kind','Hidden'],list.map(s=>({Name:s.sheet||s.id,Item:s.sheet||s.id,Kind:'Sheet',Hidden:false,get Data(){let raw=s.headers===false?s.r:[s.c,...s.r];return headers?fromRows(raw[0].map(String),raw.slice(1)):fromRows(cols(s.c.length),raw)}})))
+ bindings['Csv.Document']=list=>{let s=list[0];return fromRows(cols(s.c.length),s.headers===false?s.r:[s.c,...s.r])}
+ return {bindings,Tbl,eq,index(a,i){const rows=a instanceof Tbl?a.r:a;if(!Array.isArray(rows))fail('Table or list required');if(i&&typeof i==='object'){const hits=rows.filter(x=>Object.keys(i).every(k=>eq(x[k],i[k])));return hits.length===1?hits[0]:fail('Expected one matching row; found '+hits.length)}if(!Number.isInteger(i)||i<0||i>=rows.length)fail('Index out of bounds');return rows[i]}}
+}
+globalThis.quionModel={hostFor,table,Tbl}
 const lib={
  'Order.Ascending':1,'Order.Descending':-1,'Int64.Type':'Int64.Type','Currency.Type':'Currency.Type','Number.Type':'number','Text.Type':'text','Date.Type':'date','Replacer.ReplaceValue':(x,a,b)=>eq(x,a)?b:x,'Replacer.ReplaceText':(x,a,b)=>x==null?null:String(x).replaceAll(a,b),
  '#date':(y,m,d)=>new Date(y,m-1,d),'#datetime':(y,m,d,h,i,s)=>new Date(y,m-1,d,h,i,s),'#table':fromRows,'Table.FromRows':(r,c=cols(r[0]?.length||0))=>fromRows(c,r),'Table.FromRecords':(r,c)=>c?records(r).select(c):records(r),'Table.ToRecords':a=>a.r,'Table.ToRows':a=>a.r.map(x=>a.c.map(k=>x[k]??null)),'Table.FromList':(l,f,c=['Column1'])=>fromRows(c,l.map(x=>f?f(x):[x])),'Table.Column':(a,k)=>a.col(k),'Table.ColumnNames':a=>a.c,'Table.RowCount':a=>a.r.length,'Table.ColumnCount':a=>a.c.length,'Table.Buffer':a=>a,

@@ -18,7 +18,7 @@ $('#queries').ondragover=e=>e.preventDefault()
 $('#queries').ondrop=e=>{e.preventDefault();let n=e.dataTransfer.getData('text/quion'),g=e.target.closest('[data-group]'),target=e.target.closest('[data-query]');if(n===''||(!g&&!target))return;checkpoint();let qs=project.queries,item=qs[n];item.group=g?g.dataset.group:qs[target.dataset.query].group;if(target){qs.splice(+n,1);qs.splice(+target.dataset.query,0,item)}project.index=qs.indexOf(q);render(true)}
 window.addEventListener('resize',()=>{menu.hidden=true;if(small!==(innerWidth<=960)){small=!small;view['Queries Pane']=view['Query Settings']=!small;if(q)render()}startRow=-1;rows()})
 window.addEventListener('error',e=>notify(e.message))
-function runChecks(){
+async function runChecks(){
  let results=[],test=(name,fn)=>{try{if(!fn())fail('Unexpected result');results.push('✓ '+name)}catch(e){results.push('Failed: '+name+' · '+e.message)}},calc=code=>evaluate({steps:steps(code)}),data='#table({"Product", "Amount"}, {{"A", 12}, {"B", 6}, {"A", 3}})'
  test('Row filter and calculation',()=>calc(`let Source = ${data}, #"Kept Rows" = Table.SelectRows(Source, each [Amount] > 5), Added = Table.AddColumn(#"Kept Rows", "Tax", each [Amount] * 2) in Added`).col('Tax').join(',')==='24,12')
  test('Group and aggregate',()=>calc(`Table.Group(${data}, {"Product"}, {{"Total", each List.Sum([Amount])}})`).col('Total').join(',')==='15,6')
@@ -27,6 +27,15 @@ function runChecks(){
  test('Error recovery',()=>calc('try Number.FromText("unknown") otherwise 7')===7)
  test('XLSX write and read',()=>{let wb=XLSX.utils.book_new(),ws=XLSX.utils.aoa_to_sheet([['Item','Value'],['Été',12.75]]);XLSX.utils.book_append_sheet(wb,ws,'Check');let bytes=XLSX.write(wb,{type:'array',bookType:'xlsx'}),r=XLSX.read(bytes).Sheets.Check;return r.A2.v==='Été'&&r.B2.v===12.75})
  for(let x of project.queries)test('Final step · '+x.name,()=>{evaluate(x);return true})
+ const fixture='let\n // keep this\n Source = #table({"Region", "Amount"}, {{"N", "5"}, {"N", "7"}, {"S", "1"}}),\n Typed = Table.TransformColumnTypes(Source, {{"Amount", type number}}),\n #"By region" = Table.Group(Typed, {"Region"}, {{"Total", each List.Sum([Amount])}})\nin #"By region"'
+ test('Source template round trip',()=>script(steps(fixture))===fixture)
+ test('Unused error stays lazy',()=>calc('let Unused = error "bad", Good = 3 in Good')===3)
+ test('Unknown call refused before try',()=>{try{calc('try Unknown.Call() otherwise 1')}catch(e){return /Unsupported or unknown/.test(e.message)}})
+ try{
+  const rt=new runtime.constructor('worker.js'),query={name:'Fixture',steps:steps(fixture)}
+  const {grid:g}=await rt.request('test',1,{queries:[{name:'Fixture',code:script(query.steps)}],active:'Fixture',sources:[]})
+  test('Worker · source → type → group',()=>g.r.length===2&&g.r.find(r=>r.Region==='N').Total===12&&g.r.find(r=>r.Region==='S').Total===1)
+ }catch(e){results.push('Failed: worker · '+e.message)}
  modal('Engine checks','Local evaluation and in-memory workbook round trip.<pre>'+esc(results.join('\n'))+'</pre>')
 }
-try{start()}catch(e){starter();openQuery(0);notify('Storage unavailable. Use Download Project.')}
+boot().catch(e=>notify(e.message))
