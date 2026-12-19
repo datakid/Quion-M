@@ -15,7 +15,6 @@ const eq=(a,b)=>a instanceof Date&&b instanceof Date?+a===+b:a===b,compare=(a,b)
 function change(a,ops){if(typeof ops[0]==='string')ops=[ops];let t={...a.t};for(let [k,,type] of ops){a.check(k);t[k]=type||'any'}return new Tbl(a.c,a.r.map(x=>{let y={...x};for(let [k,f] of ops)y[k]=f(x[k]??null);return y}),t)}
 function join(a,ak,b,bk,kind=0,nested){ak=arr(ak);bk=arr(bk);a.check(ak);let g=groups(b,bk),used=new Set,r=[],left=[1,3,4].includes(kind),right=[2,3,5].includes(kind);for(let x of a.r){let k=key(x,ak),m=g.get(k)||[];used.add(k);if(m.length?kind>=4:!left)continue;if(nested)r.push({...x,[nested]:b.rows(m)});else for(let y of m.length?m:[{}])r.push({...x,...y})}if(right)for(let [k,m] of g)if(!used.has(k))for(let y of m)r.push(nested?{[nested]:b.rows([y])}:y);return new Tbl(nested?[...a.c,nested]:unique([...a.c,...b.c]),r)}
 const clean=a=>a.filter(x=>x!=null),sum=a=>clean(a).reduce((s,v)=>s+num(v),0),range=(n,i=0,d=1)=>Array.from({length:n>=0&&n<=1000000?n:fail('Range out of bounds')},(_,j)=>i+j*d),cols=n=>range(n,1).map(i=>'Column'+i)
-// Shared browser and worker bindings for the M evaluator.
 function hostFor(sources){
  const bindings={...lib}
  bindings['Quion.Source']=key=>{const s=sources.find(x=>x.id===key);return s?fromRows(s.c,s.r):fail('Missing source: '+key)}

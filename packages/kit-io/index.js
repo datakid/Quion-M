@@ -1,7 +1,7 @@
 const enc=new TextEncoder,dec=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true})
 const requireValid=(ok,msg='Invalid or unsupported project')=>{if(!ok)throw Error(msg)}
 const cap=8*1024*1024
-function crc(data){let x=-1;for(const b of data){x^=b;for(let j=0;j<8;j++)x=(x>>>1)^((x&1)?0xedb88320:0)}return (~x)>>>0}
+export function crc(data){let x=-1;for(const b of data){x^=b;for(let j=0;j<8;j++)x=(x>>>1)^((x&1)?0xedb88320:0)}return (~x)>>>0}
 function header(...values){const bytes=new Uint8Array(values.flatMap(v=>Array.isArray(v)?[v[0]&255,v[0]>>>8]:[v&255,v>>>8,v>>>16,v>>>24]));return bytes}
 export function pack(project){
  validate(project)
@@ -10,22 +10,27 @@ export function pack(project){
  files.set('manifest.json',JSON.stringify({...project,queries,format:'quion-preview',app:'m',schemaVersion:1,engineVersion:'0.1'},null,2))
  return zipFiles(files)
 }
-export function zipFiles(files){
+export function zipFiles(files,limit=cap){
  const body=[],directory=[];let offset=0,size=0
  for(const [name,text] of files){const n=enc.encode(name),b=text instanceof Uint8Array?text:enc.encode(text),base=[[20],[0],[0],[0],[33],crc(b),b.length,b.length,[n.length],[0]],local=header(0x04034b50,...base),central=header(0x02014b50,[20],...base,[0],[0],[0],0,offset);body.push(local,n,b);directory.push(central,n);offset+=local.length+n.length+b.length;size+=central.length+n.length}
- const zip=new Blob([...body,...directory,header(0x06054b50,[0],[0],[files.size],[files.size],size,offset,[0])],{type:'application/zip'});requireValid(zip.size<=cap,'Project exceeds 8 MiB');return zip
+ const zip=new Blob([...body,...directory,header(0x06054b50,[0],[0],[files.size],[files.size],size,offset,[0])],{type:'application/zip'});requireValid(zip.size<=limit,limit===cap?'Project exceeds 8 MiB':'Source bundle too large');return zip
 }
-export async function unpack(file){
+export async function entries(file){
  requireValid(file.size<=cap,'File exceeds 8 MiB');const b=new Uint8Array(await file.arrayBuffer()),v=new DataView(b.buffer),short=i=>v.getUint16(i,true),long=i=>v.getUint32(i,true),end=b.length-22
  requireValid(end>0&&long(end)===0x06054b50,'Only Quion M preview archives can be opened here')
  const files=new Map;let p=0,d=long(end+16)
+ requireValid(long(end+4)===0&&short(end+8)===short(end+10)&&short(end+20)===0&&d+long(end+12)===end)
  for(let i=0;i<short(end+10);i++){
   requireValid(i<=100&&long(p)===0x04034b50&&long(d)===0x02014b50&&long(d+42)===p&&long(p+6)===0&&short(p+28)===0)
   const len=short(p+26),name=dec.decode(b.slice(p+30,p+30+len)),start=p+30+len,bytes=b.subarray(start,start+long(p+18))
-  requireValid(!files.has(name)&&name===dec.decode(b.slice(d+46,d+46+len))&&short(d+28)===len&&bytes.length===long(p+22)&&long(p+18)===bytes.length&&crc(bytes)===long(p+14)&&long(d+16)===long(p+14))
+  requireValid(/^(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_-]+\.[A-Za-z0-9]+$/.test(name)&&long(d+8)===0&&long(d+30)===0&&long(d+20)===bytes.length&&long(d+24)===bytes.length&&!files.has(name)&&name===dec.decode(b.slice(d+46,d+46+len))&&short(d+28)===len&&bytes.length===long(p+22)&&long(p+18)===bytes.length&&crc(bytes)===long(p+14)&&long(d+16)===long(p+14))
   files.set(name,dec.decode(bytes));p=start+bytes.length;d+=46+len
  }
  requireValid(p===long(end+16)&&d===end)
+ return files
+}
+export async function unpack(file){
+ const files=await entries(file)
  const m=JSON.parse(files.get('manifest.json'));requireValid(m.format==='quion-preview'&&m.schemaVersion===1&&m.app==='m'&&m.engineVersion==='0.1'&&m.queries.length+1===files.size)
  m.queries=m.queries.map(({path,...q})=>{requireValid(files.has(path)&&['.m','.json'].some(ext=>path==='queries/'+q.id+ext));return path.endsWith('.m')?{...q,code:files.get(path)}:{...q,data:JSON.parse(files.get(path))}})
  validate(m);return m

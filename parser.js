@@ -1,4 +1,3 @@
-// Adapter only. Parsing, scope analysis and execution live in engines/m.
 const lex=/\s+|\/\/[^\n]*|\/\*[\s\S]*?\*\/|#?"(?:[^"]|"")*"|\d+(?:\.\d+)?(?:[eE][+-]?\d+)?|#?[\p{L}_][\p{L}_\d]*(?:\.[\p{L}_][\p{L}_\d]*)*|=>|<>|<=|>=|\.\.|\?\?|./gu
 let engine,runtime,unpack,revision=0
 const parse=src=>engine.parse(src)
@@ -10,7 +9,6 @@ function steps(src){
     const at=engine.tokens(src.slice(item.token.end)).find(t=>t.v==='=').end+item.token.end
     return {k:item.name,code:src.slice(at,item.value.end).trimStart(),start:at,end:item.value.end}
    })
-   // Keep the source template inside the serialized project. Replace expression spans only.
    ss[0].template={src,keys:ss.map(s=>s.k),codes:ss.map(s=>s.code)}
    return ss
   }
@@ -41,6 +39,16 @@ function convertArchive(p){
   return {name:x.name,group:x.group,parameter:x.group==='Parameters',steps:steps(code)}
  })
  return {name:p.name,sources,queries,groups:unique(queries.map(x=>x.group)),index:p.queries.findIndex(x=>x.id===p.active)}
+}
+async function openArchive(file){
+ const {entries}=await import('./packages/kit-io/index.js'),manifest=JSON.parse((await entries(file)).get('manifest.json'))
+ if(manifest.format!=='quion-kit')return convertArchive(await unpack(file))
+ const {decode}=await import('./packages/kit-io/project.js'),p=await decode(file)
+ if(p.docs.some(d=>d.lang!=='m'))fail('Mixed or non-M archive. Open it from the Quion Kit switcher.')
+ if(new Set(p.docs.map(d=>d.name)).size!==p.docs.length)fail('Duplicate M query names. Rename in Kit first.')
+ const prev=p.original?JSON.parse(p.original):null,groups=Array.isArray(prev?.groups)?prev.groups.slice():[],sources=Object.entries(p.book).map(([id,[c,...r]])=>{const old=prev?.sources?.find(s=>s.id===id);return {file:'Kit',sheet:id,headers:true,...old,id,c,r:r.map(row=>row.map(v=>v&&typeof v==='object'&&Object.keys(v).length===1&&typeof v.$quionDate==='string'?date(v.$quionDate):v))}})
+ const queries=p.docs.map((d,i)=>{const old=prev?.queries?.[i],group=d.group||'';if(group&&!groups.includes(group))groups.push(group);return {...old,name:d.name,group,steps:old?.steps&&script(old.steps)===d.code?old.steps:steps(d.code)}})
+ return {name:p.name,groups,sources,queries,index:p.docs.findIndex(d=>d.id===p.active)}
 }
 async function boot(){
  engine=await import('./engines/m/index.js');({unpack}=await import('./packages/kit-io/index.js'))

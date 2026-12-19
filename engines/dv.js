@@ -1,0 +1,61 @@
+const upper=x=>String(x).toUpperCase(),same=(a,b)=>upper(a)===upper(b),fail=m=>{throw Error(m)},key=(o,n)=>Object.keys(o).find(k=>same(k,n)),col=(t,n)=>{let i=t[0].findIndex(h=>same(h,n));return i<0?fail('Unknown column ['+n+']'):i},cmp=(a,b)=>typeof a==='string'&&typeof b==='string'?a.localeCompare(b,undefined,{sensitivity:'base'}):a>b?1:a<b?-1:0
+function parse(src){
+ let tokens=[],re=/\s+|\/\/[^\n]*|--[^\n]*|"(?:[^"]|"")*"|'(?:[^']|'')*'|\[(?:[^\]]|\]\])*\]|\d+(?:\.\d+)?(?:[Ee][+-]?\d+)?|[\p{L}_][\p{L}\d_]*|<>|<=|>=|==|&&|\|\||./gu
+ for(let [t] of src.matchAll(re))if(!/^\s|^--|^\/\//.test(t))tokens.push(t)
+ let i=0,peek=()=>tokens[i]||'',take=()=>tokens[i++]??fail('Unexpected end of expression'),eat=v=>same(peek(),v)?!!take():false,need=v=>eat(v)||fail('Expected '+v+' near '+peek()),unquote=t=>t.startsWith("'")?t.slice(1,-1).replaceAll("''","'"):t
+ let prec={OR:1,'||':1,AND:2,'&&':2,'=':3,'==':3,'<>':3,'<':3,'>':3,'<=':3,'>=':3,'&':4,'+':5,'-':5,'*':6,'/':6,'^':7}
+ function expr(p=0){let t=take(),n,u=upper(t)
+ if(t==='('){n=expr();need(')')}
+ else if(t==='-'||t==='+'||u==='NOT'||t==='!')n={un:u,a:expr(u==='NOT'?3:8)}
+ else if(t[0]==='"')n={val:t.slice(1,-1).replaceAll('""','"')}
+ else if(/^\d/.test(t))n={val:Number(t)}
+ else if(eat('(')){let args=[];if(!eat(')')){do{args.push(expr())}while(eat(','));need(')')}n={fn:u,args}}
+ else{n={id:unquote(t)};if(t[0]==='['||peek()[0]==='['){if(t[0]==='[')n.id='';else t=take();n.field=t.slice(1,-1).replaceAll(']]',']')}}
+ while((prec[upper(peek())]||0)>p){let op=upper(take());n={op,a:n,b:expr(prec[op])}}return n}
+ return {expr,eat,need,peek,take,done:()=>{if(peek())fail('Unexpected token: '+peek())}}
+}
+function math(n,e){let a=e(n.a);if(n.un)return n.un==='-'?-a:n.un==='+'?+a:!a;let b=e(n.b);switch(n.op){case '+':return +a+ +b;case '-':return a-b;case '*':return a*b;case '/':return a/b;case '^':return a**b;case '&':return String(a??'')+(b??'');case '=':case '==':return same(a,b);case '<>':return !same(a,b);case '>':return cmp(a,b)>0;case '<':return cmp(a,b)<0;case '>=':return cmp(a,b)>=0;case '<=':return cmp(a,b)<=0;case 'AND':case '&&':return a&&b;case 'OR':case '||':return a||b}}
+function aggregate(f,values){let a=values.filter(x=>x!=null&&x!==''),sum=()=>a.reduce((s,v)=>s+Number(v),0);switch(f){case 'COUNT':return a.filter(x=>typeof x==='number').length;case 'COUNTA':return a.length;case 'DISTINCTCOUNT':return new Set(values).size;case 'SUM':return sum();case 'AVERAGE':return a.length?sum()/a.length:null;case 'MIN':case 'MAX':return a.length?a.reduce((v,x)=>cmp(v,x)*(f==='MAX'?1:-1)>0?v:x):null}}
+function scalar(f,a){let [x,y,z]=a,s=String(x??'');switch(f){case 'TRUE':return true;case 'FALSE':return false;case 'BLANK':return null;case 'ISBLANK':return x==null;case 'COALESCE':return a.find(x=>x!=null)??null;case 'DIVIDE':return +y?x/y:z??null;case 'ROUND':return Math.round(x*10**(y||0))/10**(y||0);case 'ABS':return Math.abs(x);case 'INT':return Math.floor(x);case 'MOD':return x%y;case 'SQRT':return Math.sqrt(x);case 'LEN':return s.length;case 'UPPER':case 'UCASE':return upper(s);case 'LOWER':case 'LCASE':return s.toLowerCase();case 'TRIM':return s.trim();case 'LEFT':return s.slice(0,y??1);case 'RIGHT':return s.slice(-(y??1));case 'MID':return s.substr(y-1,z);case 'CONCATENATE':return a.join('');case 'VALUE':case 'CDBL':case 'VAL':return Number(x);case 'CINT':case 'CLNG':return Math.round(x);case 'CSTR':return s;case 'YEAR':return new Date(x).getUTCFullYear();case 'MONTH':return new Date(x).getUTCMonth()+1;case 'DAY':return new Date(x).getUTCDate();case 'DATE':return new Date(Date.UTC(x,y-1,z)).toISOString().slice(0,10);case 'TODAY':return new Date().toISOString().slice(0,10);case 'AND':return x&&y;case 'OR':return x||y;case 'FORMAT':return (+x).toLocaleString('en-US',{style:y==='Currency'||y.includes('$')?'currency':y.includes('%')?'percent':'decimal',currency:'USD',minimumFractionDigits:y.split('.')[1]?.match(/0/g)?.length||0});default:fail('Unsupported function: '+f)}}
+function dax(code,book){let p=parse(code),vars=new Map(),measures=new Map(),table=n=>key(book,n)??fail('Unknown table or variable: '+n),base=(c,id)=>c.data?.get(upper(id))||book[table(id)],scope=(c,id,t)=>({...c,data:new Map(c.data).set(upper(id),t)}),row=(c,t,r)=>({...c,t,r}),field=(n,c)=>{let t=n.id?base(c,n.id):c.t;if(!t)fail('Specify a table for ['+n.field+']');let i=col(t,n.field);return t.slice(1).map(r=>r[i])}
+ function ev(n,c={}){if(!n)fail('Missing argument');let e=x=>ev(x,c);if('val'in n)return n.val;if(n.op||n.un)return math(n,e)
+ if('field'in n){if(c.r&&c.t[0].some(h=>same(h,n.field)))return c.r[col(c.t,n.field)];if(measures.has(upper(n.field)))return e(measures.get(upper(n.field)));fail('A row context or aggregation is required for ['+n.field+']')}
+ if(n.id){let k=upper(n.id);if(vars.has(k))return vars.get(k);if(['TRUE','FALSE'].includes(k))return k==='TRUE';return base(c,n.id)}
+ let {fn:f,args:a}=n,[x,y,z]=a
+ if(f==='IF')return e(x)?e(y):z?e(z):null
+ if(['SUM','COUNT','COUNTA','MIN','MAX','AVERAGE','DISTINCTCOUNT'].includes(f))return y?aggregate(f,a.map(e)):aggregate(f,field(x,c))
+ if(f==='COUNTROWS')return e(x).length-1
+ if(f==='VALUES'||f==='DISTINCT'){if(x.field)return [[x.field],...Array.from(new Set(field(x,c)),v=>[v])];let t=e(x);return [t[0],...new Map(t.slice(1).map(r=>[JSON.stringify(r),r])).values()]}
+ if(f==='ALL')return book[table(x.id)]
+ if(f==='CALCULATE'){let ctx=c;for(let filter of a.slice(1)){let id=filter.a?.id||filter.args?.[0]?.id;if(!id)fail('Use a qualified column in CALCULATE');let t=base(ctx,id);ctx=scope(ctx,id,filter.fn==='FILTER'?ev(filter,ctx):[t[0],...t.slice(1).filter(r=>ev(filter,row(ctx,t,r)))])}return ev(x,ctx)}
+ if(['SUMX','AVERAGEX','MINX','MAXX','FILTER'].includes(f)){let t=e(x),test=r=>ev(y,row(c,t,r));return f==='FILTER'?[t[0],...t.slice(1).filter(test)]:aggregate(f.slice(0,-1),t.slice(1).map(test))}
+ if(f==='TOPN'){let t=e(y),d=a[3]&&(same(a[3].id,'ASC')||a[3].val===1)?1:-1,v=r=>ev(z,row(c,t,r));return [t[0],...t.slice(1).sort((a,b)=>d*cmp(v(a),v(b))).slice(0,e(x))]}
+ if(['ROW','SELECTCOLUMNS','ADDCOLUMNS','SUMMARIZECOLUMNS','SUMMARIZE'].includes(f)){
+ let args=a.slice(),single=f==='ROW',group=f.startsWith('SUMMARIZE'),keep=f==='ADDCOLUMNS',source=single||f==='SUMMARIZECOLUMNS'?null:args.shift(),groups=[],names=[],ex=[]
+ if(group)while(args[0]?.field)groups.push(args.shift());let id=source?.id||groups[0]?.id,t=source?e(source):id?base(c,id):[[],[]],indices=groups.map(g=>{if(g.id&&id&&!same(g.id,id))fail('Grouping across multiple tables is not supported');return col(t,g.field)})
+ while(args.length){let label=args.shift();if(typeof label.val!=='string')fail('Expected a quoted column label');names.push(label.val);ex.push(args.shift())}
+ let out=[[...(keep?t[0]:groups.map(g=>g.field)),...names]]
+ if(group){let sets=new Map();if(!groups.length)sets.set('',{keys:[],rows:[t[0]]});for(let r of t.slice(1)){let keys=indices.map(i=>r[i]),k=keys.length?JSON.stringify(keys):'';if(!sets.has(k))sets.set(k,{keys,rows:[t[0]]});sets.get(k).rows.push(r)}for(let {keys,rows} of sets.values())out.push([...keys,...ex.map(v=>ev(v,scope(c,id,rows)))])}
+ else for(let r of t.slice(1))out.push([...(keep?r:[]),...ex.map(v=>ev(v,row(c,t,r)))])
+ return out}
+ return scalar(f,a.map(e))}
+ p.eat('DEFINE');function defs(){while(true){if(p.eat('VAR')){let name=p.take();p.need('=');vars.set(upper(name),ev(p.expr()))}else if(p.eat('MEASURE')){let m=p.expr(3);p.need('=');measures.set(upper(m.field),p.expr())}else break}}
+ defs();p.eat('EVALUATE');defs();p.eat('RETURN');let out=ev(p.expr());if(!Array.isArray(out))out=[['Value'],[out]];if(p.eat('ORDER')){p.need('BY');let order=[];do{let n=p.expr(),dir=p.eat('DESC')?-1:1;if(dir===1)p.eat('ASC');order.push([n,dir])}while(p.eat(','));let val=(n,r)=>ev(n,{t:out,r});out=[out[0],...out.slice(1).sort((a,b)=>{for(let [n,d] of order){let v=cmp(val(n,a),val(n,b));if(v)return d*v}return 0})]}
+ p.eat(';');p.done();return {out,logs:['Query executed successfully.']}}
+function vba(code,book,active){let vars=new Map(),logs=[],name=active,steps=0,writes=0,lines=code.replace(/ _\s*\n/g,' ').split(/\r?\n/).map(l=>l.replace(/("(?:[^"]|"")*")|'[^\n]*/g,(_,s)=>s||'').trim()),sheet=s=>key(book,s)??fail('Unknown worksheet: '+s)
+ function address(s){let m=/^\$?([A-Z]+)\$?(\d+)$/i.exec(s);if(!m)fail('Invalid cell: '+s);return [+m[2],Array.from(upper(m[1])).reduce((a,x)=>a*26+x.charCodeAt(0)-64,0)]}
+ function ref(s){let id=name,m=s.match(/^(?:Worksheets|Sheets)\((.*?)\)\./i);if(m){let k=value(m[1]);id=sheet(typeof k==='number'?Object.keys(book)[k-1]:k);s=s.slice(m[0].length)}s=s.replace(/^ActiveSheet\./i,'');let a,b;if(m=s.match(/^Range\((.*)\)$/i)){let parts=String(value(m[1])).split(':');a=address(parts[0]);b=parts[1]?address(parts[1]):a}else if(m=s.match(/^Cells\((.*?),(.*)\)$/i)){a=b=[+value(m[1]),+value(m[2])]}else fail('Expected Range or Cells: '+s)
+ if(![...a,...b].every(v=>Number.isInteger(v)&&v>0)||b[0]<a[0]||b[1]<a[1]||b[0]*b[1]>2000000||b[1]>16384)fail('Invalid or oversized range');return {t:book[id],a,b,id}}
+ function each({t,a,b},fn){for(let i=a[0]-1;i<b[0];i++)for(let j=a[1]-1;j<b[1];j++){if(++steps>3000000)fail('Macro operation limit reached');fn(t,i,j)}}
+ function value(s){s=s.trim().replace(/\b(?:Application\.)?WorksheetFunction\./ig,'');if(/^"(?:[^"]|"")*"$/.test(s))return s.slice(1,-1).replaceAll('""','"');let refs=[];s=s.replace(/"(?:[^"]|"")*"|(?:(?:(?:Worksheets|Sheets)\([^)]*\)|ActiveSheet)\.)?(?:Range|Cells)\((?:[^()]|\([^()]*\))*\)(?:\.Value2?)?|(?:ActiveSheet\.)?UsedRange\.(Rows|Columns)\.Count/gi,(r,count)=>{if(r.startsWith('"'))return r;if(count)return String(same(count,'rows')?book[name].length:book[name][0].length);let a=[];each(ref(r.replace(/\.Value2?$/i,'')),(t,i,j)=>a.push(t[i]?.[j]??null));refs.push(a.length===1?a[0]:a);return '_ref'+(refs.length-1)})
+ let p=parse(s);function e(n){if('val'in n)return n.val;if(n.op||n.un)return math(n,e);if(n.id){let k=upper(n.id);if(/^_REF\d+$/.test(k))return refs[+k.slice(4)];if(k==='TRUE'||k==='FALSE')return k==='TRUE';if(k==='VBCRLF')return '\n';if(vars.has(k))return vars.get(k);fail('Unknown variable: '+n.id)}let a=n.args.map(e);if(['SUM','AVERAGE','MIN','MAX','COUNT','COUNTA'].includes(n.fn))return aggregate(n.fn,a.flat());if(n.fn==='IIF')return a[0]?a[1]:a[2];return scalar(n.fn,a)}let v=e(p.expr());p.done();return v}
+ function statement(s){let m;if(!s||/^(?:(?:Public |Private )?Sub \w+\s*\(\s*\)|End Sub|Option Explicit|Rem .*)$/i.test(s))return
+ if(m=s.match(/^Dim (.+)/i)){for(let d of m[1].split(','))vars.set(upper(d.trim().split(/\s/)[0]),0);return}
+ if(m=s.match(/^(?:Debug.Print|MsgBox)\s*(.+)$/i)){logs.push(String(value(m[1])));return}
+ if(m=s.match(/^(?:Worksheets|Sheets)\((.*)\)\.(?:Activate|Select)$/i)){let k=value(m[1]);name=sheet(typeof k==='number'?Object.keys(book)[k-1]:k);return}
+ if(m=s.match(/^(?:Let )?(\w+)\s*=\s*(.+)$/i)){vars.set(upper(m[1]),value(m[2]));return}
+ if(m=s.match(/^(.+?\))(?:\.Value2?)?\s*(?:=\s*(.+)|\.ClearContents)$/i)){let dest=ref(m[1]),v=m[2]?value(m[2]):null;if(Array.isArray(v))fail('Assign a single value to the range');name=dest.id;each(dest,(t,i,j)=>{while(t.length<=i)t.push([]);t[i][j]=v;writes++});return}
+ if(m=s.match(/^If (.*?) Then (.+)$/i)){if(value(m[1]))statement(m[2]);return}fail('Unsupported statement: '+s)}
+ function block(start,end){for(let i=start;i<end;i++){if(++steps>3000000)fail('Macro operation limit reached');let s=lines[i],m=s.match(/^For (\w+)\s*=\s*(.+?) To (.+?)(?: Step (.+))?$/i),cond=s.match(/^If (.+) Then$/i);if(!m&&!cond){statement(s);continue}let depth=1,j=i+1,alt=-1;for(;j<end;j++){let l=lines[j];if((m?/^For /i:/^If .+ Then$/i).test(l))depth++;if((m?/^Next\b/i:/^End If$/i).test(l)&&!--depth)break;if(cond&&depth===1&&/^Else$/i.test(l))alt=j}if(depth)fail('Unclosed block: '+s);if(m){let k=upper(m[1]),stop=+value(m[3]),step=m[4]?+value(m[4]):1;if(!step)fail('Invalid step');for(let x=+value(m[2]);step>0?x<=stop:x>=stop;x+=step){if(++steps>3000000)fail('Loop limit reached');vars.set(k,x);block(i+1,j)}}else if(value(cond[1]))block(i+1,alt<0?j:alt);else if(alt>=0)block(alt+1,j);i=j}}
+ if(lines.filter(l=>/^(?:Private |Public )?Sub /i.test(l)).length>1)fail('Use one Sub per module');block(0,lines.length);logs.push(writes+' cells written.');return {out:book[name],name,book,logs}}
+export {dax,vba}
