@@ -24,22 +24,24 @@ function parseSections(text,filename){
  if(!parts.length)fail('Section contains no expressions')
  return parts
 }
-function reviewParts(parts,filename){
+function reviewParts(parts,filename,file,context=''){
+ const audit=sourceAudit(parts.concat(project.queries.filter(x=>!parts.some(p=>p.name===x.name)).map(x=>({name:x.name,code:script(x.steps)}))))
  const occupied=new Set(project.queries.map(x=>x.name))
  const entries=parts.map(({name,code,group},i)=>{
   const duplicate=occupied.has(name);occupied.add(name)
   let state='Syntax checked'
   try{parse(code)}catch(e){state='Draft · '+e.message}
-  return `<details><summary>${esc(name)} · ${esc(state)}</summary><pre>${esc(code)}</pre></details><label class="option"><input type="checkbox" name="part" value="${i}" ${duplicate?'disabled':'checked'}>${duplicate?'Name already in use':'Import'} · ${esc(group||filename)}</label>`
+  return `<details><summary>${esc(name)} · ${esc(state)}</summary>${auditLine(audit[i])}<pre>${esc(code)}</pre></details><label class="option"><input type="checkbox" name="part" value="${i}" ${duplicate?'disabled':'checked'}>${duplicate?'Name already in use':'Import'} · ${esc(group||filename)}</label>`
  })
- modal('Import M',`<b>${esc(filename)}</b><p>${parts.length} expressions. The first selected query will preview locally. Keep the original file for metadata.</p>${entries.join('')}`,d=>{
+ modal('Import M',`<b>${esc(filename)}</b><p>${esc(context)} · ${parts.length} expressions. The first selected query will preview locally. Keep the original file for metadata.</p>${file&&navigator.storage?.getDirectory?'<label class="option"><input name="keep" type="checkbox">Keep the original file in this browser until site data is removed</label>':''}${entries.join('')}`,d=>{
   const selected=d.getAll('part').map(i=>parts[i]);if(!selected.length)fail('Select a query or start an empty project to avoid name conflicts')
-  const start=project.queries.length;checkpoint()
-  for(const p of selected){if(p.group&&!project.groups.includes(p.group))project.groups.push(p.group);const x=query(p.name,steps(p.code),p.group);x.origin=filename;x.shared=p.shared??true}
+  const start=project.queries.length,added=[];checkpoint()
+  for(const p of selected){if(p.group&&!project.groups.includes(p.group))project.groups.push(p.group);const x=query(p.name,steps(p.code),p.group);x.origin=filename;x.shared=p.shared??true;x.parameter=audit[parts.indexOf(p)].kind==='Parameter';added.push(x)}
+  if(d.has('keep'))keepOriginal(file).then(key=>{if(!key)return notify('Could not store original. Keep your own copy.');for(const x of added)x.originalKey=key;save()})
   openQuery(start)
  },'Import',true)
 }
-async function importM(file){if(file.size>4194304)fail('M source exceeds 4 MiB');const text=decodeText(new Uint8Array(await file.arrayBuffer()));reviewParts(parseSections(text,file.name),file.name)}
+async function importM(file){if(file.size>4194304)fail('M source exceeds 4 MiB');const text=decodeText(new Uint8Array(await file.arrayBuffer()));reviewParts(parseSections(text,file.name),file.name,file,'Standalone M')}
 function exportSection(){download('section Section1;\n\n'+project.queries.map(x=>(x.shared===false?'':'shared ')+id(x.name)+' = '+script(x.steps)+'\n;').join('\n\n'),project.name+'.pq')}
 function inspectWorkbook(){
  const input=$('#file');input.value='';input.multiple=false;input.accept='.xlsx,.xlsm,.pbit'
@@ -47,15 +49,27 @@ function inspectWorkbook(){
   const f=input.files[0];if(!f)return
   try{
    const {traverse}=await import('./packages/kit-io/container.js'),files=await traverse(f),parts=[]
+   let context=''
    if(/\.pbit$/i.test(f.name)){
     const model=files.get('DataModelSchema');if(!model)fail('No DataModelSchema in this template')
     const json=JSON.parse(new TextDecoder(model[1]===0?'utf-16le':'utf-8',{fatal:true}).decode(model)),m=json.model||json
+    context='PBIT · Compatibility '+(json.compatibilityLevel??'unknown')
     function collect(x,name){if((x.kind==='m'||x.type==='m')&&x.expression)parts.push({name,group:'Template',code:Array.isArray(x.expression)?x.expression.join('\n'):String(x.expression)})}
     for(const x of m.expressions||[])collect(x,x.name)
     for(const t of m.tables||[])for(const p of t.partitions||[])if(p.source)collect(p.source,t.partitions.length===1?t.name:p.name)
    }else{
+    const candidates=new Set(),xml=data=>new DOMParser().parseFromString(decodeText(data),'application/xml')
+    for(const [part,bytes] of files)if(part.endsWith('.rels')){
+     const base=part.replace(/_rels\/[^/]*\.rels$/,'')
+     for(const rel of xml(bytes).getElementsByTagNameNS('*','Relationship')){
+      if(rel.getAttribute('TargetMode')==='External'||!rel.getAttribute('Type')?.endsWith('/customXml'))continue
+      const u=new URL(rel.getAttribute('Target'),'https://local.invalid/'+base);if(u.origin==='https://local.invalid')candidates.add(decodeURIComponent(u.pathname.slice(1)))
+     }
+    }
+    const workbook=files.get('xl/workbook.xml'),sheets=workbook?[...xml(workbook).getElementsByTagNameNS('*','sheet')].map(s=>s.getAttribute('name')):[]
+    context='Worksheets (values separate): '+(sheets.join(', ')||'none listed')
     for(const [path,data] of files){
-     if(!/^customXml\/item\d+\.xml$/i.test(path))continue
+     if(!candidates.has(path)&&!/^customXml\/item\d+\.xml$/i.test(path))continue
      const root=new DOMParser().parseFromString(decodeText(data),'application/xml').documentElement
      if(root.localName!=='DataMashup')continue
      const bytes=Uint8Array.from(atob(root.textContent.trim()),ch=>ch.charCodeAt(0))
@@ -67,23 +81,24 @@ function inspectWorkbook(){
     }
    }
    if(!parts.length)fail('No supported embedded M formulas found. Use Import Workbook for sheet values.')
-   reviewParts(parts,f.name)
+   reviewParts(parts,f.name,f,context)
   }catch(e){modal('Workbook inspection',esc(e.message))}
  };input.click()
 }
-function delimitedParser(delimiter){
- let field='',row=[],rows=[],quotes=false,afterQuote=false,cr=false,cells=0
- function push(){if(++cells>2000000||row.length>=500)fail('Delimited data exceeds the cell or column limit');row.push(field);field=''}
- function flush(){if(row.length||field){push();rows.push(row);if(rows.length>100001)fail('Delimited data exceeds 100,000 rows')}row=[]}
+function delimitedParser(delimiter,onRow){
+ let field='',row=[],rows=[],quotes=false,afterQuote=false,cr=false,cells=0,present=false
+ function push(){if(++cells>(onRow?50000000:2000000)||row.length>=500)fail('Delimited data exceeds the cell or column limit');row.push(field);field=''}
+ function flush(){if(row.length||field||present){present=false;push();if(onRow)onRow(row);else rows.push(row);if(rows.length>100001)fail('Delimited data exceeds 100,000 rows')}row=[]}
  return {write(chunk){for(const ch of chunk){
+  if(field.length>4194304)fail('Field exceeds 4 MiB')
   if(cr){cr=false;if(ch==='\n')continue}
   if(quotes){if(ch==='"'){quotes=false;afterQuote=true}else field+=ch;continue}
   if(afterQuote){afterQuote=false;if(ch==='"'){field+='"';quotes=true;continue}if(![delimiter,'\r','\n'].includes(ch))fail('Unexpected text after closing quote')}
-  if(ch==='"'&&!field)quotes=true
+  if(ch==='"'&&!field){quotes=true;present=true}
   else if(ch===delimiter)push()
   else if(ch==='\n'||ch==='\r'){flush();cr=ch==='\r'}
   else field+=ch
- }},finish(){if(quotes)fail('Unclosed quoted field');flush();if(!rows.length)fail('Empty data file');return rows}}
+ }},finish(){if(quotes)fail('Unclosed quoted field');flush();if(!rows.length&&!onRow)fail('Empty data file');return rows}}
 }
 async function readDelimited(file){
  if(file.size>33554432)fail('Delimited file exceeds 32 MiB')
@@ -92,16 +107,13 @@ async function readDelimited(file){
  try{for(;;){const {value,done}=await reader.read();if(done)break;parser.write(value)}return parser.finish()}finally{await reader.cancel().catch(()=>{})}
 }
 function missingSources(){
- const paths=new Map
- for(const x of project.queries){
-  const ts=engine.tokens(script(x.steps)).filter(t=>!/^\s|^\/[/\*]/.test(t.v))
-  for(let i=0;i<ts.length;i++)if(ts[i].v==='File.Contents'&&ts[i+1]?.v==='('&&ts[i+2]?.v.startsWith('"')&&ts[i+3]?.v===')'){
-   const path=parse(ts[i+2].v).value
-   if(!paths.has(path))paths.set(path,new Set)
-   paths.get(path).add(x.name)
-  }
+ const paths=new Map,unknown=[]
+ for(const x of projectAudit())for(const {path,step,at} of x.paths){
+  if(path===undefined){unknown.push(`${x.name} · ${step} @ ${at}`);continue}
+  if(!paths.has(path))paths.set(path,new Set)
+  paths.get(path).add(x.name+' → '+step)
  }
- return [...paths].map(([path,names])=>{
+ return (unknown.length?'<p>Dynamic paths: '+esc(unknown.join(', '))+'</p>':'')+[...paths].map(([path,names])=>{
   const mapped=project.sources.find(s=>s.path===path)
   return `<div class="dep">${esc(path)}<br>${esc([...names].join(', '))} · ${mapped?esc(mapped.id):'No explicit binding'}<br><button type="button" data-bind="${esc(path)}">${mapped?'Change binding':'Bind snapshot'}</button></div>`
  }).join('')
@@ -117,16 +129,16 @@ function bindSource(path){
 }
 function remapSource(index){
  const s=project.sources[index]
- modal('Replace snapshot',`<b>${esc(s.id)}</b><p>Paste rows with headers. Columns are matched by name and reordered. Existing query code and source ID stay unchanged.</p>${area('Tab-separated or comma-separated values',s.c.join('\t')+'\n')}<label class="option"><input type="checkbox" name="stub">Use a schema-only snapshot</label>`,d=>{
+ modal('Replace snapshot',`<b>${esc(s.id)}</b><p>Paste rows with headers. Columns are matched by name and reordered. Existing query code and source ID stay unchanged.</p>${area('Tab-separated or comma-separated values',s.c.join('\t')+'\n')}${s.c.map((k,i)=>select(k,['any','text','number','Int64.Type','date','datetime','logical'],'type'+i,s.types?.[k]||infer(s.r.find(row=>row[i]!=null)?.[i]))).join('')}<label class="option"><input type="checkbox" name="stub">Use a schema-only snapshot</label>`,d=>{
   const raw=d.get('code'),parser=delimitedParser(raw.split('\n')[0].includes('\t')?'\t':',');parser.write(raw);const {c,r}=matrix(parser.finish()),stub=d.has('stub')
   if(c.length!==s.c.length||!s.c.every(k=>c.includes(k)))fail('Expected headers: '+s.c.join(', '))
   if(!stub&&!r.length)fail('Enter data or choose schema only')
-  const types=s.c.map((k,i)=>infer(s.r.find(row=>row[i]!=null)?.[i])),positions=s.c.map(k=>c.indexOf(k))
+  const types=s.c.map((k,i)=>d.get('type'+i)||'any'),positions=s.c.map(k=>c.indexOf(k))
   const rows=stub?[]:r.map((row,i)=>positions.map((j,k)=>{
    const val=row[j];if(val==null||val==='')return null
    const type=types[k];if(type==='Int64.Type'&&!Number.isSafeInteger(+val)||type==='logical'&&!/^(true|false|1|0)$/i.test(val))fail('Invalid '+s.c[k]+' at row '+(i+2))
    return convert(val,type)
   }))
-  checkpoint();project.sources[index]={...s,r:rows,mapping:stub?'Schema only':'Pasted replacement'};render(true)
+  checkpoint();project.sources[index]={...s,r:rows,types:mapObj(s.c,(_,i)=>types[i]),mapping:stub?'Schema only':'Pasted replacement'};render(true)
  },'Replace',true)
 }

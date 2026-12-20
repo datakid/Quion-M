@@ -4,8 +4,20 @@ function notify(s){clearTimeout(timer);$('#toast').textContent=s;$('#toast').hid
 function modal(title,html,fn,label='OK',wide=false){dialog.classList.toggle('wide',wide);$('h2').textContent=title;$('article').onchange=null;$('article').innerHTML=html;$('#warning').textContent='';$('#buttons').innerHTML=(fn?'<button type="button" id="cancel">Cancel</button>':'')+`<button class="primary">${fn?label:'Close'}</button>`;if(fn)$('#cancel').onclick=()=>dialog.close();modalAction=fn;dialog.showModal();$('article').scrollTop=0}
 $('form').onsubmit=e=>{e.preventDefault();try{let fn=modalAction;fn?.(new FormData(e.target));if(fn===modalAction)dialog.close()}catch(err){$('#warning').textContent=err.message}}
 const ask=(a,s,fn)=>modal(a,esc(s),fn),single=(a,label,v,fn,kind)=>modal(a,input(label,v,'v',kind),d=>fn(d.get('v'))),required=x=>String(x).trim()||fail('A value is required'),count=x=>Number.isInteger(+x)&&+x>=0?+x:fail('Use a non-negative whole number'),auto=s=>s==='null'?null:s==='true'||s==='false'?s==='true':s.trim()!==''&&Number.isFinite(+s)?+s:s
-function rewrite(code,old,next){return [...code.matchAll(lex)].map(([k])=>k===id(old)||k==='#'+str(old)?id(next):k).join('')}
-function renameQuery(name,description=q.description){name=name.trim();if(!name||project.queries.some(v=>v!==q&&v.name===name)){settings();fail('Enter a unique query name')}checkpoint();for(let v of project.queries)if(v!==q)for(let s of v.steps)s.code=rewrite(s.code,q.name,name);q.name=name;q.description=description;render(true)}
+function rewrite(code,old,next){const targets=engine.references(parse(code)).filter(t=>t.name===old);for(const t of targets.reverse())code=code.slice(0,t.at)+id(next)+code.slice(t.end);return code}
+function renameQuery(name,description=q.description){name=name.trim();if(!name||project.queries.some(v=>v!==q&&v.name===name)){settings();fail('Enter a unique query name')}const changes=[]
+ if(name!==q.name){
+  if(own(hostFor([]).bindings,name))fail('Name conflicts with a library symbol')
+  for(const x of project.queries){let code=script(x.steps),refs
+   try{refs=engine.references(parse(code))}catch{if(engine.tokens(code).some(t=>[id(q.name),'#'+str(q.name)].includes(t.v)))fail('Resolve draft in '+x.name+' before renaming');continue}
+   const targets=refs.filter(t=>t.name===q.name);if(!targets.length)continue
+   for(const t of targets.reverse())code=code.slice(0,t.at)+id(name)+code.slice(t.end)
+   if(engine.references(parse(code)).filter(t=>t.name===name).length!==targets.length+refs.filter(t=>t.name===name).length)fail('Local name conflict in '+x.name)
+   changes.push([x,steps(code)])
+  }
+  if(changes.length&&!confirm('Update references in '+changes.map(([x])=>x.name).join(', ')+'?'))return settings()
+ }
+ checkpoint();for(const [x,ss] of changes)x.steps=ss;q.name=name;q.description=description;render(true)}
 function applySteps(ss,n=ss.length-1){if(unique(ss.map(s=>s.k)).length!==ss.length)fail('Step names must be unique');checkpoint();q.steps=ss;step=n;render(true)}
 function add(k,code){let ss=structuredClone(q.steps),prev=ss[step].k;k=fresh(k,ss.map(s=>s.k));if(ss[step+1])ss[step+1].code=rewrite(ss[step+1].code,prev,k);ss.splice(step+1,0,{k,code});applySteps(ss,step+1)}
 function replaceCode(s){let ss=structuredClone(q.steps);ss[step].code=required(s.replace(/^\s*=\s*/,''));applySteps(ss,step)}
@@ -38,6 +50,8 @@ function act(a,el){let k=col(),p=id(q.steps[step].k),c=grid.c,f=field(k),v=grid.
  case 'Commands':return commands()
  case 'Cancel Run':return runtime.cancel()
  case 'Theme':document.body.classList.toggle('ink');topbar();try{localStorage.setItem('quion-m-theme',document.body.className)}catch{}return
+ case 'Browse Large CSV':return browseLarge()
+ case 'Query Inventory':return inventory()
  case 'Source Map':return sourceMap()
  case 'Download Source ZIP':return import('./source.js').then(m=>m.bundle(notify)).catch(e=>notify(e.message))
  case 'Step Diff':return diffStep()
@@ -56,7 +70,7 @@ function act(a,el){let k=col(),p=id(q.steps[step].k),c=grid.c,f=field(k),v=grid.
  case 'Properties':props=!props;return settings()
  case 'Applied Steps':applied=!applied;return settings()
  case 'Edit Step':return modal(a,area(q.steps[step].k,q.steps[step].code),d=>replaceCode(d.get('code')),'Apply',true)
- case 'Rename Step':return single(a,'Step name',ss[step].k,x=>{x=required(x);if(ss.some((s,i)=>i!==step&&s.k===x))fail('Step already exists');for(let s of ss.slice(step+1))s.code=rewrite(s.code,ss[step].k,x);ss[step].k=x;applySteps(ss,step)})
+ case 'Rename Step':return single(a,'Step name',ss[step].k,x=>{x=required(x);if(ss.some((s,i)=>i!==step&&s.k===x))fail('Step already exists');let code=script(ss);const tree=parse(code),changes=[];if(tree.k!=='let'||ss[0].raw)fail('Rename this binding in Advanced Editor');for(const node of [...tree.items.map(b=>b.value),tree.body])for(const ref of engine.references(node)){if(ref.name===x)fail('Would shadow an existing reference');if(ref.name===ss[step].k)changes.push(ref)}changes.push(tree.items[step].token);for(const t of changes.sort((a,b)=>b.at-a.at))code=code.slice(0,t.at)+id(x)+code.slice(t.end);const updated=steps(code);if(updated[0].raw)fail('Invalid step name');applySteps(updated,step)})
  case 'Delete Step':case 'Delete Until End':if(!step)fail('Edit the source instead');return ask(a,'Remove '+ss[step].k+(a==='Delete Step'?'?':' and all following steps?'),()=>{let old=ss[step].k;ss.splice(step,a==='Delete Step'?1:ss.length);for(let s of ss.slice(step))s.code=rewrite(s.code,old,ss[step-1].k);applySteps(ss,step-1)})
  case 'Move Up':case 'Move Down':{let i=a==='Move Up'?step-1:step;if(i<1||i>=last())fail('Cannot move past the source or the final step');let prev=ss[i-1],one=ss[i],two=ss[i+1],next=ss[i+2];two.code=rewrite(two.code,one.k,prev.k);one.code=rewrite(one.code,prev.k,two.k);if(next)next.code=rewrite(next.code,two.k,one.k);ss.splice(i,2,two,one);evaluate({...q,steps:ss});return applySteps(ss,a==='Move Up'?step-1:step+1)}
  case 'Insert Step':add('Custom',p);$('.code textarea').select();return

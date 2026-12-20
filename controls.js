@@ -61,7 +61,7 @@ async function editor(){
  dialog.addEventListener('close',dispose,{once:true})
  status.onclick=()=>instance?.jump(source.slice(0,offset).replaceAll('\r\n','\n').length)
  const load=async()=>{
-  try{const {createEditor}=await import('./packages/kit-editor/index.js');if(!dialog.open||!parent.isConnected)return;instance=createEditor(parent,source,update)}catch{parent.innerHTML='<textarea spellcheck="false" aria-label="M source"></textarea>';const t=parent.firstChild;t.value=source;t.oninput=()=>update(t.value);instance={focus:()=>t.focus(),destroy:()=>t.remove(),jump:i=>{t.focus();t.setSelectionRange(i,i)},insert:v=>{t.setRangeText(v,t.selectionStart,t.selectionEnd,'end');update(t.value);t.focus()}}}
+  try{const {createEditor}=await import('./packages/kit-editor/index.js');if(!dialog.open||!parent.isConnected)return;instance=createEditor(parent,source,update,{functions:hostFor([]).bindings,queries:project.queries.map(x=>id(x.name)),parse})}catch{parent.innerHTML='<textarea spellcheck="false" aria-label="M source"></textarea>';const t=parent.firstChild;t.value=source;t.oninput=()=>update(t.value);instance={focus:()=>t.focus(),destroy:()=>t.remove(),jump:i=>{t.focus();t.setSelectionRange(i,i)},insert:v=>{t.setRangeText(v,t.selectionStart,t.selectionEnd,'end');update(t.value);t.focus()}}}
   instance.focus();check()
  }
  $('#formatCode').onclick=()=>{try{const ss=steps(source);if(ss[0].raw||engine.tokens(source).some(t=>/^\/[/\*]/.test(t.v)))fail('Format requires a simple let expression without comments');delete ss[0].template;const next=script(ss);parse(next);source=next;dispose();load()}catch(e){status.className='bad';status.textContent=e.message}}

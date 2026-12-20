@@ -5,6 +5,7 @@ export async function traverse(file,signal){
  const b=new Uint8Array(await file.arrayBuffer()),v=new DataView(b.buffer),u=i=>v.getUint16(i,true),l=i=>v.getUint32(i,true),decode=(i,n)=>new TextDecoder('utf8',{fatal:true}).decode(b.subarray(i,i+n))
  let end=b.length-22
  while(end>=0&&l(end)!==0x06054b50)end--
+ if(b[0]===208&&b[1]===207)throw Error('Compound or encrypted workbook. Supply an unencrypted OOXML copy.')
  require(end>=0&&end+22+u(end+20)===b.length&&!l(end+4)&&u(end+8)===u(end+10)&&u(end+10)<=512)
  let d=l(end+16),sum=0
  const out=new Map

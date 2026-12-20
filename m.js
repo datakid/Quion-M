@@ -11,23 +11,79 @@ class Tbl{
 }
 const fromRows=(c,r)=>new Tbl(c,r.map(a=>mapObj(c,(_,i)=>a[i]??null))), records=r=>new Tbl(unique(r.flatMap(Object.keys)),r), isRecord=x=>x!==null&&typeof x==='object'&&[null,Object.prototype].includes(Object.getPrototypeOf(x)),table=v=>v instanceof Tbl?v:Array.isArray(v)?v.length&&v.every(isRecord)?records(v):fromRows(['Value'],v.map(x=>[x])):isRecord(v)?records([v]):fromRows(['Value'],[[v]])
 const num=x=>Number.isFinite(+x)?+x:fail('Cannot convert '+x+' to number'), date=x=>{let d=new Date(typeof x==='string'&&/^\d{4}-\d\d-\d\d$/.test(x)?x+'T00:00:00':x);return isNaN(d)?fail('Invalid date: '+x):d},text=x=>x instanceof Date?iso(x):String(x),convert=(x,t)=>x==null?null:t==='text'?text(x):t==='number'||t==='Currency.Type'?num(x):t==='Int64.Type'?Math.round(num(x)):t==='logical'?['true','1'].includes(String(x).toLowerCase()):t==='date'||t==='datetime'?date(x):x
-const eq=(a,b)=>a instanceof Date&&b instanceof Date?+a===+b:a===b,compare=(a,b)=>eq(a,b)?0:a==null?-1:b==null?1:a>b?1:-1,key=(x,ks)=>JSON.stringify(ks.map(k=>x[k])),groups=(a,ks)=>{let g=new Map;for(let x of a.check(ks).r){let k=key(x,ks);if(!g.has(k))g.set(k,[]);g.get(k).push(x)}return g}
+const eq=(a,b)=>a instanceof Date&&b instanceof Date?+a===+b:a?.$kind&&a.$kind===b?.$kind?JSON.stringify(a)===JSON.stringify(b):a===b,compare=(a,b)=>eq(a,b)?0:a==null?-1:b==null?1:a>b?1:-1,key=(x,ks)=>JSON.stringify(ks.map(k=>x[k])),groups=(a,ks)=>{let g=new Map;for(let x of a.check(ks).r){let k=key(x,ks);if(!g.has(k))g.set(k,[]);g.get(k).push(x)}return g}
 function shiftMonth(d,n){const day=d.getDate();d.setDate(1);d.setMonth(d.getMonth()+n);d.setDate(Math.min(day,new Date(d.getFullYear(),d.getMonth()+1,0).getDate()));return d}
 function change(a,ops){if(typeof ops[0]==='string')ops=[ops];let t={...a.t};for(let [k,,type] of ops){a.check(k);t[k]=type||'any'}return new Tbl(a.c,a.r.map(x=>{let y={...x};for(let [k,f] of ops)y[k]=f(x[k]??null);return y}),t)}
 function join(a,ak,b,bk,kind=0,nested){ak=arr(ak);bk=arr(bk);a.check(ak);let g=groups(b,bk),used=new Set,r=[],left=[1,3,4].includes(kind),right=[2,3,5].includes(kind);for(let x of a.r){let k=key(x,ak),m=g.get(k)||[];used.add(k);if(m.length?kind>=4:!left)continue;if(nested)r.push({...x,[nested]:b.rows(m)});else for(let y of m.length?m:[{}])r.push({...x,...y})}if(right)for(let [k,m] of g)if(!used.has(k))for(let y of m)r.push(nested?{[nested]:b.rows([y])}:y);return new Tbl(nested?[...a.c,nested]:unique([...a.c,...b.c]),r)}
 const clean=a=>a.filter(x=>x!=null),sum=a=>clean(a).reduce((s,v)=>typeof v==='number'?(s??0)+v:fail('Expected numeric list'),null),range=(n,i=0,d=1)=>Array.from({length:n>=0&&n<=1000000?n:fail('Range out of bounds')},(_,j)=>i+j*d),cols=n=>range(n,1).map(i=>'Column'+i)
 function predicate(x){if(typeof x!=='boolean')fail('Expected logical value');return x}
 function hostFor(sources){
- const bindings={...lib}
- bindings['Quion.Source']=key=>{const s=sources.find(x=>x.id===key);return s?fromRows(s.c,s.r):fail('Missing source: '+key)}
+ const bindings={...lib,...extended()}
+ bindings['Quion.Source']=key=>{const s=sources.find(x=>x.id===key);if(!s)throw Error('Missing source: '+key);const t=fromRows(s.c,s.r);t.t=s.types||{};return t}
  bindings['Excel.CurrentWorkbook']=()=>new Tbl(['Name','Content'],sources.map(s=>({Name:s.id,get Content(){return fromRows(s.c,s.r)}})))
- bindings['File.Contents']=path=>{const file=String(path).split(/[\\/]/).pop(),exact=sources.filter(x=>x.path===path),list=exact.length?exact:sources.filter(x=>!x.path&&x.file===file);if(!list.length)throw Error('Missing snapshot: '+file);return list}
+ bindings['File.Contents']=path=>{const list=sources.filter(x=>x.path===path);if(!list.length)throw Error('Map this path in Sources: '+path);return list}
  bindings['Excel.Workbook']=(list,headers=false)=>new Tbl(['Name','Data','Item','Kind','Hidden'],list.map(s=>({Name:s.sheet||s.id,Item:s.sheet||s.id,Kind:'Sheet',Hidden:false,get Data(){let raw=s.headers===false?s.r:[s.c,...s.r];return headers?fromRows(raw[0].map(String),raw.slice(1)):fromRows(cols(s.c.length),raw)}})))
  bindings['Json.Document']=x=>{if(Array.isArray(x)){if(x.length!==1)fail('Expected one JSON snapshot');const s=x[0];return fromRows(s.c,s.r).r}try{return JSON.parse(x)}catch{fail('Invalid JSON text')}}
  bindings['Csv.Document']=list=>{if(list.length!==1)fail('Expected one delimited snapshot');let s=list[0];return fromRows(cols(s.c.length),s.headers===false?s.r:[s.c,...s.r])}
- return {bindings,Tbl,eq,index(a,i){const rows=a instanceof Tbl?a.r:a;if(!Array.isArray(rows))fail('Table or list required');if(i&&typeof i==='object'){const hits=rows.filter(x=>Object.keys(i).every(k=>eq(x[k],i[k])));return hits.length===1?hits[0]:fail('Expected one matching row; found '+hits.length)}if(!Number.isInteger(i)||i<0||i>=rows.length)fail('Index out of bounds');return rows[i]}}
+ return {bindings,Tbl,eq,index(a,i,optional){const rows=a instanceof Tbl?a.r:a;if(!Array.isArray(rows))fail('Table or list required');if(i&&typeof i==='object'){const hits=rows.filter(x=>Object.keys(i).every(k=>eq(x[k],i[k])));return optional&&!hits.length?null:hits.length===1?hits[0]:fail('Expected one matching row; found '+hits.length)}if(!Number.isInteger(i)||i<0||i>=rows.length)fail('Index out of bounds');return rows[i]}}
 }
 globalThis.quionModel={hostFor,table,Tbl}
+function extended(){
+ const valid=(ok,msg)=>{if(!ok)fail(msg)}
+ const stamp=(kind,parts)=>Object.freeze({$kind:kind,...parts})
+ const clock=(hour,minute,second)=>{valid(Number.isInteger(hour)&&hour>=0&&hour<24&&Number.isInteger(minute)&&minute>=0&&minute<60&&typeof second==='number'&&second>=0&&second<60,'Invalid time');return stamp('time',{hour,minute,second})}
+ const calendar=(y,m,d)=>{const x=new Date(0);x.setHours(0,0,0,0);x.setFullYear(y,m-1,d);valid(y>=1&&y<=9999&&x.getFullYear()===y&&x.getMonth()===m-1&&x.getDate()===d,'Invalid date');return x}
+ const datetime=(y,m,d,h,i,s)=>{clock(h,i,s);const x=calendar(y,m,d);x.setHours(h,i,Math.floor(s),Math.round(s%1*1000));return x}
+ const duration=seconds=>stamp('duration',{seconds})
+ const seconds=x=>{valid(x?.$kind==='duration','Duration required');return x.seconds}
+ const kind=(x,k)=>{valid(x?.$kind===k,'Expected '+k);return x}
+ const binary=x=>{valid(x instanceof Uint8Array,'Binary required');return x}
+ const bytes=xs=>{valid(Array.isArray(xs)&&xs.every(x=>Number.isInteger(x)&&x>=0&&x<256),'Expected bytes');return Uint8Array.from(xs)}
+ function numeric(s,culture='en-US'){
+  if(s==null)return null
+  valid(typeof s==='string','Text required');let parts
+  try{parts=new Intl.NumberFormat(culture).formatToParts(12345.6)}catch{fail('Invalid culture')}
+  const sep=k=>parts.find(p=>p.type===k)?.value,group=sep('group'),decimal=sep('decimal')
+  let v=s.trim();if(group)v=v.replaceAll(group,'');v=v.replace(decimal,'.')
+  valid(/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[Ee][+-]?\d+)?$/.test(v),'Invalid number: '+s);return Number(v)
+ }
+ function typedTable(c,r){const fields=c?.fields;if(fields)c=fields.map(f=>f.name);valid(Array.isArray(c)&&c.every(k=>typeof k==='string')&&Array.isArray(r)&&r.every(x=>Array.isArray(x)&&x.length===c.length),'Invalid table shape');const t=fromRows(c,r);if(fields)t.t=rec(fields.map(f=>[f.name,f.spec.name]));return t}
+ const out={
+  '#table':typedTable,'#date':calendar,'#datetime':datetime,'#time':clock,
+  '#datetimezone':(y,m,d,h,i,s,zh,zm)=>{valid(Number.isInteger(zh)&&Number.isInteger(zm)&&Math.abs(zm)<60&&Math.abs(zh*60+zm)<=840,'Invalid offset');return stamp('datetimezone',{local:datetime(y,m,d,h,i,s),offset:zh*60+zm})},
+  '#duration':(d,h,m,s)=>{valid([d,h,m,s].every(Number.isFinite),'Invalid duration');return duration(((d*24+h)*60+m)*60+s)},
+  '#binary':x=>typeof x==='string'?Uint8Array.from(atob(x),c=>c.charCodeAt(0)):bytes(x),
+  'Binary.FromList':bytes,'Binary.ToList':x=>Array.from(binary(x)),'Binary.Length':x=>binary(x).length,'Binary.Combine':xs=>bytes(xs.flatMap(x=>Array.from(binary(x)))),
+  'Text.ToBinary':s=>new TextEncoder().encode(s),'Text.FromBinary':x=>new TextDecoder('utf8',{fatal:true}).decode(binary(x)),
+  'DateTimeZone.RemoveZone':x=>kind(x,'datetimezone').local,'DateTimeZone.ZoneHours':x=>Math.trunc(kind(x,'datetimezone').offset/60),'DateTimeZone.ZoneMinutes':x=>kind(x,'datetimezone').offset%60,
+  'Time.From':x=>x instanceof Date?clock(x.getHours(),x.getMinutes(),x.getSeconds()):kind(x,'time'),
+  'Time.Hour':x=>kind(x,'time').hour,'Time.Minute':x=>kind(x,'time').minute,'Time.Second':x=>kind(x,'time').second,
+  'Duration.From':x=>typeof x==='number'?duration(x*86400):kind(x,'duration'),
+  'Duration.TotalSeconds':seconds,'Duration.TotalMinutes':x=>seconds(x)/60,'Duration.TotalHours':x=>seconds(x)/3600,'Duration.TotalDays':x=>seconds(x)/86400,
+  'Duration.Days':x=>Math.trunc(seconds(x)/86400),'Duration.Hours':x=>Math.trunc(seconds(x)/3600)%24,'Duration.Minutes':x=>Math.trunc(seconds(x)/60)%60,'Duration.Seconds':x=>seconds(x)%60,
+  'Error.Record':(Reason,Message=null,Detail=null)=>({Reason,Message,Detail}),
+  'Number.FromText':numeric,'Number.From':(x,c)=>x==null?null:typeof x==='string'?numeric(x,c):num(x),
+  'Number.ToText':(x,format=null,culture='en-US')=>{if(x==null)return null;if(format&&!/^[NF][0-9]{0,2}$/i.test(format))throw Error('Unsupported number format');const digits=format?Number(format.slice(1)||2):undefined;return new Intl.NumberFormat(culture,{useGrouping:/^N/i.test(format||''),minimumFractionDigits:digits,maximumFractionDigits:digits??20}).format(x)},
+  'Table.TransformColumnTypes':(a,p,culture)=>change(a,p.map(([k,t])=>[k,x=>x==null?null:typeof x==='string'&&t==='number'?numeric(x,culture):typeof x==='string'&&t==='logical'?lib['Logical.FromText'](x):convert(x,t),t])),
+  'Table.Group':(a,c,p,...extra)=>{if(extra.length)throw Error('Unsupported group comparer or kind');const t=lib['Table.Group'](a,c,p);t.t={...mapObj(arr(c),k=>a.t[k]||'any'),...rec(p.map(([k,,type])=>[k,type||'any']))};return t},
+  'List.Generate':(init,condition,next,select=x=>x)=>{const a=[];for(let x=init();predicate(condition(x));x=next(x)){if(a.length>=100000)throw Error('Enumeration limit reached');a.push(select(x))}return a},
+  'List.Single':xs=>xs.length===1?xs[0]:fail('Expected one item'),
+  'List.RemoveItems':(xs,ys)=>xs.filter(x=>!ys.some(y=>eq(x,y))),
+  'List.Product':xs=>clean(xs).length?clean(xs).reduce((a,x)=>a*num(x),1):null,
+  'List.Dates':(start,n,step)=>range(n).map(i=>new Date(+date(start)+i*seconds(step)*1000)),
+  'List.First':(xs,d=null)=>xs.length?xs[0]:d,'List.Last':(xs,d=null)=>xs.length?xs.at(-1):d,
+  'Comparer.Ordinal':compare,'Comparer.OrdinalIgnoreCase':(a,b)=>compare(a.toUpperCase(),b.toUpperCase()),
+  'List.Contains':(xs,x,cmp=compare)=>xs.some(y=>cmp(x,y)===0),
+  'Text.Contains':(s,p,cmp)=>s===null?null:cmp?range(Math.max(0,s.length-p.length+1)).some(i=>cmp(s.slice(i,i+p.length),p)===0):s.includes(p),
+  'Text.Select':(s,cs)=>s==null?null:[...s].filter(c=>arr(cs).includes(c)).join(''),
+  'Text.Remove':(s,cs)=>s==null?null:[...s].filter(c=>!arr(cs).includes(c)).join(''),
+  'Text.BetweenDelimiters':(s,a,b)=>s==null?null:lib['Text.BeforeDelimiter'](lib['Text.AfterDelimiter'](s,a),b),
+  'Text.SplitAny':(s,ds)=>[...s].reduce((a,c)=>{if(ds.includes(c))a.push('');else a[a.length-1]+=c;return a},['']),
+  'Splitter.SplitTextByAnyDelimiter':ds=>s=>ds.reduce((a,d)=>a.flatMap(v=>v.split(d)),[s]),
+  'Combiner.CombineTextByEachDelimiter':ds=>xs=>xs.map((v,i)=>(i?ds[i-1]??'':'')+(v??'')).join('')
+ }
+ return out
+}
 const lib={
  'Order.Ascending':1,'Order.Descending':-1,'Int64.Type':'Int64.Type','Currency.Type':'Currency.Type','Number.Type':'number','Text.Type':'text','Date.Type':'date','Replacer.ReplaceValue':(x,a,b)=>eq(x,a)?b:x,'Replacer.ReplaceText':(x,a,b)=>x==null?null:String(x).replaceAll(a,b),
  '#date':(y,m,d)=>new Date(y,m-1,d),'#datetime':(y,m,d,h,i,s)=>new Date(y,m-1,d,h,i,s),'#table':fromRows,'Table.FromRows':(r,c=cols(r[0]?.length||0))=>fromRows(c,r),'Table.FromRecords':(r,c)=>c?records(r).select(c):records(r),'Table.ToRecords':a=>a.r,'Table.ToRows':a=>a.r.map(x=>a.c.map(k=>x[k]??null)),'Table.FromList':(l,f,c=['Column1'])=>fromRows(c,l.map(x=>f?f(x):[x])),'Table.Column':(a,k)=>a.col(k),'Table.ColumnNames':a=>a.c,'Table.RowCount':a=>a.r.length,'Table.ColumnCount':a=>a.c.length,'Table.Buffer':a=>a,

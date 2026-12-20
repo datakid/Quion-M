@@ -2,6 +2,6 @@
   "name": "quion-m-web",
   "private": true,
   "type": "module",
-  "scripts": {"test": "node --test tests/m.test.js"},
+  "scripts": {"test": "node --test tests/m.test.js tests/extended.test.js", "coverage":"node tests/coverage.js", "benchmark":"node --max-old-space-size=4096 tests/benchmark.js"},
   "engines": {"node": ">=22"}
 }
