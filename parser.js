@@ -28,8 +28,11 @@ function script(ss){
 function requestFor(x,n){
  const active=x.name??fresh('Check',project.queries.map(y=>y.name))
  const queries=project.queries.filter(y=>y.name!==active).map(y=>({name:y.name,code:script(y.steps)}))
- queries.push({name:active,code:script(x.steps.slice(0,n==null?undefined:n+1))})
- return {queries,active}
+ const code=script(x.steps),partial=n!=null&&n<x.steps.length-1
+ let scoped=false
+ if(partial)try{const tree=parse(code);scoped=tree.k==='let'&&tree.items[n]?.name===x.steps[n].k}catch{}
+ queries.push({name:active,code:partial&&!scoped?script(x.steps.slice(0,n+1)):code})
+ return {queries,active,step:scoped?n:undefined}
 }
 function evaluate(x,n){return engine.evaluate(requestFor(x,n),hostFor(project.sources))}
 function convertArchive(p){
@@ -44,7 +47,7 @@ async function openArchive(file){
  const {entries}=await import('./packages/kit-io/index.js'),manifest=JSON.parse((await entries(file)).get('manifest.json'))
  if(manifest.format!=='quion-kit')return convertArchive(await unpack(file))
  const {decode}=await import('./packages/kit-io/project.js'),p=await decode(file)
- if(p.docs.some(d=>d.lang!=='m'))fail('Mixed or non-M archive. Open it from the Quion Kit switcher.')
+ if(p.docs.some(d=>d.lang!=='m'))fail('Only M archives are supported.')
  if(new Set(p.docs.map(d=>d.name)).size!==p.docs.length)fail('Duplicate M query names. Rename in Kit first.')
  const prev=p.original?JSON.parse(p.original):null,groups=Array.isArray(prev?.groups)?prev.groups.slice():[],sources=Object.entries(p.book).map(([id,[c,...r]])=>{const old=prev?.sources?.find(s=>s.id===id);return {file:'Kit',sheet:id,headers:true,...old,id,c,r:r.map(row=>row.map(v=>v&&typeof v==='object'&&Object.keys(v).length===1&&typeof v.$quionDate==='string'?date(v.$quionDate):v))}})
  const queries=p.docs.map((d,i)=>{const old=prev?.queries?.[i],group=d.group||'';if(group&&!groups.includes(group))groups.push(group);return {...old,name:d.name,group,steps:old?.steps&&script(old.steps)===d.code?old.steps:steps(d.code)}})

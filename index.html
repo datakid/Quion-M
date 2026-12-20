@@ -1,8 +1,19 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Quion M — Query Editor</title><link rel="icon" href="brand/m.svg"><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="workbench.css"><link rel="stylesheet" href="apps/m/bridge.css"></head>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quion M — Query Editor</title>
+<link rel="icon" href="brand/m.svg">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="workbench.css">
+<link rel="stylesheet" href="controls.css">
+</head>
 <body>
-<header><div class="brand"><button id="switcher" popovertarget="kit-menu" title="Quion Kit · switch workbench"><img src="brand/m.svg" width="30" height="30" alt="">Quion M<svg width="15" height="15" viewBox="0 0 16 16" fill="none"><path d="M3 6l5 5 5-5" stroke="currentColor" stroke-width="1.5"/></svg></button></div><div id="kit-menu" popover><strong>Quion Kit</strong><button id="copy-m"><b>M</b>Open current copy in Kit</button><a href="apps/m/index.html" target="_blank" rel="noopener"><b>M</b>Power Query M</a><a href="apps/d/index.html" target="_blank" rel="noopener"><b>D</b>DAX</a><a href="apps/v/index.html" target="_blank" rel="noopener"><b>V</b>VBA</a><button id="portable">Download Kit project</button><button id="software">Download Source ZIP</button></div><div id="quick"></div><button id="title" data-a="Rename Project"></button><div id="actions"></div></header>
+<header><div class="brand"><img src="brand/m.svg" width="30" height="30" alt="">Quion M</div><div id="quick"></div><button id="title" data-a="Rename Project"></button><div id="actions"></div></header>
 <nav aria-label="Command tabs"></nav><div id="ribbon"></div>
-<main><aside id="queries" aria-label="Queries"></aside><section id="workspace"><div id="formula"></div><div id="grid"></div><div id="profile"></div><div id="views"></div></section><aside id="settings" aria-label="Query Settings"></aside></main>
-<footer aria-live="polite"></footer><div id="menu" hidden></div><dialog><form><h2></h2><article></article><div id="warning"></div><div id="buttons"></div></form></dialog><div id="toast" role="status" hidden></div><input id="file" type="file" hidden multiple>
-<script src="xlsx.js"></script><script src="lucide.js"></script><script src="m.js"></script><script src="parser.js"></script><script src="data.js"></script><script src="ui.js"></script><script src="actions.js"></script><script src="viewer.js"></script><script src="events.js"></script><script type="module" src="apps/m/bridge.js"></script></body></html>
+<main><aside id="queries" aria-label="Queries"></aside><section id="workspace"><div id="formula"></div><div id="grid" tabindex="0" aria-label="Query preview"></div><div id="profile"></div><div id="views"></div></section><aside id="settings" aria-label="Query Settings"></aside></main>
+<footer aria-live="polite"></footer><div id="menu" role="menu" hidden></div>
+<dialog aria-labelledby="caption"><form><h2 id="caption"></h2><article></article><div id="warning" role="alert"></div><div id="buttons"></div></form></dialog><div id="toast" role="status" hidden></div><input id="file" type="file" hidden multiple>
+<script src="xlsx.js"></script><script src="lucide.js"></script><script src="m.js"></script><script src="parser.js"></script><script src="data.js"></script><script src="ui.js"></script><script src="actions.js"></script><script src="viewer.js"></script><script src="controls.js"></script><script src="imports.js"></script><script src="events.js"></script>
+</body></html>

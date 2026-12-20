@@ -1,9 +1,9 @@
-const lex = /\s+|\/\/[^\r\n]*|\/\*[\s\S]*?\*\/|#?"(?:[^"]|"")*"|\d+(?:\.\d+)?(?:[Ee][+-]?\d+)?|#?[\p{L}_][\p{L}\p{N}_.]*|=>|<>|<=|>=|\.\.|[^]/gu
+const lex = /\s+|\/\/[^\r\n]*|\/\*[\s\S]*?\*\/|#?"(?:[^"]|"")*"|\d+(?:\.\d+)?(?:[Ee][+-]?\d+)?|#?[\p{L}_][\p{L}\p{N}_.]*|\?\?|=>|<>|<=|>=|\.\.|[^]/gu
 export function tokens(text){
   return Array.from(text.matchAll(lex),m=>({v:m[0],at:m.index,end:m.index+m[0].length}))
 }
 const unquote=s=>s.slice(1,-1).replaceAll('""','"').replace(/#\((lf|cr|tab|#)\)/g,(_,x)=>({lf:'\n',cr:'\r',tab:'\t','#':'#'})[x])
-const precedence={or:1,and:2,'=':3,'<>':3,'<':4,'>':4,'<=':4,'>=':4,'+':5,'-':5,'&':5,'*':6,'/':6,'..':0}
+const precedence={'??':0,or:1,and:2,'=':3,'<>':3,'<':4,'>':4,'<=':4,'>=':4,'+':5,'-':5,'&':5,'*':6,'/':6,'..':0}
 function fail(message,t,hard=true){throw Object.assign(new Error(message),{at:t?.at,end:t?.end,hard})}
 function check(ok,msg='Type mismatch'){if(!ok)fail(msg,null,false)}
 const identifier=/^#?(?:[\p{L}_]|")/u
@@ -12,24 +12,35 @@ export function parse(src){
  const peek=()=>ts[i]||{v:'',at:src.length,end:src.length},is=v=>peek().v===v
  function take(v){const t=peek();if(!t.v||v&&v!==t.v)fail('Expected '+(v||'an expression'),t);i++;return t}
  function id(){const t=take();if(!identifier.test(t.v)||t.v.startsWith('"'))fail('Expected a name',t);return t.v.startsWith('#"')?unquote(t.v.slice(1)):t.v}
+ function fieldName(){let name=id();while(identifier.test(peek().v))name+=' '+id();return name}
+ function annotation(){if(!is('as'))return null;take();const nullable=is('nullable');if(nullable)take();const token=peek(),name=id();if(!['any','number','logical','text','date','datetime','table','list','record','function','null','anynonnull'].includes(name))fail('Unsupported type: '+name,token);return {name,nullable}}
  function sequence(end,fn){const a=[];if(!is(end))for(;;){a.push(fn());if(!is(','))break;take()}take(end);return a}
- function bindings(end){const names=new Set;return sequence(end,()=>{const token=peek(),name=id();if(names.has(name))fail('Duplicate '+name,token);names.add(name);take('=');return {name,token,value:expr()}})}
+ function bindings(end){const names=new Set;return sequence(end,()=>{const token=peek(),name=end===']'?fieldName():id();if(names.has(name))fail('Duplicate '+name,token);names.add(name);take('=');return {name,token,value:expr()}})}
  function expr(min=0){
   const t=peek(),v=t.v;let n={t,k:v}
   if(v==='let'){take();n.items=bindings('in');n.body=expr()}
   else if(v==='if'){take();n.test=expr();take('then');n.yes=expr();take('else');n.no=expr()}
-  else if(v==='try'){take();n.body=expr();take('otherwise');n.alt=expr()}
+  else if(v==='try'){take();n.body=expr();if(is('otherwise')){take();n.alt=expr()}}
   else if(['each','error','not','-','+'].includes(v)){take();n.body=expr(['not','-','+'].includes(v)?7:0)}
-  else if(v==='('){take();const j=i;let params;try{params=sequence(')',()=>{const p=id();if(is('as')){take();id()}return p})}catch{}if(params&&is('=>')){take();n.k='fn';n.params=params;n.body=expr()}else{i=j;n=expr();take(')')}}
+  else if(v==='('){
+   take();const j=i;let params,returns
+   try{params=sequence(')',()=>{const optional=is('optional');if(optional)take();return {name:id(),optional,type:annotation()}});returns=annotation()}catch(e){if(e.message.startsWith('Unsupported type:'))throw e;params=null}
+   if(params&&is('=>')){
+    take();n.k='fn';n.params=params.map(p=>p.name);n.spec=params;n.returns=returns
+    if(new Set(n.params).size!==params.length||params.some((p,i)=>!p.optional&&params[i-1]?.optional))fail('Invalid parameter list',t)
+    n.body=expr()
+   }else{i=j;n=expr();take(')')}
+  }
   else if(v==='{'){take();n.items=sequence('}',()=>expr())}
-  else if(v==='['){take();if(is(']')||ts[i+1]?.v==='='){n.k='record';n.items=bindings(']')}else{n.k='field';n.base={k:'ref',name:'_',t};n.name=id();take(']')}}
+  else if(v==='['){take();let look=i;while(ts[look]&&identifier.test(ts[look].v))look++;if(is(']')||ts[look]?.v==='='){n.k='record';n.items=bindings(']')}else{n.k='field';n.base={k:'ref',name:'_',t};n.name=fieldName();take(']')}}
   else if(v==='type'){take();n.k='literal';n.value={type:id()}}
   else if(/^["0-9]/.test(v)||['true','false','null'].includes(v)){take();n.k='literal';n.value=v[0]==='"'?unquote(v):JSON.parse(v)}
-  else {n.k='ref';n.name=id()}
+  else {if(v==='@')take();n.k='ref';n.name=id()}
   for(;;){const op=peek().v
    if(op==='('){take();n={k:'call',t,base:n,args:sequence(')',()=>expr())}}
-   else if(op==='['){take();n={k:'field',t,base:n,name:id()};take(']')}
+   else if(op==='['){take();n={k:'field',t,base:n,name:fieldName()};take(']')}
    else if(op==='{'){take();n={k:'index',t,base:n,index:expr()};take('}')}
+   else if(op==='?'&&['field','index'].includes(n.k)){take();n.optional=true}
    else if(Object.hasOwn(precedence,op)&&precedence[op]>=min){take();n={k:'op',op,t,left:n,right:expr(precedence[op]+1)}}else break
   }
   n.end=ts[i-1].end;return n
@@ -91,7 +102,12 @@ export function evaluate({queries,active,step,inspect},host){
  function prepare(name){if(trees.has(name))return;try{const q=byName.get(name),tree=q.data?{k:'literal',value:q.data}:parse(q.code);trees.set(name,tree);visit(tree,new Set,n=>{if(byName.has(n.name)){if(name===active)refs.add(n.name);prepare(n.name)}else if(!env.has(n.name))fail('Unsupported or unknown: '+n.name,n.t)},host)}catch(e){e.query??=name;throw e}}
  prepare(active)
  const root=trees.get(active),steps=root.k==='let'?root.items.map(x=>({name:x.name,at:x.token.at,end:x.value.end})):[]
- const meta={steps,refs:[...refs],final:root.body?.k==='ref'?root.body.name:null};if(inspect)return meta
+ const meta={steps,dependencies:[...trees.keys()],refs:[...refs],final:root.body?.k==='ref'?root.body.name:null};if(inspect)return meta
+ function enforce(value,spec){
+  if(!spec||spec.name==='any'||spec.nullable&&value===null)return value
+  const kind=value===null?'null':Array.isArray(value)?'list':value instanceof Date?'date':host&&value instanceof host.Tbl||!host&&value?.columns&&value.rows?'table':({boolean:'logical',string:'text',object:'record'})[typeof value]||typeof value
+  check(kind===spec.name||spec.name==='anynonnull'&&value!==null||kind==='date'&&spec.name==='datetime','Expected '+spec.name+', received '+kind);return value
+ }
  function run(n,s){try{
   if(--budget<0)fail('Evaluation limit reached',n.t)
   const ev=x=>run(x,s)
@@ -100,17 +116,17 @@ export function evaluate({queries,active,step,inspect},host){
    case 'ref':return s.get(n.name)()
    case 'let':case 'record':{const local=new Map(s),record=Object.create(null);for(const x of n.items){const get=cell(()=>run(x.value,local),x.name);local.set(x.name,get);Object.defineProperty(record,x.name,{get,enumerable:true})}if(n.k==='record')return record;if(n===root&&step!=null&&steps[step])return local.get(steps[step].name)();return run(n.body,local)}
    case 'if':return ev(bool(ev(n.test))?n.yes:n.no)
-   case 'try':try{return ev(n.body)}catch(e){if(e.hard!==false)throw e;return ev(n.alt)}
+   case 'try':try{const value=ev(n.body);return n.alt?value:{HasError:false,Value:value}}catch(e){if(e.hard!==false)throw e;return n.alt?ev(n.alt):{HasError:true,Error:{Reason:'Expression.Error',Message:e.message,Detail:null}}}
    case 'error':fail(String(ev(n.body)),n.t,false);break
    case 'not':return !bool(ev(n.body))
    case '-':return -num(ev(n.body))
    case '+':return num(ev(n.body))
-   case 'each':case 'fn':return (...a)=>{const p=n.params||['_'];check(p.length===a.length,'Wrong argument count');return run(n.body,new Map([...s,...p.map((x,i)=>[x,()=>a[i]])]))}
+   case 'each':case 'fn':return (...a)=>{const p=n.params||['_'];check(a.length<=p.length&&a.length>=(n.spec?.filter(x=>!x.optional).length??1),'Wrong argument count');const values=p.map((x,i)=>i<a.length?enforce(a[i],n.spec?.[i].type):null);return enforce(run(n.body,new Map([...s,...p.map((x,i)=>[x,()=>values[i]])])),n.returns)}
    case 'call':{const f=ev(n.base);if(typeof f!=='function')fail('Not a function',n.t);return f(...n.args.map(ev))}
    case '{':{const a=[];for(const x of n.items){const v=ev(x);if(x.op==='..'){for(const z of v)a.push(z)}else a.push(v)}return a}
-   case 'field':{const x=ev(n.base);if(host&&x instanceof host.Tbl)return x.col(n.name);if(!host&&x?.columns&&x.rows)return lib['Table.Column'](x,n.name);check(x!=null&&Object.hasOwn(x,n.name),'Unknown field: '+n.name);return x[n.name]}
-   case 'index':{const a=ev(n.base),i=ev(n.index);if(host)return host.index(a,i);check(Number.isInteger(i)&&i>=0&&i<(a.rows||a).length,'Index out of bounds');return a.rows?rec(a,a.rows[i]):a[i]}
-   case 'op':{const a=ev(n.left),o=n.op;if(o==='and')return bool(a)&&bool(ev(n.right));if(o==='or')return bool(a)||bool(ev(n.right));const b=ev(n.right);switch(o){case '=':return host?host.eq(a,b):a===b;case '<>':return host?!host.eq(a,b):a!==b;case '>':return a===null||b===null?null:cmp(a,b)>0;case '<':return a===null||b===null?null:cmp(a,b)<0;case '>=':return a===null||b===null?null:cmp(a,b)>=0;case '<=':return a===null||b===null?null:cmp(a,b)<=0;case '&':check(typeof a==='string'&&typeof b==='string');return a+b;case '..':{const len=Math.max(0,num(b)-num(a)+1);if(len>50000)fail('Range too large');return Array.from({length:len},(_,i)=>a+i)}}if(a===null||b===null)return null;num(a);num(b);return o==='+'?a+b:o==='-'?a-b:o==='*'?a*b:a/b}
+   case 'field':{const x=ev(n.base);if(n.optional&&!(host&&x instanceof host.Tbl)&&!Object.hasOwn(x??{},n.name))return null;if(host&&x instanceof host.Tbl)return x.col(n.name);if(!host&&x?.columns&&x.rows)return lib['Table.Column'](x,n.name);check(x!=null&&Object.hasOwn(x,n.name),'Unknown field: '+n.name);return x[n.name]}
+   case 'index':{const a=ev(n.base),i=ev(n.index);if(n.optional&&Number.isInteger(i)&&(i<0||i>=(a?.r||a?.rows||a)?.length))return null;if(host)return host.index(a,i);check(Number.isInteger(i)&&i>=0&&i<(a.rows||a).length,'Index out of bounds');return a.rows?rec(a,a.rows[i]):a[i]}
+   case 'op':{const a=ev(n.left),o=n.op;if(o==='??')return a??ev(n.right);if(o==='and'||o==='or'){const stop=o==='or';if(a===stop)return stop;if(a!==null)bool(a);const r=ev(n.right);if(r===stop)return stop;if(r!==null)bool(r);return a===null||r===null?null:!stop}const b=ev(n.right);switch(o){case '=':return host?host.eq(a,b):a===b;case '<>':return host?!host.eq(a,b):a!==b;case '>':return a===null||b===null?null:cmp(a,b)>0;case '<':return a===null||b===null?null:cmp(a,b)<0;case '>=':return a===null||b===null?null:cmp(a,b)>=0;case '<=':return a===null||b===null?null:cmp(a,b)<=0;case '&':if(a===null||b===null)return null;if(Array.isArray(a)&&Array.isArray(b))return a.concat(b);if(host&&a instanceof host.Tbl&&b instanceof host.Tbl)return host.bindings['Table.Combine']([a,b]);if(typeof a==='object'&&typeof b==='object'&&!Array.isArray(a)&&!Array.isArray(b)&&!(a instanceof Date||b instanceof Date))return {...a,...b};check(typeof a==='string'&&typeof b==='string');return a+b;case '..':{const len=Math.max(0,num(b)-num(a)+1);if(len>50000)fail('Range too large');return Array.from({length:len},(_,i)=>a+i)}}if(a===null||b===null)return null;num(a);num(b);return o==='+'?a+b:o==='-'?a-b:o==='*'?a*b:a/b}
   }
  }catch(e){e.at??=n.t?.at;e.end??=n.t?.end;throw e}}
  for(const [name,tree] of trees)env.set(name,cell(()=>{try{return run(tree,env)}catch(e){e.query??=name;throw e}},name))

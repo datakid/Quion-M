@@ -1,4 +1,19 @@
 function selectGrid(el,e){let i=+el.dataset.col,k=grid.c[i],x=$('#grid').scrollLeft;if(e.shiftKey)sel=grid.c.slice(Math.min(i,active),Math.max(i,active)+1);else if(e.ctrlKey||e.metaKey){sel=sel.includes(k)&&sel.length>1?sel.filter(x=>x!==k):unique([...sel,k]);i=grid.c.indexOf(sel.at(-1))}else if(e.type!=='contextmenu'||!sel.includes(k))sel=[k];active=i;cellRow=+(el.closest('tr').dataset.r||0);if(view['Column Profile'])draw();else{all('[data-col]').forEach(n=>n.classList.toggle('sel',sel.includes(grid.c[n.dataset.col])));$('.focus')?.classList.remove('focus');if(el.tagName==='TD')el.classList.add('focus')}$('#grid').scrollLeft=x}
+$('#grid').addEventListener('keydown',e=>{
+ if(e.target!==$('#grid')||!grid?.r.length||!grid.c.length)return
+ const mod=e.ctrlKey||e.metaKey
+ if(mod&&e.key.toLowerCase()==='c'){e.preventDefault();return act('Copy Cell')}
+ if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End','PageUp','PageDown'].includes(e.key))return
+ e.preventDefault()
+ const el=$('#grid'),page=Math.max(1,Math.floor((el.clientHeight-42)/30))
+ const dx={ArrowLeft:-1,ArrowRight:1},dy={ArrowUp:-1,ArrowDown:1,PageUp:-page,PageDown:page}
+ const i=e.key==='Home'?0:e.key==='End'?grid.c.length-1:Math.max(0,Math.min(grid.c.length-1,active+(dx[e.key]||0)))
+ const r=mod&&e.key==='Home'?0:mod&&e.key==='End'?grid.r.length-1:Math.max(0,Math.min(grid.r.length-1,cellRow+(dy[e.key]||0)))
+ if(r*30<el.scrollTop)el.scrollTop=r*30
+ if((r+1)*30>el.scrollTop+page*30)el.scrollTop=(r+1-page)*30
+ rows();const cell=$(`tr[data-r="${r}"] td[data-col="${i}"]`)
+ if(cell){selectGrid(cell,{shiftKey:e.shiftKey});cell.scrollIntoView({block:'nearest',inline:'nearest'})}
+})
 function chooseStep(i){step=i;$('#grid').scrollTop=0;render()}
 document.addEventListener('click',e=>{let el=e.target;if(el.closest('#menu')||!q)return;menu.hidden=true;let b=el.closest('[data-a]'),a=b?.dataset.a,insert=el.closest('[data-insert]'),queryRow=el.closest('[data-query]'),stepRow=el.closest('[data-step]'),head=el.closest('[data-col]'),group=el.closest('[data-group]');try{
  if(insert){let t=$('article textarea');t.setRangeText(insert.dataset.insert,t.selectionStart,t.selectionEnd,'end');t.focus();return}
@@ -28,6 +43,17 @@ async function runChecks(){
  test('XLSX write and read',()=>{let wb=XLSX.utils.book_new(),ws=XLSX.utils.aoa_to_sheet([['Item','Value'],['Été',12.75]]);XLSX.utils.book_append_sheet(wb,ws,'Check');let bytes=XLSX.write(wb,{type:'array',bookType:'xlsx'}),r=XLSX.read(bytes).Sheets.Check;return r.A2.v==='Été'&&r.B2.v===12.75})
  for(let x of project.queries)test('Final step · '+x.name,()=>{evaluate(x);return true})
  const fixture='let\n // keep this\n Source = #table({"Region", "Amount"}, {{"N", "5"}, {"N", "7"}, {"S", "1"}}),\n Typed = Table.TransformColumnTypes(Source, {{"Amount", type number}}),\n #"By region" = Table.Group(Typed, {"Region"}, {{"Total", each List.Sum([Amount])}})\nin #"By region"'
+ test('Forward step reference',()=>evaluate({steps:steps('let A = B + 1, B = 3 in B')},0)===4)
+ test('Optional parameter and default',()=>calc('let f = (optional n as nullable number) as number => n ?? 8 in f()')===8)
+ test('Typed function rejects text',()=>calc('let f = (a as number) => a in try f("x") otherwise 42')===42)
+ test('Null logic',()=>calc('null and false')===false&&calc('null or false')===null)
+ test('Missing optional field',()=>calc('[Order ID = 3][Missing]? ?? 4')===4)
+ test('Structured try',()=>calc('(try error "bad")[HasError]')===true)
+ test('Recursion',()=>calc('let f = (n) => if n = 0 then 1 else n * @f(n - 1) in f(5)')===120)
+ test('Expand records',()=>calc('Table.ExpandRecordColumn(#table({"A"}, {{[B = 7]}}), "A", {"B"})').r[0].B===7)
+ test('Section enumeration',()=>parseSections('section Test; shared X = "a;b"; shared #"Two Words" = X;', 'check.pq')[1].name==='Two Words')
+ test('CSV across chunks',()=>{const p=delimitedParser(',');for(const ch of 'a,b\r\n"A""B","é\nx"')p.write(ch);const rows=p.finish();return rows.length===2&&rows[1][0]==='A"B'&&rows[1][1]==='é\nx'})
+ test('CSV formula guard',()=>safeCell('=1+2','CSV')==="'=1+2")
  test('Source template round trip',()=>script(steps(fixture))===fixture)
  test('Unused error stays lazy',()=>calc('let Unused = error "bad", Good = 3 in Good')===3)
  test('Unknown call refused before try',()=>{try{calc('try Unknown.Call() otherwise 1')}catch(e){return /Unsupported or unknown/.test(e.message)}})
