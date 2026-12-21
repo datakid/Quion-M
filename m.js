@@ -38,6 +38,29 @@ function refuseLimit(message){throw Object.assign(Error(message),{hard:true})}
 const clean=a=>a.filter(x=>x!=null),sum=a=>clean(a).reduce((s,v)=>typeof v==='number'?(s??0)+v:fail('Expected numeric list'),null),range=(n,i=0,d=1)=>Array.from({length:n>1000000?refuseLimit('Range limit reached'):Number.isInteger(n)&&n>=0?n:fail('Range out of bounds')},(_,j)=>i+j*d),cols=n=>range(n,1).map(i=>'Column'+i)
 function predicate(x){if(typeof x!=='boolean')fail('Expected logical value');return x}
 // Supported call shapes, not a claim of full M signatures. Check aliases too.
+function mergeMRecords(records){
+ if(!Array.isArray(records))fail('List required')
+ const fields=Object.create(null)
+ for(const x of records){
+  if(x==null||![null,Object.prototype].includes(Object.getPrototypeOf(x)))fail('Record required')
+  Object.assign(fields,Object.getOwnPropertyDescriptors(x))
+ }
+ return Object.defineProperties(Object.create(null),fields)
+}
+function transformList(xs,f){
+ if(!Array.isArray(xs)||typeof f!=='function')fail('Expected a list and a function')
+ if(xs.length>1000000)throw Object.assign(Error('Enumeration limit reached'),{hard:true})
+ const out=new Array(xs.length)
+ for(let i=0;i<xs.length;i++)Object.defineProperty(out,i,{enumerable:true,configurable:true,get(){
+  try{
+   Object.defineProperty(out,i,{configurable:true,enumerable:true,get(){throw Object.assign(Error('Circular dependency: transformed item '+i),{hard:true})}})
+   const value=f(xs[i])
+   Object.defineProperty(out,i,{value,enumerable:true,configurable:true,writable:true})
+   return value
+  }catch(error){Object.defineProperty(out,i,{enumerable:true,configurable:true,get(){throw error}});throw error}
+ }})
+ return out
+}
 const mArity=new Map()
 for(const [lo,hi,names] of [
  [0,0,'DateTime.LocalNow Excel.CurrentWorkbook Splitter.SplitByNothing'],
@@ -165,14 +188,22 @@ const lib={
  'Table.Unpivot':(a,c,k,v)=>{let rest=a.c.filter(x=>!c.includes(x));return new Tbl([...rest,k,v],a.r.flatMap(x=>c.filter(h=>x[h]!=null).map(h=>({...mapObj(rest,i=>x[i]),[k]:h,[v]:x[h]}))))},'Table.UnpivotOtherColumns':(a,c,k,v)=>lib['Table.Unpivot'](a,a.c.filter(x=>!c.includes(x)),k,v),
  'Table.Pivot':(a,l,k,v,f)=>{let c=a.c.filter(x=>x!==k&&x!==v);return new Tbl([...c,...l.map(String)],[...groups(a,c).values()].map(g=>({...mapObj(c,h=>g[0][h]),...mapObj(l,h=>{let vs=g.filter(x=>eq(x[k],h)).map(x=>x[v]);return !vs.length?null:f?f(vs):vs.length>1?fail('Multiple pivot values'):vs[0]})})))},
  'Splitter.SplitTextByDelimiter':d=>x=>String(x??'').split(d),'Table.SplitColumn':(a,k,f,c)=>{let b=a.c.flatMap(v=>v===k?c:[v]);return new Tbl(b,a.check(k).r.map(x=>{let {[k]:v,...z}=x,l=f(v);return {...z,...mapObj(c,(_,i)=>l[i]??null)}}))},
- 'List.Sum':sum,'List.Average':a=>clean(a).length?sum(a)/clean(a).length:null,'List.Min':a=>clean(a).sort(compare)[0]??null,'List.Max':a=>clean(a).sort(compare).at(-1)??null,'List.Median':a=>{let b=clean(a).sort(compare),i=b.length/2;return !b.length?null:b.length%2?b[Math.floor(i)]:(b[i-1]+b[i])/2},'List.Count':a=>a.length,'List.NonNullCount':a=>clean(a).length,'List.RemoveNulls':clean,'List.Distinct':unique,'List.Numbers':(i,n,d)=>range(n,i,d),'List.Contains':(a,x)=>a.some(v=>eq(v,x)),'List.Transform':(a,f)=>a.map(x=>f(x)),'List.Select':(a,f)=>a.filter(x=>predicate(f(x))),'List.Accumulate':(a,s,f)=>a.reduce((v,x)=>f(v,x),s),'List.Combine':a=>a.flat(),'List.First':a=>a[0]??null,'List.Last':a=>a.at(-1)??null,'Record.Field':(x,k)=>own(x,k)?x[k]:fail('Missing field: '+k),'Record.FieldValues':Object.values,'Record.FieldNames':Object.keys,
+ 'List.Sum':sum,'List.Average':a=>clean(a).length?sum(a)/clean(a).length:null,'List.Min':a=>clean(a).sort(compare)[0]??null,'List.Max':a=>clean(a).sort(compare).at(-1)??null,'List.Median':a=>{let b=clean(a).sort(compare),i=b.length/2;return !b.length?null:b.length%2?b[Math.floor(i)]:(b[i-1]+b[i])/2},'List.Count':a=>a.length,'List.NonNullCount':a=>clean(a).length,'List.RemoveNulls':clean,'List.Distinct':unique,'List.Numbers':(i,n,d)=>range(n,i,d),'List.Contains':(a,x)=>a.some(v=>eq(v,x)),'List.Transform':transformList,'List.Select':(a,f)=>a.filter(x=>predicate(f(x))),'List.Accumulate':(a,s,f)=>a.reduce((v,x)=>f(v,x),s),'List.Combine':a=>a.flat(),'List.First':a=>a[0]??null,'List.Last':a=>a.at(-1)??null,'Record.Field':(x,k)=>own(x,k)?x[k]:fail('Missing field: '+k),'Record.FieldValues':Object.values,'Record.FieldNames':Object.keys,
  'Record.HasFields':(x,keys)=>arr(keys).every(k=>own(x,k)),
  'Record.FieldOrDefault':(x,k,d=null)=>own(x,k)?x[k]:d,
  'Record.FieldCount':x=>Object.keys(x).length,
- 'Record.SelectFields':(x,keys)=>mapObj(arr(keys),k=>lib['Record.Field'](x,k)),
+ 'Record.SelectFields':(x,keys)=>{
+  const out=Object.create(null)
+  for(const k of arr(keys)){
+   if(!own(x,k))fail('Missing field: '+k)
+   if(own(out,k))fail('Duplicate field: '+k)
+   Object.defineProperty(out,k,Object.getOwnPropertyDescriptor(x,k))
+  }
+  return out
+ },
  'Record.RemoveFields':(x,keys)=>{const fields=Object.getOwnPropertyDescriptors(x);for(const k of arr(keys)){if(!own(fields,k))fail('Missing field: '+k);delete fields[k]}return Object.defineProperties(Object.create(null),fields)},
- 'Record.AddField':(x,k,v)=>own(x,k)?fail('Duplicate field: '+k):{...x,[k]:v},
- 'Record.Combine':xs=>xs.reduce((a,b)=>({...a,...b}),{}),
+ 'Record.AddField':(x,k,v)=>own(x,k)?fail('Duplicate field: '+k):mergeMRecords([x,{[k]:v}]),
+ 'Record.Combine':mergeMRecords,
  'Record.ToTable':x=>new Tbl(['Name','Value'],Object.entries(x).map(([Name,Value])=>({Name,Value}))),
  'Record.FromList':(xs,cs)=>xs.length===cs.length&&unique(cs).length===cs.length?mapObj(cs,(_,i)=>xs[i]):fail('Invalid field list'),
  'Table.IsEmpty':t=>!t.r.length,

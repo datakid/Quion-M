@@ -15,6 +15,14 @@ async function check(name,fn){
 async function rejects(fn,pattern){try{await fn()}catch(e){if(pattern.test(e.message))return e;throw e}throw Error('Expected rejection')}
 for(const [code,expected] of [
  ['let #"a#(0020)b"=2 in #"a b"',2],['"A#(cr,lf)B"','A\r\nB'],
+ ['0x2A + .5',42.5],['List.Sum({1..3})',6],
+ ['([a=error "unused",b=2][[a],[b]])[b]',2],
+ ['([a=error "unused"] & [a=3])[a]',3],
+ ['Record.Combine({[a=error "unused"],[a=4]})[a]',4],
+ ['Record.SelectFields([a=error "unused",b=3],{"a","b"})[b]',3],
+ ['Record.AddField([a=error "unused"],"b",5)[b]',5],
+ ['List.Transform({error "unused",3},each _+1){1}',4],
+ ['let a=List.Transform({0,1},each if _=0 then error "bad" else 7) in (try a{0} otherwise 1)+a{1}',8],
  ['let n=2,f=(x)=>let n=x in each n+_ in f(3)(4)',7],
  ['let f=(n)=>if n=0 then 1 else n*@f(n-1) in f(5)',120],
  ['let f=(optional x as nullable number)=>x??8 in f()',8],
@@ -37,6 +45,7 @@ for(const [code,expected] of [
  ['Json.Document(Text.ToBinary("[1,2]")){1}',2],['null and false',false],['try error "bad" otherwise 4',4]
 ])await check(code,()=>equal(run(code),expected))
 for(const [code,re] of [
+ ['"',/Unterminated/],['let a=List.Transform({1},each a{0}) in try a{0} otherwise 0',/Circular/],
  ['try Table.TransformColumnTypes(#table({"a"},{{1}}),{{"a",type time}}) otherwise 1',/Unsupported conversion/],
  ['try List.Sum({1},2) otherwise 0',/Unsupported overload/],['let f=Text.Upper in try f("a","tr") otherwise null',/Unsupported overload/],
  ['try List.Numbers(0,1000001) otherwise 1',/limit/],['try Unknown() otherwise 2',/Unsupported or unknown/],
@@ -45,6 +54,10 @@ for(const [code,re] of [
 await check('Section attributes, visibility, semicolon and offsets',()=>{
  const src='[A=1] section #"Sales 1"; [B=2] shared #"a;b" = "x;"; privateQ = 1;'
  const [a,b]=parseSections(src,'sales.pq');equal(a.group,'Sales 1');equal(a.name,'a;b');equal(a.shared,true);equal(b.shared,false);equal(src.slice(a.at,a.end),'"x;"')
+})
+await check('Review aliases, shadowing and overload spans',()=>{
+ const [a,b]=sourceAudit([{name:'A',code:'let read=File.Contents, path="x" in read(path & ".csv")'},{name:'B',code:'let File.Contents=each _, f=Text.Length in f(File.Contents("a"),2)'}])
+ equal(a.paths[0].path,'x.csv');equal(b.paths.length,0);equal(b.unknown[0].startsWith('Unsupported overload: Text.Length @'),true)
 })
 await check('CSV at every chunk boundary',()=>{
  const src='A,B\r\n"","a""b"\r\n"雪\n🙂",2'
@@ -71,6 +84,7 @@ await check('Worker deferred error frame',async()=>{
  const e=await rejects(()=>send(p),/stop/);equal(e.query,'Dep');equal(e.frames[0].query,'Q')
 })
 await check('Worker step budget outside try',()=>rejects(()=>send(request('try 1+2 otherwise 0'),{budget:{steps:2}}),/limit/))
+await check('Worker cumulative list budget outside try',()=>rejects(()=>send(request('try List.Count({1..3} & {4..6}) otherwise 0'),{budget:{items:7}}),/Enumeration limit/))
 await check('Cancel then reuse runtime',async()=>{
  const pending=send(request('List.Numbers(0,500000)'));runtime.cancel();await rejects(()=>pending,/Cancelled/)
  equal((await send(request('List.Sum({1..4})'))).grid.r[0].Value,10)

@@ -1,4 +1,4 @@
-const lex = /\s+|\/\/[^\r\n]*|\/\*[\s\S]*?\*\/|#?"(?:[^"]|"")*"|\d+(?:\.\d+)?(?:[Ee][+-]?\d+)?|#?[\p{L}_][\p{L}\p{N}\p{M}_]*(?:\.[\p{L}_][\p{L}\p{N}\p{M}_]*)*|\?\?|=>|<>|<=|>=|\.\.|[^]/gu
+const lex = /\s+|\/\/[^\r\n]*|\/\*[\s\S]*?\*\/|#?"(?:[^"]|"")*"|0[xX][\da-fA-F]+|(?:\d+(?:\.(?!\.)\d*)?|\.\d+)(?:[Ee][+-]?\d+)?|#?[\p{L}_][\p{L}\p{N}\p{M}_]*(?:\.[\p{L}_][\p{L}\p{N}\p{M}_]*)*|\?\?|=>|<>|<=|>=|\.\.|[^]/gu
 export function tokens(text){
   return Array.from(text.matchAll(lex),m=>({v:m[0],at:m.index,end:m.index+m[0].length}))
 }
@@ -47,7 +47,7 @@ export function parse(src){
   else if(v==='{'){take();n.items=sequence('}',()=>expr())}
   else if(v==='['){take();let look=i;while(ts[look]&&identifier.test(ts[look].v))look++;if(is(']')||ts[look]?.v==='='){n.k='record';n.items=bindings(']')}else{n.k='field';n.base={k:'ref',name:'_',t};n.name=fieldName();take(']')}}
   else if(v==='type'){take();n.k='literal';const spec=annotation(true);n.value={type:spec.name,nullable:spec.nullable};if(spec.name==='table'&&is('[')){take();n.value.fields=sequence(']',()=>{const name=fieldName();take('=');return {name,...{spec:annotation(true)}}})}}
-  else if(/^["0-9]/.test(v)||['true','false','null'].includes(v)){take();n.k='literal';n.value=v[0]==='"'?unquote(v,t):/^\d/.test(v)?Number(v):JSON.parse(v)}
+  else if(/^(?:"|\.?\d)/.test(v)||['true','false','null'].includes(v)){take();if(v==='"')fail('Unterminated text literal',t);n.k='literal';n.value=v[0]==='"'?unquote(v,t):/^\.?\d/.test(v)?Number(v):JSON.parse(v)}
   else {if(v==='@')take();n.k='ref';n.t=peek();n.name=id()}
   for(;;){const op=peek().v
    if(op==='('){take();n={k:'call',t,base:n,args:sequence(')',()=>expr())}}
@@ -117,7 +117,9 @@ function cell(fn,name){let state=0,value;return ()=>{if(state===3)throw value;if
 export function references(tree){const refs=[];visit(tree,new Set,n=>refs.push({name:n.name,at:n.t.at,end:n.t.end}),{bindings:true});return refs}
 const tagged=Symbol('metadata')
 function plain(x){return x?.[tagged]?x.value:x}
-export function evaluate({queries,active,step,inspect,limit},host){
+export function evaluate({queries,active,step,inspect,limit,items},host){
+ let remaining=Number.isSafeInteger(items)?Math.max(0,Math.min(items,2000000)):2000000
+ function reserve(size,t){if((remaining-=size)<0)fail('Enumeration limit reached',t)}
  const trees=new Map,env=new Map(Object.entries(host?.bindings||lib).map(([key,x])=>[key,()=>x])),refs=new Set
  const metadata=Object.assign(x=>x?.[tagged]?x.metadata:{},{preserveMetadata:true})
  const replace=Object.assign((x,m)=>({[tagged]:true,value:plain(x),metadata:plain(m)??{}}),{preserveMetadata:true})
@@ -149,7 +151,7 @@ export function evaluate({queries,active,step,inspect,limit},host){
    case 'literal':return host && n.value?.type&&!n.value.fields ? n.value.type : n.value
    case 'as':return enforce(run(n.base,s),n.spec)
    case 'is':{const x=ev(n.base);try{enforce(x,n.spec);return true}catch(e){if(e.hard!==false)throw e;return false}}
-   case 'project':{const x=ev(n.base),cs=n.fields;if(host&&x instanceof host.Tbl){if(!n.optional)return x.select(cs);return new host.Tbl(cs,x.r.map(r=>Object.fromEntries(cs.map(k=>[k,r[k]??null]))),x.t)}return Object.fromEntries(cs.map(k=>{check(n.optional||Object.hasOwn(x,k),'Missing field: '+k);return [k,x[k]??null]}))}
+   case 'project':{const x=ev(n.base),cs=n.fields;if(host&&x instanceof host.Tbl){if(!n.optional)return x.select(cs);return new host.Tbl(cs,x.r.map(r=>Object.fromEntries(cs.map(k=>[k,r[k]??null]))),x.t)}check(x!=null&&[null,Object.prototype].includes(Object.getPrototypeOf(x)),'Record required');const out=Object.create(null);for(const k of cs){const field=Object.getOwnPropertyDescriptor(x,k);check(n.optional||field,'Missing field: '+k);check(!Object.hasOwn(out,k),'Duplicate field: '+k);Object.defineProperty(out,k,field??{value:null,enumerable:true})}return out}
    case 'ref':return s.get(n.name)()
    case 'let':case 'record':{const local=new Map(s),record=Object.create(null);for(const x of n.items){const get=cell(()=>run(x.value,local),x.name);local.set(x.name,get);Object.defineProperty(record,x.name,{get,enumerable:true})}if(n.k==='record')return record;if(n===root&&step!=null&&steps[step])return local.get(steps[step].name)();return run(n.body,local)}
    case 'if':return run(bool(ev(n.test))?n.yes:n.no,s)
@@ -163,14 +165,17 @@ export function evaluate({queries,active,step,inspect,limit},host){
     const a=[]
     for(const x of n.items){
      if(x.op==='..'){const range=ev(x);if(a.length+range.length>1000000)fail('List limit reached',x.t);for(const z of range)a.push(z)}
-     else if(x.k==='literal')a.push(ev(x))
-     else Object.defineProperty(a,a.length,{enumerable:true,configurable:true,get:cell(()=>ev(x),'list item '+a.length)})
+     else {
+      reserve(1,x.t)
+      if(x.k==='literal')a.push(ev(x))
+      else Object.defineProperty(a,a.length,{enumerable:true,configurable:true,get:cell(()=>ev(x),'list item '+a.length)})
+     }
     }
     return a
    }
    case 'field':{const x=ev(n.base);if(n.optional&&host&&x instanceof host.Tbl&&!x.c.includes(n.name))return null;if(n.optional&&!(host&&x instanceof host.Tbl)&&!Object.hasOwn(x??{},n.name))return null;if(host&&x instanceof host.Tbl)return x.col(n.name);if(!host&&x?.columns&&x.rows)return lib['Table.Column'](x,n.name);check(x!=null&&Object.hasOwn(x,n.name),'Unknown field: '+n.name);return x[n.name]}
    case 'index':{const a=ev(n.base),i=ev(n.index);if(n.optional&&Number.isInteger(i)&&(i<0||i>=(a?.r||a?.rows||a)?.length))return null;if(host)return host.index(a,i,n.optional);check(Number.isInteger(i)&&i>=0&&i<(a.rows||a).length,'Index out of bounds');return a.rows?rec(a,a.rows[i]):a[i]}
-   case 'op':{const left=run(n.left,s),a=plain(left),o=n.op;if(o==='meta'){const metadata=ev(n.right);check(metadata&&[null,Object.prototype].includes(Object.getPrototypeOf(metadata)),'Metadata must be a record');const fields=left?.[tagged]?Object.defineProperties(Object.create(null),{...Object.getOwnPropertyDescriptors(left.metadata),...Object.getOwnPropertyDescriptors(metadata)}):metadata;return {[tagged]:true,value:a,metadata:fields}}if(o==='??')return a??ev(n.right);if(o==='and'||o==='or'){const stop=o==='or';if(a===stop)return stop;if(a!==null)bool(a);const r=ev(n.right);if(r===stop)return stop;if(r!==null)bool(r);return a===null||r===null?null:!stop}const b=ev(n.right);switch(o){case '=':return host?host.eq(a,b):a===b;case '<>':return host?!host.eq(a,b):a!==b;case '>':return a===null||b===null?null:cmp(a,b)>0;case '<':return a===null||b===null?null:cmp(a,b)<0;case '>=':return a===null||b===null?null:cmp(a,b)>=0;case '<=':return a===null||b===null?null:cmp(a,b)<=0;case '&':if(a===null||b===null)return null;if(Array.isArray(a)&&Array.isArray(b))return a.concat(b);if(host&&a instanceof host.Tbl&&b instanceof host.Tbl)return host.bindings['Table.Combine']([a,b]);if(typeof a==='object'&&typeof b==='object'&&!Array.isArray(a)&&!Array.isArray(b)&&!(a instanceof Date||b instanceof Date))return {...a,...b};check(typeof a==='string'&&typeof b==='string');return a+b;case '..':{const len=Math.max(0,num(b)-num(a)+1);if(len>50000)fail('Range too large');return Array.from({length:len},(_,i)=>a+i)}}if(a===null||b===null)return null;if(host){const dur=host.bindings['Duration.From'];if(o==='-'&&a instanceof Date&&b instanceof Date)return dur((a-b)/86400000);if(a instanceof Date&&b?.$kind==='duration'&&['+','-'].includes(o))return new Date(+a+(o==='+'?1:-1)*b.seconds*1000);if(a?.$kind==='duration'&&b?.$kind==='duration'&&['+','-'].includes(o))return dur((a.seconds+(o==='+'?1:-1)*b.seconds)/86400)}num(a);num(b);return o==='+'?a+b:o==='-'?a-b:o==='*'?a*b:a/b}
+   case 'op':{const left=run(n.left,s),a=plain(left),o=n.op;if(o==='meta'){const metadata=ev(n.right);check(metadata&&[null,Object.prototype].includes(Object.getPrototypeOf(metadata)),'Metadata must be a record');const fields=left?.[tagged]?Object.defineProperties(Object.create(null),{...Object.getOwnPropertyDescriptors(left.metadata),...Object.getOwnPropertyDescriptors(metadata)}):metadata;return {[tagged]:true,value:a,metadata:fields}}if(o==='??')return a??ev(n.right);if(o==='and'||o==='or'){const stop=o==='or';if(a===stop)return stop;if(a!==null)bool(a);const r=ev(n.right);if(r===stop)return stop;if(r!==null)bool(r);return a===null||r===null?null:!stop}const b=ev(n.right);switch(o){case '=':return host?host.eq(a,b):a===b;case '<>':return host?!host.eq(a,b):a!==b;case '>':return a===null||b===null?null:cmp(a,b)>0;case '<':return a===null||b===null?null:cmp(a,b)<0;case '>=':return a===null||b===null?null:cmp(a,b)>=0;case '<=':return a===null||b===null?null:cmp(a,b)<=0;case '&':if(a===null||b===null)return null;if(Array.isArray(a)&&Array.isArray(b)){reserve(a.length+b.length,n.t);return a.concat(b)}if(host&&a instanceof host.Tbl&&b instanceof host.Tbl)return host.bindings['Table.Combine']([a,b]);if([a,b].every(x=>typeof x==='object'&&[null,Object.prototype].includes(Object.getPrototypeOf(x))))return Object.defineProperties(Object.create(null),{...Object.getOwnPropertyDescriptors(a),...Object.getOwnPropertyDescriptors(b)});check(typeof a==='string'&&typeof b==='string');return a+b;case '..':{const len=Math.max(0,num(b)-num(a)+1);if(len>50000)fail('Range too large',n.t);check(Number.isSafeInteger(len),'Invalid range length');reserve(len,n.t);return Array.from({length:len},(_,i)=>a+i)}}if(a===null||b===null)return null;if(host){const dur=host.bindings['Duration.From'];if(o==='-'&&a instanceof Date&&b instanceof Date)return dur((a-b)/86400000);if(a instanceof Date&&b?.$kind==='duration'&&['+','-'].includes(o))return new Date(+a+(o==='+'?1:-1)*b.seconds*1000);if(a?.$kind==='duration'&&b?.$kind==='duration'&&['+','-'].includes(o))return dur((a.seconds+(o==='+'?1:-1)*b.seconds)/86400)}num(a);num(b);return o==='+'?a+b:o==='-'?a-b:o==='*'?a*b:a/b}
   }
  }catch(e){e.at??=n.t?.at;e.end??=n.t?.end;e.query??=owner.get(n);if(n.k==='call'&&(e.frames?.length??0)<16)(e.frames??=[]).push({query:owner.get(n),at:n.t.at,end:n.end??n.t.end});throw e}}
  for(const [name,tree] of trees)env.set(name,cell(()=>{try{return run(tree,env)}catch(e){e.query??=name;throw e}},name))

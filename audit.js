@@ -1,5 +1,5 @@
 function sourceAudit(items){
- const trees=new Map,library=new Set([...Object.keys(hostFor([]).bindings),'Value.Metadata','Value.ReplaceMetadata'])
+ const host=hostFor([]),names=new Set(items.map(x=>x.name)),trees=new Map,library=new Set([...Object.keys(host.bindings),'Value.Metadata','Value.ReplaceMetadata'])
  const parsed=items.map(({name,code})=>{try{const tree=parse(code);if(!trees.has(name))trees.set(name,tree);return tree}catch{return null}})
  function resolve(n,scope,seen=new Set){
   if(!n||seen.has(n)||seen.size>64)return
@@ -8,6 +8,16 @@ function sourceAudit(items){
   if(n.k==='ref'){if(scope.has(n.name)){const entry=scope.get(n.name);if(entry)return resolve(entry.node,entry.scope,seen);return}return resolve(trees.get(n.name),new Map,seen)}
   if(n.op==='meta')return resolve(n.left,scope,seen)
   if(n.op==='&'){const a=resolve(n.left,scope,new Set(seen)),b=resolve(n.right,scope,new Set(seen));if(a!==undefined&&b!==undefined&&a.length+b.length<=8192)return a+b}
+ }
+ function target(node,scope,seen=new Set){
+  if(node?.k!=='ref'||seen.has(node)||seen.size>=64)return
+  seen.add(node)
+  if(scope.has(node.name)){
+   const binding=scope.get(node.name)
+   return binding&&target(binding.node,binding.scope,seen)
+  }
+  if(names.has(node.name))return target(trees.get(node.name),new Map,seen)
+  if(library.has(node.name))return node.name
  }
  return items.map(({name,code},index)=>{
   const tree=parsed[index],paths=[],refs=[],unknown=[]
@@ -20,10 +30,14 @@ function sourceAudit(items){
    }
    if(n.k==='fn'||n.k==='each'){scope=new Map(scope);for(const key of n.params||['_'])scope.set(key,null)}
    if(n.k==='ref'&&!scope.has(n.name)){
-    if(items.some(x=>x.name===n.name))refs.push(n.name)
+    if(names.has(n.name))refs.push(n.name)
     else if(!library.has(n.name))unknown.push(`${n.name} @ ${n.t.at}–${n.t.end}`)
    }
-   if(n.k==='call'&&n.base.name==='File.Contents'&&!scope.has('File.Contents')&&!trees.has('File.Contents'))paths.push({path:resolve(n.args[0],scope),step,at:n.t.at})
+   if(n.k==='call'){
+    const key=target(n.base,scope),range=host.arity.get(key)
+    if(range&&(n.args.length<range[0]||n.args.length>range[1]))unknown.push(`Unsupported overload: ${key} @ ${n.base.t.at}–${n.base.t.end}`)
+    if(key==='File.Contents')paths.push({path:resolve(n.args[0],scope),step,at:n.base.t.at})
+   }
    for(const key of ['left','right','body','base','index','test','yes','no','alt','handler'])walk(n[key],scope,step)
    for(const arg of n.args||(n.k==='{'?n.items:[]))walk(arg,scope,step)
   }

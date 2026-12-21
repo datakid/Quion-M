@@ -19,7 +19,7 @@ function parseSections(text,filename){
   fail('Expected identifier at offset '+(token?.at??text.length))
  }
  const start=skipAttributes(0)
- if(tokens[start]?.v!=='section')return [{name:filename.replace(/\.[^.]+$/,''),code:text,group:''}]
+ if(tokens[start]?.v!=='section')return [{name:filename.replace(/\.[^.]+$/,''),code:text,group:'',part:filename,at:0,end:text.length}]
  if(tokens[start+2]?.v!==';')fail('Expected section name and semicolon')
  const group=memberName(tokens[start+1]),parts=[]
  for(let i=start+3;i<tokens.length;){
@@ -45,7 +45,7 @@ function reviewParts(parts,filename,file,context=''){
   const duplicate=occupied.has(name);occupied.add(name)
   let state='Syntax checked'
   try{parse(code)}catch(e){state='Draft · '+e.message+' @ '+((at??0)+(e.at??0))}
-  return `<details><summary>${esc(name)} · ${esc(state)}</summary>${part?`<p>${esc(part)} · ${shared?'Shared':'Private'} · UTF-16 ${at}–${end} · references relative to expression</p>`:''}${auditLine(audit[i])}<pre>${esc(code)}</pre></details><label class="option"><input type="checkbox" name="part" value="${i}" ${duplicate?'disabled':'checked'}>${duplicate?'Name already in use':'Import'} · ${esc(group||filename)}</label>`
+  return `<details><summary>${esc(name)} · ${esc(state)}</summary>${part?`<p>${esc(part)} · ${shared==null?'Expression':shared?'Shared':'Private'} · UTF-16 ${at}–${end} · references relative to expression</p>`:''}${auditLine(audit[i])}<pre>${esc(code)}</pre></details><label class="option"><input type="checkbox" name="part" value="${i}" ${duplicate?'disabled':'checked'}>${duplicate?'Name already in use':'Import'} · ${esc(group||filename)}</label>`
  })
  modal('Import M',`<b>${esc(filename)}</b><p>${esc(context)} · ${parts.length} expressions. The first selected query will preview locally. Keep the original file for metadata.</p>${file&&navigator.storage?.getDirectory?'<label class="option"><input name="keep" type="checkbox">Keep the original file in this browser until site data is removed</label>':''}${entries.join('')}`,d=>{
   const selected=d.getAll('part').map(i=>parts[i]);if(!selected.length)fail('Select a query or start an empty project to avoid name conflicts')
