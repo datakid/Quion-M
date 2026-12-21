@@ -50,11 +50,18 @@ async function editor(){
  let source=script(q.steps),instance,timer,offset=0
  const pending=$('.code textarea')?.value
  if(pending!=null&&pending!==q.steps[step].code.replace(/\r\n/g,'\n')){const ss=structuredClone(q.steps);ss[step].code=pending;source=script(ss)}
- modal('Advanced Editor',`<div class="editorTools"><b>${esc(q.name)}</b><button type="button" id="insertFn">${icon('braces')}Insert function</button><button type="button" id="formatCode">${icon('align-left')}Format</button></div><div id="cm"></div><button type="button" id="valid"></button>`,()=>applySteps(steps(source)),'Done',true)
+ modal('Advanced Editor',`<div class="editorTools"><b>${esc(q.name)}</b><button type="button" id="insertFn">${icon('braces')}Insert function</button><button type="button" id="formatCode">${icon('align-left')}Format</button></div><div id="cm"></div><button type="button" id="valid" aria-live="polite"></button>`,()=>applySteps(steps(source)),'Done',true)
  const parent=$('#cm'),status=$('#valid')
  const check=()=>{
   try{engine.evaluate({active:q.name,queries:project.queries.map(x=>({name:x.name,code:x===q?source:script(x.steps)})),inspect:true},hostFor(project.sources));status.textContent='Syntax and names checked · Not executed';status.className='';offset=0}
-  catch(e){offset=e.query===q.name?e.at||0:0;status.className='bad';status.textContent=`${e.query||q.name} · ${e.message} · Line ${source.slice(0,offset).split('\n').length} · Done saves the draft`}
+  catch(e){
+   const other=e.query&&e.query!==q.name,dependency=other&&project.queries.find(x=>x.name===e.query)
+   const code=dependency?script(dependency.steps):source
+   offset=other?0:e.at??0;status.className='bad'
+   const lines=code.slice(0,e.at??0).split(/\r\n?|\n/)
+   const location=e.at==null?'':` · Line ${lines.length}, column ${lines.at(-1).length+1}`
+   status.textContent=`${e.query||q.name} · ${e.message}${location}${other?' · Check dependency':''} · Done saves the draft`
+  }
  }
  const update=v=>{source=v;clearTimeout(timer);timer=setTimeout(check,170)}
  const dispose=()=>{clearTimeout(timer);instance?.destroy()}
@@ -82,9 +89,10 @@ async function previewResult(rev){
  const request=requestFor(q,step),sources=project.sources
  let key
  try{
-  const paths=engine.evaluate({...request,inspect:true},hostFor(sources)).dependencies
+  const {dependencies:paths,inputs}=engine.evaluate({...request,inspect:true},hostFor(sources))
   const code=request.queries.filter(x=>paths.includes(x.name))
-  if(!code.some(x=>x.code.includes('LocalNow')))key=JSON.stringify([request.active,request.step,code,sources.map(x=>{if(!sourceIds.has(x))sourceIds.set(x,++sourceCounter);return sourceIds.get(x)})])
+  const snapshots=inputs.some(name=>['Quion.Source','File.Contents','Excel.CurrentWorkbook'].includes(name))?sources:[]
+  if(!inputs.includes('DateTime.LocalNow'))key=JSON.stringify([request.active,request.step,code,snapshots.map(x=>{if(!sourceIds.has(x))sourceIds.set(x,++sourceCounter);return sourceIds.get(x)})])
  }catch{}
  if(key&&previewCache.has(key)){cacheHit=true;return previewCache.get(key)}
  const result=await runtime.request(project.name,rev,{...request,sources})

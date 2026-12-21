@@ -1,6 +1,6 @@
 function sourceAudit(items){
  const trees=new Map,library=new Set([...Object.keys(hostFor([]).bindings),'Value.Metadata','Value.ReplaceMetadata'])
- for(const {name,code} of items)try{trees.set(name,parse(code))}catch{}
+ const parsed=items.map(({name,code})=>{try{const tree=parse(code);if(!trees.has(name))trees.set(name,tree);return tree}catch{return null}})
  function resolve(n,scope,seen=new Set){
   if(!n||seen.has(n)||seen.size>64)return
   seen.add(n)
@@ -9,8 +9,8 @@ function sourceAudit(items){
   if(n.op==='meta')return resolve(n.left,scope,seen)
   if(n.op==='&'){const a=resolve(n.left,scope,new Set(seen)),b=resolve(n.right,scope,new Set(seen));if(a!==undefined&&b!==undefined&&a.length+b.length<=8192)return a+b}
  }
- return items.map(({name,code})=>{
-  const tree=trees.get(name),paths=[],refs=[],unknown=[]
+ return items.map(({name,code},index)=>{
+  const tree=parsed[index],paths=[],refs=[],unknown=[]
   if(!tree){try{parse(code)}catch(e){return {name,paths,refs,unknown:[`${e.message} @ ${e.at??0}`],kind:'Draft'}}}
   function walk(n,scope,step){
    if(!n)return
@@ -64,8 +64,16 @@ function browseLarge(){
 }
 function inventory(){
  const audit=projectAudit(),files=new Map
+ const dependents=new Map(audit.map(x=>[x.name,[]]))
+ for(const x of audit)for(const ref of x.refs)dependents.get(ref)?.push(x.name)
+ function impact(name){
+  const pending=[...dependents.get(name)],seen=new Set
+  while(pending.length){const next=pending.pop();if(seen.has(next))continue;seen.add(next);for(const d of dependents.get(next))pending.push(d)}
+  const cycle=seen.delete(name)
+  return `<p>Used by: ${esc(dependents.get(name).join(', ')||'none')} · ${seen.size} downstream${cycle?' · Potential dependency cycle':''}</p>`
+ }
  for(const x of project.queries)if(x.originalKey)files.set(x.originalKey,x)
- modal('Query inventory',`<p>${audit.length} expressions · Static analysis only. Offsets start at zero.</p>`+[...files.values()].map((x,i)=>`<button type="button" data-original="${i}">${icon('download')}Original · ${esc(x.origin)}</button>`).join('')+audit.map((a,i)=>`<details><summary>${esc(a.name)} · ${esc(project.queries[i].origin||'Local')} · ${a.unknown.length} issues</summary>${auditLine(a)}<button type="button" data-openquery="${i}">Open query</button></details>`).join(''),null,'Close',true)
+ modal('Query inventory',`<p>${audit.length} expressions · Static analysis only. Offsets start at zero.</p>`+[...files.values()].map((x,i)=>`<button type="button" data-original="${i}">${icon('download')}Original · ${esc(x.origin)}</button>`).join('')+audit.map((a,i)=>`<details><summary>${esc(a.name)} · ${esc(project.queries[i].origin||'Local')} · ${a.unknown.length} issues</summary>${auditLine(a)}${impact(a.name)}<button aria-label="Open ${esc(a.name)}" type="button" data-openquery="${i}">Open query</button></details>`).join(''),null,'Close',true)
  all('[data-original]').forEach(b=>b.onclick=()=>originalCopy([...files.values()][+b.dataset.original]))
  all('[data-openquery]').forEach(b=>b.onclick=()=>{dialog.close();openQuery(+b.dataset.openquery)})
 }

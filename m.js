@@ -7,25 +7,68 @@ class Tbl{
  col(k){this.check(k);return this.r.map(x=>x[k]??null)}
  rows(r){return new Tbl(this.c,r,this.t)}
  select(cs){cs=arr(cs);this.check(cs);return new Tbl(cs,this.r.map(x=>mapObj(cs,k=>x[k]??null)),this.t)}
- add(k,f,t='any'){return new Tbl([...this.c,k],this.r.map((x,i)=>({...x,[k]:f(x,i)})),{...this.t,[k]:t})}
+ add(k,f,t='any'){
+  if(this.c.includes(k))fail('Duplicate column name')
+  const rows=this.r.map((x,i)=>{
+   const row=Object.defineProperties({},Object.getOwnPropertyDescriptors(x))
+   let state=0,value
+   return Object.defineProperty(row,k,{enumerable:true,configurable:true,get(){
+    if(state===1)refuseLimit('Circular dependency: '+k)
+    if(state===3)throw value
+    if(!state){state=1;try{value=f(x,i);state=2}catch(e){state=3;value=e;throw e}}
+    return value
+   }})
+  })
+  return new Tbl([...this.c,k],rows,{...this.t,[k]:t})
+ }
 }
 const fromRows=(c,r)=>new Tbl(c,r.map(a=>mapObj(c,(_,i)=>a[i]??null))), records=r=>new Tbl(unique(r.flatMap(Object.keys)),r), isRecord=x=>x!==null&&typeof x==='object'&&[null,Object.prototype].includes(Object.getPrototypeOf(x)),table=v=>v instanceof Tbl?v:Array.isArray(v)?v.length&&v.every(isRecord)?records(v):fromRows(['Value'],v.map(x=>[x])):isRecord(v)?records([v]):fromRows(['Value'],[[v]])
 const num=x=>Number.isFinite(+x)?+x:fail('Cannot convert '+x+' to number'), date=x=>{let d=new Date(typeof x==='string'&&/^\d{4}-\d\d-\d\d$/.test(x)?x+'T00:00:00':x);return isNaN(d)?fail('Invalid date: '+x):d},text=x=>x instanceof Date?iso(x):String(x),convert=(x,t)=>x==null?null:t==='text'?text(x):t==='number'||t==='Currency.Type'?num(x):t==='Int64.Type'?Math.round(num(x)):t==='logical'?['true','1'].includes(String(x).toLowerCase()):t==='date'||t==='datetime'?date(x):x
-const eq=(a,b)=>a instanceof Date&&b instanceof Date?+a===+b:a?.$kind&&a.$kind===b?.$kind?JSON.stringify(a)===JSON.stringify(b):a===b,compare=(a,b)=>eq(a,b)?0:a==null?-1:b==null?1:a>b?1:-1,key=(x,ks)=>JSON.stringify(ks.map(k=>x[k])),groups=(a,ks)=>{let g=new Map;for(let x of a.check(ks).r){let k=key(x,ks);if(!g.has(k))g.set(k,[]);g.get(k).push(x)}return g}
+const eq=(a,b)=>a instanceof Date&&b instanceof Date?+a===+b:a?.$kind&&a.$kind===b?.$kind?JSON.stringify(a)===JSON.stringify(b):a===b,compare=(a,b)=>eq(a,b)?0:a==null?-1:b==null?1:a>b?1:-1,key=(x,ks)=>JSON.stringify(ks.map(k=>{
+ const v=x[k]??null
+ if(v instanceof Date)return ['date',v.getTime()]
+ if(typeof v==='number'&&!Number.isFinite(v))throw Error('Unsupported non-finite key')
+ if(v!==null&&!['string','number','boolean'].includes(typeof v))throw Error('Unsupported structured key')
+ return v
+})),groups=(a,ks)=>{let g=new Map;for(let x of a.check(ks).r){let k=key(x,ks);if(!g.has(k))g.set(k,[]);g.get(k).push(x)}return g}
 function shiftMonth(d,n){const day=d.getDate();d.setDate(1);d.setMonth(d.getMonth()+n);d.setDate(Math.min(day,new Date(d.getFullYear(),d.getMonth()+1,0).getDate()));return d}
 function change(a,ops){if(typeof ops[0]==='string')ops=[ops];let t={...a.t};for(let [k,,type] of ops){a.check(k);t[k]=type||'any'}return new Tbl(a.c,a.r.map(x=>{let y={...x};for(let [k,f] of ops)y[k]=f(x[k]??null);return y}),t)}
-function join(a,ak,b,bk,kind=0,nested){ak=arr(ak);bk=arr(bk);a.check(ak);let g=groups(b,bk),used=new Set,r=[],left=[1,3,4].includes(kind),right=[2,3,5].includes(kind);for(let x of a.r){let k=key(x,ak),m=g.get(k)||[];used.add(k);if(m.length?kind>=4:!left)continue;if(nested)r.push({...x,[nested]:b.rows(m)});else for(let y of m.length?m:[{}])r.push({...x,...y})}if(right)for(let [k,m] of g)if(!used.has(k))for(let y of m)r.push(nested?{[nested]:b.rows([y])}:y);return new Tbl(nested?[...a.c,nested]:unique([...a.c,...b.c]),r)}
-const clean=a=>a.filter(x=>x!=null),sum=a=>clean(a).reduce((s,v)=>typeof v==='number'?(s??0)+v:fail('Expected numeric list'),null),range=(n,i=0,d=1)=>Array.from({length:n>=0&&n<=1000000?n:fail('Range out of bounds')},(_,j)=>i+j*d),cols=n=>range(n,1).map(i=>'Column'+i)
+function join(a,ak,b,bk,kind=0,nested){ak=arr(ak);bk=arr(bk);if(![0,1,2,3,4,5].includes(kind))throw Error('Unsupported join kind');if(ak.length!==bk.length||!ak.length)fail('Join key count mismatch');a.check(ak);let g=groups(b,bk),used=new Set,r=[],left=[1,3,4].includes(kind),right=[2,3,5].includes(kind);for(let x of a.r){let k=key(x,ak),m=g.get(k)||[];used.add(k);if(m.length?kind>=4:!left)continue;if(nested)r.push({...x,[nested]:b.rows(m)});else for(let y of m.length?m:[{}])r.push({...x,...y})}if(right)for(let [k,m] of g)if(!used.has(k))for(let y of m)r.push(nested?{[nested]:b.rows([y])}:y);return new Tbl(nested?[...a.c,nested]:unique([...a.c,...b.c]),r)}
+function refuseLimit(message){throw Object.assign(Error(message),{hard:true})}
+const clean=a=>a.filter(x=>x!=null),sum=a=>clean(a).reduce((s,v)=>typeof v==='number'?(s??0)+v:fail('Expected numeric list'),null),range=(n,i=0,d=1)=>Array.from({length:n>1000000?refuseLimit('Range limit reached'):Number.isInteger(n)&&n>=0?n:fail('Range out of bounds')},(_,j)=>i+j*d),cols=n=>range(n,1).map(i=>'Column'+i)
 function predicate(x){if(typeof x!=='boolean')fail('Expected logical value');return x}
-function hostFor(sources){
+// Supported call shapes, not a claim of full M signatures. Check aliases too.
+const mArity=new Map()
+for(const [lo,hi,names] of [
+ [0,0,'DateTime.LocalNow Excel.CurrentWorkbook Splitter.SplitByNothing'],
+ [1,1,'Logical.FromText Logical.ToText Duration.From Duration.TotalSeconds Duration.TotalMinutes Duration.TotalHours Duration.TotalDays Duration.Days Duration.Hours Duration.Minutes Duration.Seconds DateTimeZone.RemoveZone DateTimeZone.ZoneHours DateTimeZone.ZoneMinutes Value.Metadata Quion.Source Csv.Document File.Contents Json.Document List.Sum List.Product List.Count List.Average List.Min List.Max List.Distinct List.NonNullCount List.RemoveNulls List.Positions List.Reverse List.IsEmpty List.Single List.Zip List.Combine List.Median List.AllTrue List.AnyTrue Table.RowCount Table.ColumnCount Table.ColumnNames Table.ToRows Table.ToRecords Table.ToColumns Table.Combine Table.Buffer Table.IsEmpty Table.ReverseRows Table.PromoteHeaders Table.DemoteHeaders Record.FieldNames Record.FieldValues Record.FieldCount Record.Combine Record.ToTable Splitter.SplitTextByDelimiter Splitter.SplitTextByAnyDelimiter Combiner.CombineTextByDelimiter Combiner.CombineTextByEachDelimiter Text.Length Text.Upper Text.Lower Text.From Text.Trim Text.TrimStart Text.TrimEnd Text.Clean Text.Reverse Text.Proper Text.ToBinary Text.FromBinary Text.ToList Number.Abs Number.Sqrt Number.Sign Number.IsEven Number.IsOdd Number.Log Date.From Date.FromText Date.ToText Date.Day Date.Month Date.Year Date.QuarterOfYear Date.MonthName Date.DayOfWeek Date.DayOfWeekName Date.DaysInMonth Date.StartOfMonth Date.EndOfMonth Date.StartOfYear Date.EndOfYear Time.Hour Time.Minute Time.Second Time.From Binary.Length Binary.FromList Binary.ToList Binary.Combine #binary'],
+ [1,2,'Excel.Workbook Number.From Number.FromText List.Skip List.Sort List.First List.Last Text.Combine Table.Skip Table.RemoveLastN Table.First Table.Last Table.FromColumns Table.FromRecords Table.FromRows Table.Distinct'],
+ [1,3,'Error.Record Number.ToText'],
+ [2,2,'Comparer.Ordinal Comparer.OrdinalIgnoreCase Text.PositionOf Value.ReplaceMetadata #table Table.Column Table.HasColumns Table.SelectColumns Table.RemoveColumns Table.RenameColumns Table.ReorderColumns Table.SelectRows Table.TransformRows Table.TransformColumns Table.FirstN Table.LastN Table.Sort Table.FillUp Table.FillDown Table.ExpandListColumn List.Transform List.Select List.FirstN List.LastN List.ContainsAny List.ContainsAll List.PositionOf List.RemoveItems List.Repeat Text.Start Text.End Text.StartsWith Text.EndsWith Text.Split Text.SplitAny Text.BeforeDelimiter Text.AfterDelimiter Text.Select Text.Remove Record.HasFields Record.Field Record.SelectFields Record.RemoveFields Record.FromList Number.Power Number.Mod Date.AddDays Date.AddWeeks Date.AddMonths Date.AddYears'],
+ [2,3,'List.Numbers List.Contains List.Range Table.Range Table.TransformColumnTypes Table.FromList Text.Contains Text.Middle Text.Range Text.PadStart Text.PadEnd Record.FieldOrDefault'],
+ [3,3,'Replacer.ReplaceValue Replacer.ReplaceText #date #time List.Accumulate List.TransformMany List.Dates Table.Group Table.DuplicateColumn Record.AddField Text.Replace Text.BetweenDelimiters'],
+ [3,4,'List.Generate Table.AddColumn Table.ExpandTableColumn Table.ExpandRecordColumn'],
+ [2,4,'Table.AddIndexColumn'],[4,4,'#duration Table.CombineColumns Table.SplitColumn Table.Unpivot Table.UnpivotOtherColumns'],
+ [4,5,'Table.Join Table.Pivot'],[5,5,'Table.ReplaceValue'],[5,6,'Table.NestedJoin'],[6,6,'#datetime'],[8,8,'#datetimezone'],[1,2,'Number.Round Number.RoundDown Number.RoundUp']
+])for(const name of names.split(' '))mArity.set(name,[lo,hi])
+function hostFor(sources=[]){
  const bindings={...lib,...extended()}
- bindings['Quion.Source']=key=>{const s=sources.find(x=>x.id===key);if(!s)throw Error('Missing source: '+key);const t=fromRows(s.c,s.r);t.t=s.types||{};return t}
+ bindings['Quion.Source']=key=>{const s=sources.find(x=>x.id===key);if(!s)throw Object.assign(Error('Missing source: '+key),{hard:true});const t=fromRows(s.c,s.r);t.t=s.types||{};return t}
  bindings['Excel.CurrentWorkbook']=()=>new Tbl(['Name','Content'],sources.map(s=>({Name:s.id,get Content(){return fromRows(s.c,s.r)}})))
- bindings['File.Contents']=path=>{const list=sources.filter(x=>x.path===path);if(!list.length)throw Error('Map this path in Sources: '+path);return list}
- bindings['Excel.Workbook']=(list,headers=false)=>new Tbl(['Name','Data','Item','Kind','Hidden'],list.map(s=>({Name:s.sheet||s.id,Item:s.sheet||s.id,Kind:'Sheet',Hidden:false,get Data(){let raw=s.headers===false?s.r:[s.c,...s.r];return headers?fromRows(raw[0].map(String),raw.slice(1)):fromRows(cols(s.c.length),raw)}})))
- bindings['Json.Document']=x=>{if(Array.isArray(x)){if(x.length!==1)fail('Expected one JSON snapshot');const s=x[0];return fromRows(s.c,s.r).r}try{return JSON.parse(x)}catch{fail('Invalid JSON text')}}
- bindings['Csv.Document']=list=>{if(list.length!==1)fail('Expected one delimited snapshot');let s=list[0];return fromRows(cols(s.c.length),s.headers===false?s.r:[s.c,...s.r])}
- return {bindings,Tbl,eq,index(a,i,optional){const rows=a instanceof Tbl?a.r:a;if(!Array.isArray(rows))fail('Table or list required');if(i&&typeof i==='object'){const hits=rows.filter(x=>Object.keys(i).every(k=>eq(x[k],i[k])));return optional&&!hits.length?null:hits.length===1?hits[0]:fail('Expected one matching row; found '+hits.length)}if(!Number.isInteger(i)||i<0||i>=rows.length)fail('Index out of bounds');return rows[i]}}
+ const handles=new WeakSet
+ bindings['File.Contents']=path=>{if(typeof path!=='string'||!path)fail('Expected a nonempty file path');const list=sources.filter(x=>x.path===path);if(!list.length)throw Object.assign(Error('Map this path in Sources: '+path),{hard:true});handles.add(list);return list}
+ function snapshot(x){if(!handles.has(x))throw Object.assign(Error('Expected a mapped File.Contents snapshot, not raw bytes or a list'),{hard:true})}
+ bindings['Excel.Workbook']=(list,headers=false)=>{snapshot(list);if(headers!==null&&typeof headers!=='boolean')throw Error('Unsupported Excel.Workbook header options');return new Tbl(['Name','Data','Item','Kind','Hidden'],list.map(s=>({Name:s.sheet||s.id,Item:s.sheet||s.id,Kind:'Sheet',Hidden:false,get Data(){let raw=s.headers===false?s.r:[s.c,...s.r];return headers?fromRows(raw[0].map(String),raw.slice(1)):fromRows(cols(s.c.length),raw)}})))}
+ bindings['Json.Document']=x=>{if(x instanceof Uint8Array)x=new TextDecoder('utf-8',{fatal:true}).decode(x);if(Array.isArray(x)){snapshot(x);if(x.length!==1)fail('Expected one JSON snapshot');const s=x[0];return fromRows(s.c,s.r).r}try{return JSON.parse(x)}catch{fail('Invalid JSON text')}}
+ bindings['Csv.Document']=list=>{snapshot(list);if(list.length!==1)fail('Expected one delimited snapshot');let s=list[0];return fromRows(cols(s.c.length),s.headers===false?s.r:[s.c,...s.r])}
+ for(const [name,[min,max]] of mArity){
+  const fn=bindings[name];if(typeof fn!=='function')continue
+  bindings[name]=(...args)=>{
+   if(args.length<min||args.length>max)throw Object.assign(Error('Unsupported overload: '+name),{hard:true})
+   return fn(...args)
+  }
+ }
+ return {bindings,arity:mArity,Tbl,eq,index(a,i,optional){const rows=a instanceof Tbl?a.r:a;if(!Array.isArray(rows))fail('Table or list required');if(i&&typeof i==='object'){const hits=rows.filter(x=>Object.keys(i).every(k=>eq(x[k],i[k])));return optional&&!hits.length?null:hits.length===1?hits[0]:fail('Expected one matching row; found '+hits.length)}if(!Number.isInteger(i)||i<0||i>=rows.length)fail('Index out of bounds');return rows[i]}}
 }
 globalThis.quionModel={hostFor,table,Tbl}
 function extended(){
@@ -42,13 +85,32 @@ function extended(){
  function numeric(s,culture='en-US'){
   if(s==null)return null
   valid(typeof s==='string','Text required');let parts
-  try{parts=new Intl.NumberFormat(culture).formatToParts(12345.6)}catch{fail('Invalid culture')}
+  culture??='en-US'
+  if(typeof culture!=='string')throw Error('Unsupported number culture options')
+  try{if(Intl.NumberFormat.supportedLocalesOf(culture).length)parts=new Intl.NumberFormat(culture).formatToParts(12345.6)}catch{fail('Invalid culture')}
+  if(!parts)throw Error('Unsupported culture: '+culture)
   const sep=k=>parts.find(p=>p.type===k)?.value,group=sep('group'),decimal=sep('decimal')
-  let v=s.trim();if(group)v=v.replaceAll(group,'');v=v.replace(decimal,'.')
+  let v=s.trim()
+  if(group&&v.includes(group)){
+   const integer=v.split(decimal)[0].replace(/^[+-]/,''),chunks=integer.split(group)
+   valid(chunks.length>1&&/^\d{1,3}$/.test(chunks[0])&&chunks.slice(1).every(c=>/^\d{3}$/.test(c))&&!v.slice(v.indexOf(integer)+integer.length).includes(group),'Invalid number grouping')
+   v=v.replaceAll(group,'')
+  }
+  v=v.replace(decimal,'.')
   valid(/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[Ee][+-]?\d+)?$/.test(v),'Invalid number: '+s);return Number(v)
  }
  function typedTable(c,r){const fields=c?.fields;if(fields)c=fields.map(f=>f.name);valid(Array.isArray(c)&&c.every(k=>typeof k==='string')&&Array.isArray(r)&&r.every(x=>Array.isArray(x)&&x.length===c.length),'Invalid table shape');const t=fromRows(c,r);if(fields)t.t=rec(fields.map(f=>[f.name,f.spec.name]));return t}
+ function round(x,digits=0,mode){
+  if(x===null)return null
+  valid(typeof x==='number'&&Number.isInteger(digits),'Expected number and integer digits')
+  if(Math.abs(digits)>15)throw Error('Unsupported rounding precision')
+  const scale=10**digits,y=x*scale,low=Math.floor(y)
+  if(!Number.isFinite(y)||Math.abs(y)>=2**53)return x
+  const rounded=mode?mode(y):y-low===0.5?(low%2===0?low:low+1):Math.round(y)
+  return rounded/scale
+ }
  const out={
+  'Number.Round':(x,n)=>round(x,n),'Number.RoundUp':(x,n)=>round(x,n,Math.ceil),'Number.RoundDown':(x,n)=>round(x,n,Math.floor),
   '#table':typedTable,'#date':calendar,'#datetime':datetime,'#time':clock,
   '#datetimezone':(y,m,d,h,i,s,zh,zm)=>{valid(Number.isInteger(zh)&&Number.isInteger(zm)&&Math.abs(zm)<60&&Math.abs(zh*60+zm)<=840,'Invalid offset');return stamp('datetimezone',{local:datetime(y,m,d,h,i,s),offset:zh*60+zm})},
   '#duration':(d,h,m,s)=>{valid([d,h,m,s].every(Number.isFinite),'Invalid duration');return duration(((d*24+h)*60+m)*60+s)},
@@ -64,9 +126,13 @@ function extended(){
   'Error.Record':(Reason,Message=null,Detail=null)=>({Reason,Message,Detail}),
   'Number.FromText':numeric,'Number.From':(x,c)=>x==null?null:typeof x==='string'?numeric(x,c):num(x),
   'Number.ToText':(x,format=null,culture='en-US')=>{if(x==null)return null;if(format&&!/^[NF][0-9]{0,2}$/i.test(format))throw Error('Unsupported number format');const digits=format?Number(format.slice(1)||2):undefined;return new Intl.NumberFormat(culture,{useGrouping:/^N/i.test(format||''),minimumFractionDigits:digits,maximumFractionDigits:digits??20}).format(x)},
-  'Table.TransformColumnTypes':(a,p,culture)=>change(a,p.map(([k,t])=>[k,x=>x==null?null:typeof x==='string'&&t==='number'?numeric(x,culture):typeof x==='string'&&t==='logical'?lib['Logical.FromText'](x):convert(x,t),t])),
+  'Table.TransformColumnTypes':(a,p,culture)=>change(a,p.map(([k,t])=>{
+   if(!['any','text','logical','number','Currency.Type','Int64.Type','date','datetime'].includes(t))throw Error('Unsupported conversion: '+t)
+   if(culture!=null&&t!=='number')throw Error('Explicit culture only supported for numeric conversion')
+   return [k,x=>x==null?null:typeof x==='string'&&t==='number'?numeric(x,culture):typeof x==='string'&&t==='logical'?lib['Logical.FromText'](x):convert(x,t),t]
+  })),
   'Table.Group':(a,c,p,...extra)=>{if(extra.length)throw Error('Unsupported group comparer or kind');const t=lib['Table.Group'](a,c,p);t.t={...mapObj(arr(c),k=>a.t[k]||'any'),...rec(p.map(([k,,type])=>[k,type||'any']))};return t},
-  'List.Generate':(init,condition,next,select=x=>x)=>{const a=[];for(let x=init();predicate(condition(x));x=next(x)){if(a.length>=100000)throw Error('Enumeration limit reached');a.push(select(x))}return a},
+  'List.Generate':(init,condition,next,select=x=>x)=>{const a=[];for(let x=init();predicate(condition(x));x=next(x)){if(a.length>=100000)throw Object.assign(Error('Enumeration limit reached'),{hard:true});a.push(select(x))}return a},
   'List.Single':xs=>xs.length===1?xs[0]:fail('Expected one item'),
   'List.RemoveItems':(xs,ys)=>xs.filter(x=>!ys.some(y=>eq(x,y))),
   'List.Product':xs=>clean(xs).length?clean(xs).reduce((a,x)=>a*num(x),1):null,
@@ -104,7 +170,7 @@ const lib={
  'Record.FieldOrDefault':(x,k,d=null)=>own(x,k)?x[k]:d,
  'Record.FieldCount':x=>Object.keys(x).length,
  'Record.SelectFields':(x,keys)=>mapObj(arr(keys),k=>lib['Record.Field'](x,k)),
- 'Record.RemoveFields':(x,keys)=>{const r={...x};for(const k of arr(keys)){if(!own(r,k))fail('Missing field: '+k);delete r[k]}return r},
+ 'Record.RemoveFields':(x,keys)=>{const fields=Object.getOwnPropertyDescriptors(x);for(const k of arr(keys)){if(!own(fields,k))fail('Missing field: '+k);delete fields[k]}return Object.defineProperties(Object.create(null),fields)},
  'Record.AddField':(x,k,v)=>own(x,k)?fail('Duplicate field: '+k):{...x,[k]:v},
  'Record.Combine':xs=>xs.reduce((a,b)=>({...a,...b}),{}),
  'Record.ToTable':x=>new Tbl(['Name','Value'],Object.entries(x).map(([Name,Value])=>({Name,Value}))),
@@ -130,13 +196,13 @@ const lib={
  'List.ContainsAll':(a,b)=>b.every(x=>lib['List.Contains'](a,x)),
  'List.ContainsAny':(a,b)=>b.some(x=>lib['List.Contains'](a,x)),
  'List.Zip':a=>range(Math.max(0,...a.map(x=>x.length))).map(i=>a.map(x=>x[i]??null)),
- 'List.Repeat':(a,n)=>{if(a.length*n>1000000)fail('Result too large');return range(n).flatMap(()=>a)},
+ 'List.Repeat':(a,n)=>{if(a.length*n>1000000)refuseLimit('Result too large');return range(n).flatMap(()=>a)},
  'List.TransformMany':(a,f,g)=>a.flatMap(x=>f(x).map(y=>g(x,y))),
  'Logical.FromText':x=>x===null?null:/^(true|false)$/i.test(x)?x.toLowerCase()==='true':fail('Expected true or false'),
  'Logical.ToText':x=>x===null?null:String(predicate(x)),
  'Text.Combine':(a,d='')=>clean(a).join(d),'DateTime.LocalNow':()=>new Date(),'Json.Document':JSON.parse
 }
 ;['Inner','LeftOuter','RightOuter','FullOuter','LeftAnti','RightAnti'].forEach((k,i)=>lib['JoinKind.'+k]=i)
-for(let [k,f] of Object.entries({From:text,TrimStart:x=>x.trimStart(),TrimEnd:x=>x.trimEnd(),PadStart:(x,n,c=' ')=>x.padStart(n,c),PadEnd:(x,n,c=' ')=>x.padEnd(n,c),Reverse:x=>Array.from(x).reverse().join(''),ToList:x=>Array.from(x),Range:(x,i,n)=>x.slice(i,n==null?undefined:i+n),PositionOf:(x,y)=>x.indexOf(y),Repeat:(x,n)=>x.length*n<=1000000?x.repeat(n):fail('Text too long'),Upper:x=>x.toUpperCase(),Lower:x=>x.toLowerCase(),Proper:x=>x.toLowerCase().replace(/\b\w/g,c=>c.toUpperCase()),Trim:x=>x.trim(),Clean:x=>x.replace(/[\x00-\x1f]/g,''),Length:x=>x.length,Start:(x,n)=>x.slice(0,n),End:(x,n)=>n?x.slice(-n):'',Middle:(x,i,n)=>x.substr(i,n),BeforeDelimiter:(x,d)=>x.split(d)[0],AfterDelimiter:(x,d)=>x.split(d).slice(1).join(d),Contains:(x,y)=>x.includes(y),StartsWith:(x,y)=>x.startsWith(y),EndsWith:(x,y)=>x.endsWith(y),Replace:(x,y,z)=>x.replaceAll(y,z),Split:(x,d)=>x.split(d)}))lib['Text.'+k]=(x,...p)=>x==null?null:f(text(x),...p)
+for(let [k,f] of Object.entries({From:text,TrimStart:x=>x.trimStart(),TrimEnd:x=>x.trimEnd(),PadStart:(x,n,c=' ')=>x.padStart(n,c),PadEnd:(x,n,c=' ')=>x.padEnd(n,c),Reverse:x=>Array.from(x).reverse().join(''),ToList:x=>Array.from(x),Range:(x,i,n)=>x.slice(i,n==null?undefined:i+n),PositionOf:(x,y)=>x.indexOf(y),Repeat:(x,n)=>x.length*n<=1000000?x.repeat(n):refuseLimit('Text too long'),Upper:x=>x.toUpperCase(),Lower:x=>x.toLowerCase(),Proper:x=>x.toLowerCase().replace(/\b\w/g,c=>c.toUpperCase()),Trim:x=>x.trim(),Clean:x=>x.replace(/[\x00-\x1f]/g,''),Length:x=>x.length,Start:(x,n)=>x.slice(0,n),End:(x,n)=>n?x.slice(-n):'',Middle:(x,i,n)=>x.substr(i,n),BeforeDelimiter:(x,d)=>x.split(d)[0],AfterDelimiter:(x,d)=>x.split(d).slice(1).join(d),Contains:(x,y)=>x.includes(y),StartsWith:(x,y)=>x.startsWith(y),EndsWith:(x,y)=>x.endsWith(y),Replace:(x,y,z)=>x.replaceAll(y,z),Split:(x,d)=>x.split(d)}))lib['Text.'+k]=(x,...p)=>x==null?null:f(text(x),...p)
 for(let [k,f] of Object.entries({From:num,FromText:num,Abs:Math.abs,Round:(x,n=0)=>+num(x).toFixed(n),RoundUp:Math.ceil,RoundDown:Math.floor,Sqrt:Math.sqrt,Power:Math.pow,Mod:(x,y)=>x%y,Log:Math.log,Sign:Math.sign,IsEven:x=>x%2===0,IsOdd:x=>x%2!==0}))lib['Number.'+k]=(x,...p)=>x==null?null:f(x,...p)
 for(let [k,f] of Object.entries({From:date,FromText:date,AddMonths:(d,n)=>shiftMonth(d,n),AddYears:(d,n)=>shiftMonth(d,12*n),AddWeeks:(d,n)=>new Date(d.setDate(d.getDate()+7*n)),StartOfYear:d=>new Date(d.getFullYear(),0,1),EndOfYear:d=>new Date(d.getFullYear(),11,31),DaysInMonth:d=>new Date(d.getFullYear(),d.getMonth()+1,0).getDate(),Year:d=>d.getFullYear(),Month:d=>d.getMonth()+1,Day:d=>d.getDate(),QuarterOfYear:d=>Math.floor(d.getMonth()/3)+1,DayOfWeek:d=>d.getDay(),DayOfWeekName:d=>d.toLocaleString('en',{weekday:'long'}),MonthName:d=>d.toLocaleString('en',{month:'long'}),StartOfMonth:d=>new Date(d.getFullYear(),d.getMonth(),1),EndOfMonth:d=>new Date(d.getFullYear(),d.getMonth()+1,0),AddDays:(d,n)=>new Date(d.setDate(d.getDate()+n)),ToText:iso}))lib['Date.'+k]=(x,...p)=>x==null?null:f(date(x),...p)

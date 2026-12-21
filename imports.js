@@ -6,20 +6,34 @@ function decodeText(bytes){
 function parseSections(text,filename){
  const tokens=engine.tokens(text).filter(t=>!/^\s|^\/[/\*]/.test(t.v))
  if(!tokens.length)fail('Empty M source')
- if(tokens[0].v!=='section')return [{name:filename.replace(/\.[^.]+$/,''),code:text,group:''}]
- if(tokens[2]?.v!==';')fail('Expected section name and semicolon')
- const group=tokens[1].v,parts=[]
- for(let i=3;i<tokens.length;){
-  if(tokens[i].v==='['){let depth=0;do{const t=tokens[i++];if(!t)fail('Incomplete section attributes');if(t.v==='[')depth++;if(t.v===']')depth--}while(depth)}
+ function skipAttributes(i){
+  if(tokens[i]?.v!=='[')return i
+  let depth=0
+  do{const t=tokens[i++];if(!t)return -1;if(t.v==='[')depth++;if(t.v===']')depth--}while(depth)
+  return i
+ }
+ function memberName(token){
+  if(token&&/^(?:#"|[\p{L}_])/u.test(token.v)){
+   const node=parse(token.v);if(node.k==='ref')return node.name
+  }
+  fail('Expected identifier at offset '+(token?.at??text.length))
+ }
+ const start=skipAttributes(0)
+ if(tokens[start]?.v!=='section')return [{name:filename.replace(/\.[^.]+$/,''),code:text,group:''}]
+ if(tokens[start+2]?.v!==';')fail('Expected section name and semicolon')
+ const group=memberName(tokens[start+1]),parts=[]
+ for(let i=start+3;i<tokens.length;){
+  i=skipAttributes(i);if(i<0)fail('Incomplete section attributes')
   const shared=tokens[i]?.v==='shared';if(shared)i++
   const raw=tokens[i++]?.v,equals=tokens[i++]
   if(!raw||equals?.v!=='=')fail('Invalid section member near '+raw)
-  const name=raw.startsWith('#"')?parse(raw).name:raw
+  const name=memberName(tokens[i-2])
   while(i<tokens.length&&tokens[i].v!==';')i++
   if(!tokens[i])fail('Missing semicolon after '+name)
   const code=text.slice(equals.end,tokens[i++].at).trim()
   if(!code)fail('Missing expression for '+name)
-  parts.push({name,code,group,shared})
+  const at=text.indexOf(code,equals.end)
+  parts.push({name,code,group,shared,at,end:at+code.length,part:filename})
  }
  if(!parts.length)fail('Section contains no expressions')
  return parts
@@ -27,11 +41,11 @@ function parseSections(text,filename){
 function reviewParts(parts,filename,file,context=''){
  const audit=sourceAudit(parts.concat(project.queries.filter(x=>!parts.some(p=>p.name===x.name)).map(x=>({name:x.name,code:script(x.steps)}))))
  const occupied=new Set(project.queries.map(x=>x.name))
- const entries=parts.map(({name,code,group},i)=>{
+ const entries=parts.map(({name,code,group,shared,part,at,end},i)=>{
   const duplicate=occupied.has(name);occupied.add(name)
   let state='Syntax checked'
-  try{parse(code)}catch(e){state='Draft · '+e.message}
-  return `<details><summary>${esc(name)} · ${esc(state)}</summary>${auditLine(audit[i])}<pre>${esc(code)}</pre></details><label class="option"><input type="checkbox" name="part" value="${i}" ${duplicate?'disabled':'checked'}>${duplicate?'Name already in use':'Import'} · ${esc(group||filename)}</label>`
+  try{parse(code)}catch(e){state='Draft · '+e.message+' @ '+((at??0)+(e.at??0))}
+  return `<details><summary>${esc(name)} · ${esc(state)}</summary>${part?`<p>${esc(part)} · ${shared?'Shared':'Private'} · UTF-16 ${at}–${end} · references relative to expression</p>`:''}${auditLine(audit[i])}<pre>${esc(code)}</pre></details><label class="option"><input type="checkbox" name="part" value="${i}" ${duplicate?'disabled':'checked'}>${duplicate?'Name already in use':'Import'} · ${esc(group||filename)}</label>`
  })
  modal('Import M',`<b>${esc(filename)}</b><p>${esc(context)} · ${parts.length} expressions. The first selected query will preview locally. Keep the original file for metadata.</p>${file&&navigator.storage?.getDirectory?'<label class="option"><input name="keep" type="checkbox">Keep the original file in this browser until site data is removed</label>':''}${entries.join('')}`,d=>{
   const selected=d.getAll('part').map(i=>parts[i]);if(!selected.length)fail('Select a query or start an empty project to avoid name conflicts')
@@ -87,10 +101,10 @@ function inspectWorkbook(){
 }
 function delimitedParser(delimiter,onRow){
  let field='',row=[],rows=[],quotes=false,afterQuote=false,cr=false,cells=0,present=false
- function push(){if(++cells>(onRow?50000000:2000000)||row.length>=500)fail('Delimited data exceeds the cell or column limit');row.push(field);field=''}
+ function push(){if(field.length>4194304)fail('Field exceeds 4 Mi characters');if(++cells>(onRow?50000000:2000000)||row.length>=500)fail('Delimited data exceeds the cell or column limit');row.push(field);field=''}
  function flush(){if(row.length||field||present){present=false;push();if(onRow)onRow(row);else rows.push(row);if(rows.length>100001)fail('Delimited data exceeds 100,000 rows')}row=[]}
  return {write(chunk){for(const ch of chunk){
-  if(field.length>4194304)fail('Field exceeds 4 MiB')
+  if(field.length>4194304)fail('Field exceeds 4 Mi characters')
   if(cr){cr=false;if(ch==='\n')continue}
   if(quotes){if(ch==='"'){quotes=false;afterQuote=true}else field+=ch;continue}
   if(afterQuote){afterQuote=false;if(ch==='"'){field+='"';quotes=true;continue}if(![delimiter,'\r','\n'].includes(ch))fail('Unexpected text after closing quote')}
