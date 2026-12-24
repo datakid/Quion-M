@@ -42,3 +42,5 @@ for(const [code,pattern] of [
  ['try Number.IntegerDivide(1,0) otherwise 0',/division by zero/],
  ['try Text.At("a",0,1) otherwise 0',/Unsupported overload/]
 ])test('refuses '+code.slice(0,60),()=>assert.throws(()=>run(code),pattern))
+for(const code of ['List.Combine(true)','Table.SelectRows(null,{"a"})','List.Reverse(1)','let f=(n)=>@f(n+1) in f(0)','Text.PadStart("a",1000000000)'])test('controlled failure: '+code,()=>assert.throws(()=>run('try '+(code.startsWith('let ')?'('+code+')':code)+' otherwise 0'),e=>e.hard===true&&!/Cannot read|is not|call stack/.test(e.message)))
+for(const [code,expected] of [['Duration.Days(null)',null],['Date.Day(Date.StartOfDay(#datetime(2024,1,2,3,4,5)))',2],['Text.PadEnd("a",3,".")','a..']])test(code,()=>assert.deepEqual(plain(run(code)),expected))

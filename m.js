@@ -105,7 +105,8 @@ for(const [lo,hi,names] of [
  [1,1,'DateTime.From DateTime.FromText Number.Exp Number.Ln Number.Log10 Value.FromText DateTime.Date List.Buffer List.IsDistinct List.StandardDeviation Table.Schema'],
  [1,2,'Number.RoundTowardZero Number.RoundAwayFromZero Date.StartOfWeek Date.EndOfWeek Date.WeekOfYear'],
  [2,2,'Value.Add Value.Subtract Value.Multiply Value.Divide Function.Invoke Table.Repeat Table.FindText'],
- [3,3,'Table.InsertRows Table.MaxN Table.MinN Table.AggregateTableColumn']])for(const name of names.split(' '))mArity.set(name,[lo,hi])
+ [3,3,'Table.InsertRows Table.MaxN Table.MinN Table.AggregateTableColumn'],
+ [1,1,'Date.StartOfDay Date.EndOfDay']])for(const name of names.split(' '))mArity.set(name,[lo,hi])
 function hostFor(sources=[]){
  const bindings={...lib,...extended()}
  bindings['Quion.Source']=key=>{const s=sources.find(x=>x.id===key);if(!s)throw Object.assign(Error('Missing source: '+key),{hard:true});const t=fromRows(s.c,s.r);t.t=s.types||{};return t}
@@ -283,6 +284,12 @@ function extended(){
   'Table.TransformColumns':(a,ops,other=null,missing=0)=>{valid([0,1,2].includes(missing),'Unsupported missing field option');if(typeof ops[0]==='string')ops=[ops];const absent=ops.filter(o=>!a.c.includes(o[0]));if(missing===0&&absent.length)a.check(absent.map(o=>o[0]));const table=missing===2&&absent.length?new Tbl([...a.c,...absent.map(o=>o[0])],a.r.map(x=>withFields(x,absent.map(o=>[o[0],null]))),a.t):a;const planned=missing===1?ops.filter(o=>a.c.includes(o[0])):ops;const rest=other?table.c.filter(k=>!ops.some(o=>o[0]===k)).map(k=>[k,other]):[];return change(table,[...planned,...rest])},
   'Table.ReplaceValue':(a,before,after,replacer,keys)=>{a.check(keys);return a.rows(a.r.map(x=>{const row=Object.defineProperties({},Object.getOwnPropertyDescriptors(x));for(const k of keys){let done=false,value;Object.defineProperty(row,k,{enumerable:true,configurable:true,get(){if(!done){value=replacer(x[k],typeof before==='function'?before(x):before,typeof after==='function'?after(x):after);done=true}return value}})}return row}))}
  })
+ const pad=end=>nil((s,n,c=' ')=>{valid(typeof s==='string'&&Number.isInteger(n)&&typeof c==='string'&&c.length===1,'Text, count and a single character required');if(n>1000000)refuseLimit('Text too long');return end?s.padEnd(n,c):s.padStart(n,c)})
+ Object.assign(out,{
+  'Text.PadStart':pad(false),'Text.PadEnd':pad(true),
+  'Date.StartOfDay':nil(x=>days(day(x),0)),'Date.EndOfDay':nil(x=>{const d=days(day(x),0);d.setHours(23,59,59,999);return d})
+ })
+ for(const name of Object.keys(out).filter(k=>k.startsWith('Duration.')&&k!=='Duration.From')){const f=out[name];out[name]=nil(f)}
  Object.assign(out,{
   '#infinity':Infinity,'#nan':NaN,'Number.IsNaN':x=>Number.isNaN(x),
   'Day.Sunday':0,'Day.Monday':1,'Day.Tuesday':2,'Day.Wednesday':3,'Day.Thursday':4,'Day.Friday':5,'Day.Saturday':6,
