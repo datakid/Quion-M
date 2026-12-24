@@ -23,7 +23,7 @@ class Tbl{
  }
 }
 const fromRows=(c,r)=>new Tbl(c,r.map(a=>mapObj(c,(_,i)=>a[i]??null))), records=r=>new Tbl(unique(r.flatMap(Object.keys)),r), isRecord=x=>x!==null&&typeof x==='object'&&[null,Object.prototype].includes(Object.getPrototypeOf(x)),table=v=>v instanceof Tbl?v:Array.isArray(v)?v.length&&v.every(isRecord)?records(v):fromRows(['Value'],v.map(x=>[x])):isRecord(v)?records([v]):fromRows(['Value'],[[v]])
-const num=x=>x instanceof Date?serial(x):Number.isFinite(+x)?+x:fail('Cannot convert '+x+' to number'), date=x=>{if(typeof x==='number')return fromSerial(x);let d=new Date(typeof x==='string'&&/^\d{4}-\d\d-\d\d$/.test(x)?x+'T00:00:00':x);return isNaN(d)?fail('Invalid date: '+x):d},text=x=>x instanceof Date?iso(x):String(x),convert=(x,t)=>x==null?null:t==='text'?text(x):t==='number'||t==='Currency.Type'?num(x):t==='Int64.Type'?Math.round(num(x)):t==='logical'?['true','1'].includes(String(x).toLowerCase()):t==='date'||t==='datetime'?date(x):x
+const num=x=>x instanceof Date?serial(x):Number.isFinite(+x)?+x:fail('Cannot convert '+x+' to number'), date=x=>{if(typeof x==='number')return fromSerial(x);let d=new Date(typeof x==='string'&&/^\d{4}-\d\d-\d\d$/.test(x)?x+'T00:00:00':x);return isNaN(d)?fail('Invalid date: '+x):d},text=x=>x instanceof Date?iso(x):String(x),convert=(x,t)=>x==null?null:t==='text'?text(x):t==='number'||t==='Currency.Type'||t==='Percentage.Type'?num(x):t==='Int64.Type'?Math.round(num(x)):t==='logical'?['true','1'].includes(String(x).toLowerCase()):t==='date'||t==='datetime'?date(x):x
 const eq=(a,b)=>same(a,b,0),compare=(a,b)=>eq(a,b)?0:a==null?-1:b==null?1:a>b?1:-1,key=(x,ks)=>JSON.stringify(ks.map(k=>{
  const v=x[k]??null
  if(v instanceof Date)return ['date',v.getTime()]
@@ -85,7 +85,7 @@ for(const [lo,hi,names] of [
  [2,3,'Text.RemoveRange Table.Max Table.Min'],[3,3,'Text.Insert List.InsertRange'],[4,4,'Text.ReplaceRange List.ReplaceRange'],
  [1,2,'Excel.Workbook Number.From Number.FromText List.Skip List.Sort List.First List.Last Text.Combine Table.RemoveLastN Table.First Table.Last Table.FromColumns Table.FromRecords Table.FromRows Table.Distinct'],
  [1,3,'Error.Record Number.ToText'],
- [2,2,'Comparer.Ordinal Comparer.OrdinalIgnoreCase Text.PositionOf Value.ReplaceMetadata #table Table.Column Table.HasColumns Table.ReorderColumns Table.SelectRows Table.TransformRows Table.TransformColumns Table.FirstN Table.LastN Table.Sort Table.FillUp Table.FillDown Table.ExpandListColumn List.Transform List.Select List.FirstN List.LastN List.ContainsAny List.ContainsAll List.PositionOf List.RemoveItems List.Repeat Text.Start Text.End Text.StartsWith Text.EndsWith Text.Split Text.SplitAny Text.Select Text.Remove Record.HasFields Record.Field Record.FromList Number.Power Number.Mod Date.AddDays Date.AddWeeks Date.AddMonths Date.AddYears'],
+ [2,2,'Comparer.Ordinal Comparer.OrdinalIgnoreCase Text.PositionOf Value.ReplaceMetadata #table Table.Column Table.HasColumns Table.ReorderColumns Table.SelectRows Table.TransformRows Table.FirstN Table.LastN Table.Sort Table.FillUp Table.FillDown Table.ExpandListColumn List.Transform List.Select List.FirstN List.LastN List.ContainsAny List.ContainsAll List.PositionOf List.RemoveItems List.Repeat Text.Start Text.End Text.StartsWith Text.EndsWith Text.Split Text.SplitAny Text.Select Text.Remove Record.HasFields Record.Field Record.FromList Number.Power Number.Mod Date.AddDays Date.AddWeeks Date.AddMonths Date.AddYears'],
  [2,3,'List.Numbers List.Contains List.Range Table.Range Table.TransformColumnTypes Table.FromList Text.Contains Text.Middle Text.Range Text.PadStart Text.PadEnd Record.FieldOrDefault'],
  [3,3,'Replacer.ReplaceValue Replacer.ReplaceText #date #time List.Accumulate List.TransformMany List.Dates Table.DuplicateColumn Record.AddField Text.Replace Text.BetweenDelimiters'],
  [3,4,'List.Generate Table.AddColumn Table.ExpandTableColumn Table.ExpandRecordColumn'],
@@ -98,7 +98,14 @@ for(const [lo,hi,names] of [
  [3,4,'Table.Group'],
  [2,5,'Table.AddIndexColumn'],
  [1,1,'Number.IsNaN Logical.From Lines.FromText'],
- [2,2,'Text.Format']])for(const name of names.split(' '))mArity.set(name,[lo,hi])
+ [2,2,'Text.Format'],
+ [2,4,'Table.TransformColumns Table.PositionOf'],
+ [2,3,'List.Percentile Table.Contains Table.RemoveRows'],
+ [3,4,'Table.AddRankColumn'],
+ [1,1,'DateTime.From DateTime.FromText Number.Exp Number.Ln Number.Log10 Value.FromText DateTime.Date List.Buffer List.IsDistinct List.StandardDeviation Table.Schema'],
+ [1,2,'Number.RoundTowardZero Number.RoundAwayFromZero Date.StartOfWeek Date.EndOfWeek Date.WeekOfYear'],
+ [2,2,'Value.Add Value.Subtract Value.Multiply Value.Divide Function.Invoke Table.Repeat Table.FindText'],
+ [3,3,'Table.InsertRows Table.MaxN Table.MinN Table.AggregateTableColumn']])for(const name of names.split(' '))mArity.set(name,[lo,hi])
 function hostFor(sources=[]){
  const bindings={...lib,...extended()}
  bindings['Quion.Source']=key=>{const s=sources.find(x=>x.id===key);if(!s)throw Object.assign(Error('Missing source: '+key),{hard:true});const t=fromRows(s.c,s.r);t.t=s.types||{};return t}
@@ -175,8 +182,11 @@ function extended(){
   'Number.FromText':numeric,'Number.From':(x,c)=>x==null?null:typeof x==='string'?numeric(x,c):x.$kind==='duration'?x.seconds/86400:x.$kind==='time'?(x.hour*3600+x.minute*60+x.second)/86400:num(x),
   'Number.ToText':(x,format=null,culture='en-US')=>{if(x==null)return null;if(format&&!/^[NF][0-9]{0,2}$/i.test(format))throw Error('Unsupported number format');const digits=format?Number(format.slice(1)||2):undefined;return new Intl.NumberFormat(culture,{useGrouping:/^N/i.test(format||''),minimumFractionDigits:digits,maximumFractionDigits:digits??20}).format(x)},
   'Table.TransformColumnTypes':(a,p,culture)=>change(a,p.map(([k,t])=>{
-   if(!['any','text','logical','number','Currency.Type','Int64.Type','date','datetime'].includes(t))throw Error('Unsupported conversion: '+t)
-   if(culture!=null&&t!=='number')throw Error('Explicit culture only supported for numeric conversion')
+   if(!['any','text','logical','number','Currency.Type','Percentage.Type','Int64.Type','date','datetime'].includes(t))throw Error('Unsupported conversion: '+t)
+   const dated=t==='date'||t==='datetime',numberish=['number','Currency.Type','Percentage.Type','Int64.Type'].includes(t)
+   if(culture!=null&&!numberish&&!(dated&&['en-US','en-GB'].includes(culture)))throw Error('Unsupported conversion culture: '+culture)
+   if(dated&&culture!=null)return [k,x=>{const m=typeof x==='string'&&/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(x.trim());if(!m)return convert(x,t);const [month,day]=culture==='en-GB'?[+m[2],+m[1]]:[+m[1],+m[2]];return calendar(+m[3],month,day)},t]
+   if(t==='Int64.Type'&&culture!=null)return [k,x=>x==null?null:Math.round(typeof x==='string'?numeric(x,culture):num(x)),t]
    return [k,x=>x==null?null:typeof x==='string'&&t==='number'?numeric(x,culture):typeof x==='string'&&t==='logical'?lib['Logical.FromText'](x):convert(x,t),t]
   })),
   'Table.Group':(a,c,p,kind=1,...extra)=>{
@@ -235,6 +245,44 @@ function extended(){
   return options.replace(/([A-Za-z])\1*/g,token=>{if(!parts[token])throw Error('Unsupported date format: '+token);return parts[token]()})
  }
  const whole=(bits)=>(x,c)=>{if(x===null)return null;const n=round(out['Number.From'](x,c),0);if(n===null)return null;valid(n>=-(2**(bits-1))&&n<2**(bits-1),'Number out of range');return n}
+ const days=(d,n)=>calendar(d.getFullYear(),d.getMonth()+1,d.getDate()+n)
+ const weekStart=(x,first=0)=>{valid(Number.isInteger(first)&&first>=0&&first<7,'Invalid first day');return days(day(x),-((x.getDay()-first+7)%7))}
+ const numberOnly=f=>nil(x=>{valid(typeof x==='number','Number required');return f(x)})
+ const toDateTime=x=>{if(x===null||x instanceof Date)return x;if(typeof x==='number')return fromSerial(x);valid(typeof x==='string','Unsupported DateTime.From value');if(!x.trim())return null;const m=/^(\d{4})-(\d\d)-(\d\d)(?:[T ](\d\d):(\d\d)(?::(\d\d))?)?$/.exec(x.trim());valid(m,'Unsupported date and time text: '+x);const d=calendar(+m[1],+m[2],+m[3]);valid(+(m[4]??0)<24&&+(m[5]??0)<60&&+(m[6]??0)<60,'Invalid time');d.setHours(+(m[4]??0),+(m[5]??0),+(m[6]??0));return d}
+ const numbersOf=xs=>{valid(Array.isArray(xs),'List required');return xs.filter(x=>x!==null).map(x=>{valid(typeof x==='number','Number required');return x})}
+ const percentile=(xs,at)=>{const sorted=numbersOf(xs).sort((a,b)=>a-b);const one=q=>{valid(typeof q==='number'&&q>=0&&q<=1,'Percentile out of range');if(!sorted.length)return null;const i=(sorted.length-1)*q,low=Math.floor(i);return sorted[low]+(sorted[Math.min(low+1,sorted.length-1)]-sorted[low])*(i-low)};return Array.isArray(at)?at.map(one):one(at)}
+ const matches=(row,wanted)=>{valid(isRecord(wanted),'Record required');return Object.keys(wanted).every(k=>own(row,k)&&eq(row[k],wanted[k]))}
+ const ordering=criteria=>{if(typeof criteria==='string')criteria=[criteria];if(criteria.length===2&&typeof criteria[1]==='number')criteria=[criteria];return criteria.map(c=>Array.isArray(c)?c:[c,1])}
+ const sorter=(a,criteria)=>{if(typeof criteria==='function')return (x,y)=>compare(criteria(x),criteria(y));const specs=ordering(criteria);a.check(specs.map(c=>c[0]));return (x,y)=>{for(const [k,d] of specs){const r=compare(x[k],y[k]);if(r)return r*d}return 0}}
+ const topN=sign=>(a,criteria,n)=>{const order=sorter(a,criteria),rows=a.r.slice().sort((x,y)=>order(x,y)*sign);return a.rows(head(rows,n))}
+ const withFields=(source,fields)=>{const row=Object.defineProperties({},Object.getOwnPropertyDescriptors(source));for(const [k,value] of fields)Object.defineProperty(row,k,{value,enumerable:true,configurable:true,writable:true});return row}
+ Object.assign(out,{
+  'Number.RoundTowardZero':nil((x,n=0)=>Math.sign(x)*Math.floor(Math.abs(x)*10**n)/10**n),
+  'Number.RoundAwayFromZero':nil((x,n=0)=>Math.sign(x)*Math.ceil(Math.abs(x)*10**n)/10**n),
+  'Number.Exp':numberOnly(Math.exp),'Number.Ln':numberOnly(Math.log),'Number.Log10':numberOnly(Math.log10),
+  'Value.Add':(a,b)=>a===null||b===null?null:num(a)+num(b),'Value.Subtract':(a,b)=>a===null||b===null?null:num(a)-num(b),'Value.Multiply':(a,b)=>a===null||b===null?null:num(a)*num(b),'Value.Divide':(a,b)=>a===null||b===null?null:num(a)/num(b),
+  'Value.FromText':nil(s=>{valid(typeof s==='string','Text required');const t=s.trim();if(!t)return null;if(/^(true|false)$/i.test(t))return t.toLowerCase()==='true';if(/^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/.test(t))return Number(t);if(/^\d{4}-\d\d-\d\d/.test(t))return toDateTime(t);return s}),
+  'Function.Invoke':(f,args)=>{valid(typeof f==='function','Function required');return f(...args)},
+  'Date.StartOfWeek':nil(weekStart),'Date.EndOfWeek':nil((x,first)=>days(weekStart(x,first),6)),
+  'Date.WeekOfYear':nil((x,first=0)=>{const jan=calendar(day(x).getFullYear(),1,1);return Math.floor((out['Date.DayOfYear'](x)-1+(jan.getDay()-first+7)%7)/7)+1}),
+  'DateTime.From':toDateTime,'DateTime.FromText':toDateTime,'DateTime.Date':nil(x=>days(day(x),0)),
+  'List.Buffer':xs=>xs.slice(),
+  'List.IsDistinct':xs=>distinct(xs).length===xs.length,
+  'List.StandardDeviation':xs=>{const n=numbersOf(xs);if(n.length<2)return null;const mean=n.reduce((a,b)=>a+b,0)/n.length;return Math.sqrt(n.reduce((a,b)=>a+(b-mean)**2,0)/(n.length-1))},
+  'List.Percentile':(xs,at,options)=>{if(options!==undefined)throw Error('Unsupported percentile options');return percentile(xs,at)},
+  'Table.Repeat':(a,n)=>{valid(Number.isInteger(n)&&n>=0,'Count required');if(a.r.length*n>2000000)refuseLimit('Repeat row limit reached');return a.rows(Array.from({length:n},()=>a.r).flat())},
+  'Table.PositionOf':(a,row,...extra)=>{if(extra.length)throw Error('Unsupported position options');return a.r.findIndex(x=>matches(x,row))},
+  'Table.Contains':(a,row,...extra)=>{if(extra.length)throw Error('Unsupported equation criteria');return a.r.some(x=>matches(x,row))},
+  'Table.RemoveRows':(a,offset,n=1)=>{at(offset,a.r.length);at(n,a.r.length-offset);return a.rows([...a.r.slice(0,offset),...a.r.slice(offset+n)])},
+  'Table.InsertRows':(a,offset,rows)=>{at(offset,a.r.length);const added=arr(rows).map(x=>{valid(Object.keys(x).length===a.c.length&&a.c.every(k=>own(x,k)),'Inserted row does not match the columns');return x});return a.rows([...a.r.slice(0,offset),...added,...a.r.slice(offset)])},
+  'Table.FindText':(a,find)=>a.rows(a.r.filter(x=>a.c.some(k=>typeof x[k]==='string'&&x[k].includes(find)))),
+  'Table.MaxN':topN(-1),'Table.MinN':topN(1),
+  'Table.AddRankColumn':(a,name,criteria,options)=>{if(options!==undefined)throw Error('Unsupported rank options');valid(!a.c.includes(name),'Duplicate column: '+name);const order=sorter(a,criteria),rows=a.r.slice().sort(order);let rank=0;const ranked=rows.map((x,i)=>{if(!i||order(rows[i-1],x))rank=i+1;return withFields(x,[[name,rank]])});return new Tbl([...a.c,name],ranked,{...a.t,[name]:'Int64.Type'})},
+  'Table.Schema':a=>{const kinds={'Int64.Type':'number','Currency.Type':'number','Percentage.Type':'number'};return new Tbl(['Name','Position','Kind','IsNullable'],a.c.map((k,i)=>({Name:k,Position:i,Kind:kinds[a.t[k]]??a.t[k]??'any',IsNullable:a.r.some(x=>x[k]==null)})))},
+  'Table.AggregateTableColumn':(a,column,aggregations)=>{a.check(column);const names=a.c.flatMap(k=>k===column?aggregations.map(g=>g[2]):[k]);valid(new Set(names).size===names.length,'Duplicate column name');return new Tbl(names,a.r.map(x=>{const nested=x[column],values=aggregations.map(([source,f,name])=>[name,nested==null?null:f(nested.col(source))]);const row=withFields(x,values);delete row[column];return row}),mapObj(names,k=>a.t[k]??'any'))},
+  'Table.TransformColumns':(a,ops,other=null,missing=0)=>{valid([0,1,2].includes(missing),'Unsupported missing field option');if(typeof ops[0]==='string')ops=[ops];const absent=ops.filter(o=>!a.c.includes(o[0]));if(missing===0&&absent.length)a.check(absent.map(o=>o[0]));const table=missing===2&&absent.length?new Tbl([...a.c,...absent.map(o=>o[0])],a.r.map(x=>withFields(x,absent.map(o=>[o[0],null]))),a.t):a;const planned=missing===1?ops.filter(o=>a.c.includes(o[0])):ops;const rest=other?table.c.filter(k=>!ops.some(o=>o[0]===k)).map(k=>[k,other]):[];return change(table,[...planned,...rest])},
+  'Table.ReplaceValue':(a,before,after,replacer,keys)=>{a.check(keys);return a.rows(a.r.map(x=>{const row=Object.defineProperties({},Object.getOwnPropertyDescriptors(x));for(const k of keys){let done=false,value;Object.defineProperty(row,k,{enumerable:true,configurable:true,get(){if(!done){value=replacer(x[k],typeof before==='function'?before(x):before,typeof after==='function'?after(x):after);done=true}return value}})}return row}))}
+ })
  Object.assign(out,{
   '#infinity':Infinity,'#nan':NaN,'Number.IsNaN':x=>Number.isNaN(x),
   'Day.Sunday':0,'Day.Monday':1,'Day.Tuesday':2,'Day.Wednesday':3,'Day.Thursday':4,'Day.Friday':5,'Day.Saturday':6,
@@ -288,7 +336,7 @@ function extended(){
  return out
 }
 const lib={
- 'Order.Ascending':1,'Order.Descending':-1,'Int64.Type':'Int64.Type','Currency.Type':'Currency.Type','Number.Type':'number','Text.Type':'text','Date.Type':'date','Replacer.ReplaceValue':(x,a,b)=>eq(x,a)?b:x,'Replacer.ReplaceText':(x,a,b)=>x==null?null:String(x).replaceAll(a,b),
+ 'Order.Ascending':1,'Order.Descending':-1,'Int64.Type':'Int64.Type','Currency.Type':'Currency.Type','Percentage.Type':'Percentage.Type','Number.Type':'number','Text.Type':'text','Date.Type':'date','Replacer.ReplaceValue':(x,a,b)=>eq(x,a)?b:x,'Replacer.ReplaceText':(x,a,b)=>x==null?null:String(x).replaceAll(a,b),
  '#date':(y,m,d)=>new Date(y,m-1,d),'#datetime':(y,m,d,h,i,s)=>new Date(y,m-1,d,h,i,s),'#table':fromRows,'Table.FromRows':(r,c=cols(r[0]?.length||0))=>fromRows(c,r),'Table.FromRecords':(r,c)=>c?records(r).select(c):records(r),'Table.ToRecords':a=>a.r,'Table.ToRows':a=>a.r.map(x=>a.c.map(k=>x[k]??null)),'Table.FromList':(l,f,c=['Column1'])=>fromRows(c,l.map(x=>f?f(x):[x])),'Table.Column':(a,k)=>a.col(k),'Table.ColumnNames':a=>a.c,'Table.RowCount':a=>a.r.length,'Table.ColumnCount':a=>a.c.length,'Table.Buffer':a=>a,
  'Table.SelectRows':(a,f)=>a.rows(a.r.filter(x=>predicate(f(x)))),'Table.SelectColumns':(a,c)=>a.select(c),'Table.RemoveColumns':(a,c)=>a.check(c).select(a.c.filter(k=>!arr(c).includes(k))),'Table.ReorderColumns':(a,c)=>a.select(unique([...c,...a.c])),
  'Table.RenameColumns':(a,p)=>{if(typeof p[0]==='string')p=[p];let b=rec(p);a.check(Object.keys(b));let c=a.c.map(k=>own(b,k)?b[k]:k);return new Tbl(c,a.r.map(x=>mapObj(c,(_,i)=>x[a.c[i]])),mapObj(c,(_,i)=>a.t[a.c[i]]))},

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import '../m.js'
 import {evaluate} from '../engines/m/index.js'
 const table='#table({"a","b"},{{2,"x"},{1,"y"},{null,"z"}})'
+const other='#table({"a","b"},{{2,"x"},{1,"y"},{2,"z"}})'
 const run=code=>evaluate({queries:[{name:'q',code}],active:'q'},globalThis.quionModel.hostFor([]))
 const pad=n=>String(n)
 const show=v=>{if(typeof v==='number'&&!Number.isFinite(v))return String(v);if(v?.r&&v?.c)return JSON.stringify([v.c,...v.r.map(x=>v.c.map(k=>x[k]??null))]);if(v instanceof Date)return 'D:'+[v.getFullYear(),v.getMonth()+1,v.getDate(),v.getHours(),v.getMinutes()].map(pad).join('-');return JSON.stringify(v)}
@@ -282,5 +283,128 @@ in y|2
 #"a b"|ERR`.split('\n§\n')
 for(const line of cases){
  const at=line.lastIndexOf('|'),code=line.slice(0,at).replaceAll('@T',table),want=line.slice(at+1)
+ test(line,()=>{if(want==='ERR')assert.throws(()=>run(code));else assert.equal(show(run(code)),want)})
+}
+const more=String.raw`Text.Select("a1b2",{"0".."9"})|"12"
+§
+Text.Remove("a1b2",{"0".."9"})|"ab"
+§
+{"a".."c"}|["a","b","c"]
+§
+Record.Field([a=1],"a")|1
+§
+Record.HasFields([a=1],"a")|true
+§
+Number.RoundTowardZero(-1.7)|-1
+§
+Number.RoundAwayFromZero(-1.2)|-2
+§
+Number.Round(2.5)|2
+§
+Number.Exp(0)|1
+§
+Number.Ln(1)|0
+§
+Number.Log10(100)|2
+§
+Value.FromText("12")|12
+§
+Date.Day(Date.StartOfWeek(#date(2024,1,10)))|7
+§
+Date.Day(Date.EndOfWeek(#date(2024,1,10),Day.Monday))|14
+§
+Date.WeekOfYear(#date(2024,1,10))|2
+§
+DateTime.Date(#datetime(2024,1,2,3,4,5))|D:2024-1-2-0-0
+§
+Date.From(45292)|D:2024-1-1-0-0
+§
+DateTime.From("2024-01-02T03:04:00")|D:2024-1-2-3-4
+§
+#datetime(2024,1,2,3,4,0)|D:2024-1-2-3-4
+§
+Duration.TotalHours(#duration(1,1,0,0))|25
+§
+Duration.Hours(#duration(1,1,0,0))|1
+§
+List.Product({2,3})|6
+§
+List.IsDistinct({1,1})|false
+§
+List.StandardDeviation({2,4})|1.4142135623730951
+§
+List.Percentile({1,2,3,4},0.5)|2.5
+§
+List.Buffer({1})|[1]
+§
+Table.Buffer(@T)[a]|[2,1,2]
+§
+List.Dates(#date(2024,1,1),2,#duration(1,0,0,0)){1}|D:2024-1-2-0-0
+§
+Table.RowCount(Table.Repeat(@T,2))|6
+§
+Table.PositionOf(@T,[a=1,b="y"])|1
+§
+Table.Contains(@T,[a=1])|true
+§
+Table.Range(@T,1,1)[b]|["y"]
+§
+Table.RemoveRows(@T,0,2)[b]|["z"]
+§
+Table.InsertRows(@T,0,{[a=0,b="q"]})[b]|["q","x","y","z"]
+§
+Table.FindText(@T,"y")[a]|[1]
+§
+Table.ColumnCount(@T)|2
+§
+Table.MaxN(@T,"a",2)[b]|["x","z"]
+§
+Table.MinN(@T,"a",1)[b]|["y"]
+§
+Table.AddRankColumn(@T,"r",{"a",Order.Descending})[r]|[1,1,3]
+§
+Table.Schema(@T)[Name]|["a","b"]
+§
+Table.AggregateTableColumn(Table.NestedJoin(@T,{"a"},@T,{"a"},"n"),"n",{{"a",List.Sum,"s"}})[s]|[4,1,4]
+§
+Table.RowCount(Table.SelectRows(@T,each List.Contains({1},[a])))|1
+§
+Table.TransformColumns(@T,{},Text.From)[a]|["2","1","2"]
+§
+Table.TransformColumns(@T,{{"zz",each _}},null,MissingField.Ignore)[a]|[2,1,2]
+§
+Table.ReplaceValue(@T,each [b],each [b]&"!",Replacer.ReplaceValue,{"b"})[b]|["x!","y!","z!"]
+§
+Table.TransformColumnTypes(#table({"t"},{{"0.5"}}),{{"t",Percentage.Type}})[t]|[0.5]
+§
+Table.TransformColumnTypes(#table({"t"},{{"1,234.5"}}),{{"t",type number}},"en-US")[t]|[1234.5]
+§
+Table.TransformColumnTypes(#table({"t"},{{"31/12/2024"}}),{{"t",type date}},"en-GB")[t]{0}|D:2024-12-31-0-0
+§
+Comparer.OrdinalIgnoreCase("a","A")|0
+§
+Text.Contains("ABC","b",Comparer.OrdinalIgnoreCase)|true
+§
+Text.Start("abc",0)|""
+§
+Text.PadStart("abc",2)|"abc"
+§
+Text.SplitAny("a,b;c",",;")|["a","b","c"]
+§
+List.Difference({1},{})|[1]
+§
+Function.Invoke((x)=>x+1,{1})|2
+§
+Value.Add(1,2)|3
+§
+Expression.Evaluate("1+1")|ERR
+§
+let fact=(n)=>if n<=1 then 1 else n*@fact(n-1) in fact(5)|120
+§
+Number.ToText(1234.567,"N2")|"1,234.57"
+§
+Number.ToText(5,"F1")|"5.0"`.split('\n§\n')
+for(const line of more){
+ const at=line.lastIndexOf('|'),code=line.slice(0,at).replaceAll('@T',other),want=line.slice(at+1)
  test(line,()=>{if(want==='ERR')assert.throws(()=>run(code));else assert.equal(show(run(code)),want)})
 }
