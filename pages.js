@@ -4,11 +4,11 @@ let directory,columns,total=0,pageCount=0
 async function stage(file,key){
  if(file.size>536870912)fail('File exceeds 512 MiB')
  directory=await (await navigator.storage.getDirectory()).getDirectoryHandle(key,{create:true})
- const head=new Uint8Array(await file.slice(0,2).arrayBuffer()),encoding=head[0]===255&&head[1]===254?'utf-16le':head[0]===254&&head[1]===255?'utf-16be':'utf-8'
+ const {encoding,delimiter}=await sniffDelimited(file)
  let batch=[],size=0,start=0,previous=0
  const queue=[],encoder=new TextEncoder()
  function flush(){if(batch.length){queue.push({start,rows:batch});batch=[];size=0;start=total}}
- const parser=delimitedParser(/\.tsv$/i.test(file.name)?'\t':',',row=>{
+ const parser=delimitedParser(delimiter,row=>{
   if(!columns){if(new Set(row).size!==row.length||row.some(c=>!c.trim()))fail('Use unique nonempty headers');columns=row;return}
   if(row.length!==columns.length)fail('Unexpected field count at row '+(total+2))
   batch.push(row);total++;for(const v of row)size+=v.length

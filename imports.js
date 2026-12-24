@@ -114,12 +114,29 @@ function delimitedParser(delimiter,onRow){
   else field+=ch
  }},finish(){if(quotes)fail('Unclosed quoted field');flush();if(!rows.length&&!onRow)fail('Empty data file');return rows}}
 }
+async function sniffDelimited(file){
+ const bytes=new Uint8Array(await file.slice(0,1048576).arrayBuffer())
+ let encoding=bytes[0]===255&&bytes[1]===254?'utf-16le':bytes[0]===254&&bytes[1]===255?'utf-16be':'utf-8'
+ if(encoding==='utf-8')try{new TextDecoder('utf-8',{fatal:true}).decode(bytes,{stream:true})}catch{
+  let high=0,paired=0
+  for(let i=0;i<bytes.length;i++)if(bytes[i]>127){high++;if(bytes[i-1]>127||bytes[i+1]>127)paired++}
+  encoding=paired*2>high?'windows-1256':'windows-1252'
+ }
+ let delimiter='\t'
+ if(!/\.tsv$/i.test(file.name)){
+  const counts={',':0,';':0,'\t':0,'|':0};let quoted=false
+  for(const c of new TextDecoder(encoding).decode(bytes.subarray(0,65536))){if(c==='"')quoted=!quoted;else if(!quoted){if(c==='\n'||c==='\r')break;if(c in counts)counts[c]++}}
+  delimiter=Object.keys(counts).reduce((best,c)=>counts[c]>counts[best]?c:best,',')
+ }
+ return {encoding,delimiter}
+}
 async function readDelimited(file){
  if(file.size>33554432)fail('Delimited file exceeds 32 MiB')
- const head=new Uint8Array(await file.slice(0,2).arrayBuffer()),encoding=head[0]===255&&head[1]===254?'utf-16le':head[0]===254&&head[1]===255?'utf-16be':'utf-8'
- const reader=file.stream().pipeThrough(new TextDecoderStream(encoding,{fatal:true})).getReader(),parser=delimitedParser(/\.tsv$/i.test(file.name)?'\t':',')
- try{for(;;){const {value,done}=await reader.read();if(done)break;parser.write(value)}return parser.finish()}finally{await reader.cancel().catch(()=>{})}
+ const {encoding,delimiter}=await sniffDelimited(file)
+ const reader=file.stream().pipeThrough(new TextDecoderStream(encoding,{fatal:true})).getReader(),parser=delimitedParser(delimiter)
+ try{for(;;){const {value,done}=await reader.read();if(done)break;parser.write(value)}const rows=parser.finish();if(encoding.startsWith('windows'))notify(file.name+' read as '+encoding);return rows}finally{await reader.cancel().catch(()=>{})}
 }
+function snapDates(rows){return rows.map(row=>row.map(v=>{if(!(v instanceof Date))return v;const snapped=Math.round(v.getTime()/1000)*1000;return Math.abs(snapped-v.getTime())<=10?new Date(snapped):v}))}
 function missingSources(){
  const paths=new Map,unknown=[]
  for(const x of projectAudit())for(const {path,step,at} of x.paths){

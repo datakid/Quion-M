@@ -74,6 +74,25 @@ def source_zip(page, base):
             page.wait_for_selector("#grid table")
 
 
+def imports(page, base):
+    files = {
+        "arabic.csv": ("الاسم;الكود\nأحمد;00123\n".encode("cp1256"), [["أحمد", "00123"]]),
+        "latin.csv": ("nom;ville\nRené;Besançon\n".encode("cp1252"), [["René", "Besançon"]]),
+        "comma.csv": ('a,b\n"x;y",2\n'.encode(), [["x;y", "2"]]),
+    }
+    for name, (data, expected) in files.items():
+        page.goto(f"{base}/index.html")
+        page.wait_for_selector("#grid table")
+        with page.expect_file_chooser() as chooser:
+            page.evaluate("pick('Import Workbook')")
+        chooser.value.set_files({"name": name, "mimeType": "text/csv", "buffer": data})
+        page.locator("#buttons button", has_text="Import").click()
+        page.wait_for_function("n => q.name === n && grid.r.length > 0", arg=name.split(".")[0])
+        assert page.evaluate("grid.r.map(r => grid.c.map(k => r[k]))") == expected, name
+    snapped = page.evaluate("snapDates([[new Date(2024, 2, 5, 14, 29, 59, 999)]])[0][0].getMinutes()")
+    assert snapped == 30
+
+
 def kit(page, base):
     for app, expected in (("m", "3,350"), ("d", "3,350"), ("v", "520")):
         page.goto(f"{base}/apps/{app}/index.html")
@@ -93,7 +112,7 @@ def main():
     failures = []
     with serve(ROOT) as base, sync_playwright() as p:
         browser = p.chromium.launch()
-        for check in (regression, workbench, source_zip, kit):
+        for check in (regression, workbench, imports, source_zip, kit):
             context = browser.new_context(accept_downloads=True)
             page = context.new_page()
             errors = []
