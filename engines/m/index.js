@@ -1,4 +1,4 @@
-const lex = /\s+|\/\/[^\r\n]*|\/\*[\s\S]*?\*\/|#?"(?:[^"]|"")*"|0[xX][\da-fA-F]+|(?:\d+(?:\.(?!\.)\d*)?|\.\d+)(?:[Ee][+-]?\d+)?|#?[\p{L}_][\p{L}\p{N}\p{M}_]*(?:\.[\p{L}_][\p{L}\p{N}\p{M}_]*)*|\?\?|=>|<>|<=|>=|\.\.|[^]/gu
+const lex = /\s+|\/\/[^\r\n]*|\/\*[\s\S]*?\*\/|#?"(?:[^"]|"")*"|0[xX][\da-fA-F]+|(?:\d+(?:\.(?!\.)\d*)?|\.\d+)(?:[Ee][+-]?\d+)?|#?[\p{L}_][\p{L}\p{N}\p{M}_]*(?:\.[\p{L}_][\p{L}\p{N}\p{M}_]*)*|\?\?|=>|<>|<=|>=|\.\.\.|\.\.|[^]/gu
 export function tokens(text){
   return Array.from(text.matchAll(lex),m=>({v:m[0],at:m.index,end:m.index+m[0].length}))
 }
@@ -24,6 +24,16 @@ export function parse(src){
  function take(v){const t=peek();if(!t.v||v&&v!==t.v)fail('Expected '+(v||'an expression'),t);i++;return t}
  function id(){const t=take();if(!identifier.test(t.v)||t.v.startsWith('"'))fail('Expected a name',t);return t.v.startsWith('#"')?unquote(t.v.slice(1),t):t.v}
  function fieldName(){let name=id();while(identifier.test(peek().v))name+=' '+id();return name}
+ function typeValue(){
+  const nullable=is('nullable');if(nullable)take()
+  if(is('{')){take();typeValue();take('}');return {type:'list',nullable}}
+  if(is('[')){take();sequence(']',()=>{if(is('...')){take();return}if(is('optional'))take();fieldName();if(is('=')){take();typeValue()}});return {type:'record',nullable}}
+  if(is('function')){take();take('(');sequence(')',()=>{if(is('optional'))take();id();take('as');typeValue()});take('as');typeValue();return {type:'function',nullable}}
+  const token=peek(),name=id(),alias={'Number.Type':'number','Double.Type':'number','Text.Type':'text','Date.Type':'date','DateTime.Type':'datetime','Logical.Type':'logical','Any.Type':'any','Int32.Type':'Int64.Type','Int16.Type':'Int64.Type'}[name]??name
+  if(name==='table'&&is('[')){take();return {type:'table',nullable,fields:sequence(']',()=>{const field=fieldName();let spec={name:'any',nullable:true};if(is('=')){take();const t=typeValue();spec={name:t.type,nullable:t.nullable}}return {name:field,spec}})}}
+  if(!['any','number','logical','text','date','datetime','time','datetimezone','duration','binary','type','table','list','record','function','null','anynonnull','Int64.Type','Currency.Type','Percentage.Type'].includes(alias)){if(token.v.startsWith('_'))return {type:'any',nullable};fail('Unsupported type: '+name,token)}
+  return {type:alias,nullable}
+ }
  function annotation(required=false){if(!required&&!is('as'))return null;if(!required)take();const nullable=is('nullable');if(nullable)take();const token=peek(),name=id();if(!['any','number','logical','text','date','datetime','time','datetimezone','duration','binary','type','table','list','record','function','null','anynonnull'].includes(name))fail('Unsupported type: '+name,token);return {name,nullable}}
  function sequence(end,fn){const a=[];if(!is(end))for(;;){a.push(fn());if(!is(','))break;take()}take(end);return a}
  function bindings(end){const names=new Set;return sequence(end,()=>{const token=peek(),name=end===']'?fieldName():id();if(names.has(name))fail('Duplicate '+name,token);names.add(name);take('=');return {name,token,value:expr()}})}
@@ -46,7 +56,8 @@ export function parse(src){
   }
   else if(v==='{'){take();n.items=sequence('}',()=>expr())}
   else if(v==='['){take();let look=i;while(ts[look]&&identifier.test(ts[look].v))look++;if(is(']')||ts[look]?.v==='='){n.k='record';n.items=bindings(']')}else{n.k='field';n.base={k:'ref',name:'_',t};n.name=fieldName();take(']')}}
-  else if(v==='type'){take();n.k='literal';const spec=annotation(true);n.value={type:spec.name,nullable:spec.nullable};if(spec.name==='table'&&is('[')){take();n.value.fields=sequence(']',()=>{const name=fieldName();take('=');return {name,...{spec:annotation(true)}}})}}
+  else if(v==='...'){take();n.k='unimplemented'}
+  else if(v==='type'){take();n.k='literal';n.value=typeValue()}
   else if(/^(?:"|\.?\d)/.test(v)||['true','false','null'].includes(v)){take();if(v==='"')fail('Unterminated text literal',t);n.k='literal';n.value=v[0]==='"'?unquote(v,t):/^\.?\d/.test(v)?Number(v):JSON.parse(v)}
   else {if(v==='@')take();n.k='ref';n.t=peek();n.name=id()}
   for(;;){const op=peek().v
@@ -162,6 +173,7 @@ export function evaluate({queries,active,step,inspect,limit,items},host){
    case 'not':{const b=ev(n.body);return b===null?null:!bool(b)}
    case '-':case '+':{const x=ev(n.body);return x===null?null:n.k==='-'?-num(x):num(x)}
    case 'each':case 'fn':return Object.assign((...a)=>{const p=n.params||['_'];check(a.length<=p.length&&a.length>=(n.spec?.filter(x=>!x.optional).length??1),'Wrong argument count');const values=p.map((x,i)=>i<a.length?enforce(a[i],n.spec?.[i].type):null);return enforce(run(n.body,new Map([...s,...p.map((x,i)=>[x,()=>values[i]])])),n.returns)},{preserveMetadata:true})
+   case 'unimplemented':fail('Value was not specified',n.t,false)
    case 'call':{const f=ev(n.base);if(typeof f!=='function')fail('Not a function',n.t);if(f===valueIs){const spec=n.args[1]?.k==='literal'?n.args[1].value:null;if(n.args.length!==2||!spec?.type||spec.fields)fail('Unsupported Value.Is type argument',n.t);const x=ev(n.args[0]);try{enforce(x,{name:spec.type,nullable:spec.nullable});return true}catch(e){if(e.hard!==false)throw e;return false}}if(f===metadata||f===replace)validate(f===metadata?'Value.Metadata':'Value.ReplaceMetadata',n.args.length,n.t);return f(...n.args.map(x=>f.preserveMetadata?run(x,s):ev(x)))}
    case '{':{
     const a=[]
