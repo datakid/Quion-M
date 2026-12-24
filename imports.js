@@ -38,7 +38,7 @@ function parseSections(text,filename){
  if(!parts.length)fail('Section contains no expressions')
  return parts
 }
-function reviewParts(parts,filename,file,context=''){
+function reviewParts(parts,filename,file,context='',tables=[]){
  const audit=sourceAudit(parts.concat(project.queries.filter(x=>!parts.some(p=>p.name===x.name)).map(x=>({name:x.name,code:script(x.steps)}))))
  const occupied=new Set(project.queries.map(x=>x.name))
  const entries=parts.map(({name,code,group,shared,part,at,end},i)=>{
@@ -47,9 +47,10 @@ function reviewParts(parts,filename,file,context=''){
   try{parse(code)}catch(e){state='Draft · '+e.message+' @ '+((at??0)+(e.at??0))}
   return `<details><summary>${esc(name)} · ${esc(state)}</summary>${part?`<p>${esc(part)} · ${shared==null?'Expression':shared?'Shared':'Private'} · UTF-16 ${at}–${end} · references relative to expression</p>`:''}${auditLine(audit[i])}<pre>${esc(code)}</pre></details><label class="option"><input type="checkbox" name="part" value="${i}" ${duplicate?'disabled':'checked'}>${duplicate?'Name already in use':'Import'} · ${esc(group||filename)}</label>`
  })
- modal('Import M',`<b>${esc(filename)}</b><p>${esc(context)} · ${parts.length} expressions. The first selected query will preview locally. Keep the original file for metadata.</p>${file&&navigator.storage?.getDirectory?'<label class="option"><input name="keep" type="checkbox">Keep the original file in this browser until site data is removed</label>':''}${entries.join('')}`,d=>{
+ modal('Import M',`<b>${esc(filename)}</b><p>${esc(context)} · ${parts.length} expressions. The first selected query will preview locally. Keep the original file for metadata.</p>${file&&navigator.storage?.getDirectory?'<label class="option"><input name="keep" type="checkbox">Keep the original file in this browser until site data is removed</label>':''}${tables.length?`<label class="option"><input type="checkbox" name="tables" checked>Load ${tables.length} named tables and ranges as snapshots · ${esc(tables.map(t=>t.name).join(', '))}</label>`:''}${entries.join('')}`,d=>{
   const selected=d.getAll('part').map(i=>parts[i]);if(!selected.length)fail('Select a query or start an empty project to avoid name conflicts')
   const start=project.queries.length,added=[];checkpoint()
+  if(d.has('tables'))for(const t of tables)if(!project.sources.some(s=>s.id===t.name))addSnapshot(t,filename)
   for(const p of selected){if(p.group&&!project.groups.includes(p.group))project.groups.push(p.group);const x=query(p.name,steps(p.code),p.group);x.origin=filename;x.shared=p.shared??true;x.parameter=audit[parts.indexOf(p)].kind==='Parameter';added.push(x)}
   if(d.has('keep'))keepOriginal(file).then(key=>{if(!key)return notify('Could not store original. Keep your own copy.');for(const x of added)x.originalKey=key;save()})
   openQuery(start)
@@ -95,7 +96,8 @@ function inspectWorkbook(){
     }
    }
    if(!parts.length)fail('No supported embedded M formulas found. Use Import Workbook for sheet values.')
-   reviewParts(parts,f.name,f,context)
+   const tables=/\.xls[xm]$/i.test(f.name)?(await workbookSnapshots(f)).filter(t=>t.kind!=='Sheet'):[]
+   reviewParts(parts,f.name,f,context,tables)
   }catch(e){modal('Workbook inspection',esc(e.message))}
  };input.click()
 }
@@ -149,14 +151,67 @@ function missingSources(){
   return `<div class="dep">${esc(path)}<br>${esc([...names].join(', '))} · ${mapped?esc(mapped.id):'No explicit binding'}<br><button type="button" data-bind="${esc(path)}">${mapped?'Change binding':'Bind snapshot'}</button></div>`
  }).join('')
 }
+async function workbookSnapshots(file){
+ if(file.size>8388608)fail('Workbook exceeds 8 MiB')
+ const book=XLSX.read(await file.arrayBuffer(),{cellDates:true}),grid=(sheet,range)=>snapDates(XLSX.utils.sheet_to_json(book.Sheets[sheet],{header:1,defval:null,blankrows:true,...range?{range}:{}}))
+ const entries=[]
+ for(const sheet of book.SheetNames){const rows=grid(sheet);if(rows.length)entries.push({kind:'Sheet',name:sheet,sheet,rows})}
+ for(const item of book.Workbook?.Names||[]){
+  const found=/^(?:'((?:[^']|'')+)'|([^'!,]+))!(\$?[A-Z]+\$?\d+(?::\$?[A-Z]+\$?\d+)?)$/.exec(item.Ref||''),sheet=found&&(found[1]?.replaceAll("''","'")??found[2])
+  if(found&&book.Sheets[sheet]&&!item.Hidden&&!item.Name.startsWith('_xlnm'))entries.push({kind:'Range',name:item.Name,sheet,rows:grid(sheet,found[3].replaceAll('$',''))})
+ }
+ if(!/\.xls[xm]$/i.test(file.name))return entries
+ const {traverse}=await import('./packages/kit-io/container.js'),files=await traverse(file)
+ const xml=part=>files.has(part)?new DOMParser().parseFromString(decodeText(files.get(part)),'application/xml'):null
+ const relations=part=>{const slash=part.lastIndexOf('/'),doc=xml(part.slice(0,slash+1)+'_rels/'+part.slice(slash+1)+'.rels'),map=new Map;for(const r of doc?doc.getElementsByTagNameNS('*','Relationship'):[])if(r.getAttribute('TargetMode')!=='External')map.set(r.getAttribute('Id'),decodeURIComponent(new URL(r.getAttribute('Target'),'https://local.invalid/'+part).pathname.slice(1)));return map}
+ const workbook=xml('xl/workbook.xml'),links=relations('xl/workbook.xml')
+ for(const node of workbook?workbook.getElementsByTagNameNS('*','sheet'):[]){
+  const sheet=node.getAttribute('name'),part=links.get(node.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships','id'))
+  if(!part||!book.Sheets[sheet])continue
+  for(const target of relations(part).values()){
+   if(!/\/tables\/[^/]+\.xml$/i.test(target))continue
+   const table=xml(target)?.documentElement;if(!table)continue
+   const name=table.getAttribute('displayName')||table.getAttribute('name'),range=XLSX.utils.decode_range(table.getAttribute('ref')),headed=table.getAttribute('headerRowCount')!=='0'
+   range.e.r-=Number(table.getAttribute('totalsRowCount')||0)
+   const rows=grid(sheet,range),width=range.e.c-range.s.c+1,header=headed?rows.shift():Array.from({length:width},(_,i)=>'Column'+(i+1))
+   entries.push({kind:'Table',name,sheet,rows:[header,...rows]})
+  }
+ }
+ return entries
+}
+function addSnapshot(entry,file,path){
+ const id=fresh(entry.name,project.sources.map(s=>s.id)),raw=entry.kind==='Sheet'&&path&&/\.xls[xmb]?$/i.test(file),width=entry.rows.reduce((n,row)=>Math.max(n,row.length),0)
+ const {c,r}=raw?{c:Array.from({length:width},(_,i)=>'Column'+(i+1)),r:entry.rows}:matrix(entry.rows)
+ project.sources.push({id,c,r,file,sheet:entry.sheet,name:entry.name,kind:entry.kind,headers:!raw,...path?{path,mapping:'Mapped to '+path}:{}})
+}
+async function bindFile(path,file){
+ let entries
+ if(/\.xls[xmb]?$/i.test(file.name))entries=await workbookSnapshots(file)
+ else{
+  let rows
+  if(/\.json$/i.test(file.name)){const a=table(JSON.parse(await file.text()));rows=[a.c,...lib['Table.ToRows'](a)]}else rows=await readDelimited(file)
+  const name=file.name.replace(/\.[^.]+$/,'');entries=[{kind:'Sheet',name,sheet:name,rows}]
+ }
+ if(!entries.length)fail('No data found in '+file.name)
+ checkpoint();project.sources=project.sources.filter(s=>s.path!==path)
+ for(const entry of entries)addSnapshot(entry,file.name,path)
+ notify('Mapped '+file.name);render(true)
+}
+function chooseBinding(path){
+ const input=$('#file');input.value='';input.multiple=false;input.accept='.xlsx,.xlsm,.xls,.csv,.tsv,.txt,.json'
+ input.onchange=async()=>{const file=input.files[0];if(!file)return;try{await bindFile(path,file)}catch(e){modal('Bind snapshot',esc(e.message))}}
+ input.click()
+}
 function bindSource(path){
- const snapshots=project.sources.filter(s=>!s.path)
- if(!snapshots.length)return modal('Bind snapshot','Import a local file or enter sample data first.')
- modal('Bind snapshot',`<p>${esc(path)}</p>`+select('Use a copy of',snapshots.map(s=>s.id))+'This copy is independent of the original snapshot.',d=>{
+ const snapshots=project.sources.filter(s=>!s.path),picker=`<p><button type="button" id="bindFile">${icon('upload')}Choose local file</button></p>`
+ const wire=()=>{$('#bindFile').onclick=()=>{dialog.close();chooseBinding(path)}}
+ if(!snapshots.length){modal('Bind snapshot',`<p>${esc(path)}</p>`+picker);return wire()}
+ modal('Bind snapshot',`<p>${esc(path)}</p>`+picker+select('Use a copy of',snapshots.map(s=>s.id))+'This copy is independent of the original snapshot.',d=>{
   const original=snapshots.find(s=>s.id===d.get('v')),i=project.sources.findIndex(s=>s.path===path)
   const binding={...original,path,id:i<0?fresh('Mapped '+original.id,project.sources.map(s=>s.id)):project.sources[i].id,mapping:'Mapped to '+path}
   checkpoint();if(i<0)project.sources.push(binding);else project.sources[i]=binding;render(true)
  },'Bind')
+ wire()
 }
 function remapSource(index){
  const s=project.sources[index]

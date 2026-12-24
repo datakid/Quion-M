@@ -93,6 +93,23 @@ def imports(page, base):
     assert snapped == 30
 
 
+def workbook(page, base):
+    fixture = str(ROOT / "tests" / "fixtures" / "workbook.xlsx")
+    page.goto(f"{base}/index.html")
+    page.wait_for_selector("#grid table")
+    with page.expect_file_chooser() as chooser:
+        page.evaluate("act('Inspect Workbook Queries')")
+    chooser.value.set_files(fixture)
+    page.locator("#buttons button", has_text="Import").click()
+    with page.expect_file_chooser() as chooser:
+        page.locator("#mapFile").click()
+    chooser.value.set_files(fixture)
+    rows = "JSON.stringify(grid.r.map(r => grid.c.map(k => r[k])))"
+    for name, expected in (("Sales", [["North", 5], ["North", 7], ["South", 1]]), ("Local", [["North", 5], ["North", 7], ["South", 1]]), ("Totals", [["North", 12], ["South", 1]])):
+        page.evaluate("n => openQuery(project.queries.findIndex(x => x.name === n))", name)
+        page.wait_for_function("e => q.name === e[0] && !error && " + rows + " === e[1]", arg=[name, json.dumps(expected, separators=(",", ":"))])
+
+
 def kit(page, base):
     for app, expected in (("m", "3,350"), ("d", "3,350"), ("v", "520")):
         page.goto(f"{base}/apps/{app}/index.html")
@@ -112,7 +129,7 @@ def main():
     failures = []
     with serve(ROOT) as base, sync_playwright() as p:
         browser = p.chromium.launch()
-        for check in (regression, workbench, imports, source_zip, kit):
+        for check in (regression, workbench, imports, workbook, source_zip, kit):
             context = browser.new_context(accept_downloads=True)
             page = context.new_page()
             errors = []
