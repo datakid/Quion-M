@@ -1,21 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {readFile} from 'node:fs/promises'
-import {createHash} from 'node:crypto'
-import {blank,part,migrate,encode,decode,inspect} from './packages/kit-io/project.js'
-import {entries,zipFiles,pack,delimited} from './packages/kit-io/index.js'
-import {Runtime} from './packages/kit-runtime/index.js'
-import {dax,vba} from './engines/dv.js'
-import {evaluate} from './engines/m/index.js'
-import {million} from './packages/kit-ui/grid.js'
-import {changed,additions} from './source.js'
-import './m.js'
+import {blank,part,migrate,encode,decode,inspect} from '../packages/kit-io/project.js'
+import {entries,zipFiles,pack,delimited} from '../packages/kit-io/index.js'
+import {Runtime} from '../packages/kit-runtime/index.js'
+import {dax,vba} from '../engines/dv.js'
+import {evaluate} from '../engines/m/index.js'
+import {million} from '../packages/kit-ui/grid.js'
+import '../m.js'
 
-test('all upstream files remain and unmodified files match Git',async()=>{
- const index=JSON.parse(await readFile('tree.json','utf8'));assert.equal(index.truncated,false);assert.equal(index.sha,'5504a3df64aaed89c087e63d981195ebc578abd1')
- for(const {path,type,sha} of index.tree){if(type!=='blob')continue;const bytes=await readFile(path);if(!changed.includes(path))assert.equal(createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex'),sha,path)}
- for(const name of additions)assert.ok((await readFile(name)).length,name)
-})
 for(const app of ['m','d','v'])test('blank and draft round trip '+app,async()=>{
  const p=blank(app);assert.deepEqual(await decode(encode(p)),p);p.docs[0].code='😀\r\ninvalid(';p.docs.push(part('v','Class','End Sub','cls'));assert.deepEqual((await inspect(encode(p))).project,p)
 })

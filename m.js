@@ -33,7 +33,7 @@ const eq=(a,b)=>a instanceof Date&&b instanceof Date?+a===+b:a?.$kind&&a.$kind==
 })),groups=(a,ks)=>{let g=new Map;for(let x of a.check(ks).r){let k=key(x,ks);if(!g.has(k))g.set(k,[]);g.get(k).push(x)}return g}
 function shiftMonth(d,n){const day=d.getDate();d.setDate(1);d.setMonth(d.getMonth()+n);d.setDate(Math.min(day,new Date(d.getFullYear(),d.getMonth()+1,0).getDate()));return d}
 function change(a,ops){if(typeof ops[0]==='string')ops=[ops];let t={...a.t};for(let [k,,type] of ops){a.check(k);t[k]=type||'any'}return new Tbl(a.c,a.r.map(x=>{let y={...x};for(let [k,f] of ops)y[k]=f(x[k]??null);return y}),t)}
-function join(a,ak,b,bk,kind=0,nested){ak=arr(ak);bk=arr(bk);if(![0,1,2,3,4,5].includes(kind))throw Error('Unsupported join kind');if(ak.length!==bk.length||!ak.length)fail('Join key count mismatch');a.check(ak);let g=groups(b,bk),used=new Set,r=[],left=[1,3,4].includes(kind),right=[2,3,5].includes(kind);for(let x of a.r){let k=key(x,ak),m=g.get(k)||[];used.add(k);if(m.length?kind>=4:!left)continue;if(nested)r.push({...x,[nested]:b.rows(m)});else for(let y of m.length?m:[{}])r.push({...x,...y})}if(right)for(let [k,m] of g)if(!used.has(k))for(let y of m)r.push(nested?{[nested]:b.rows([y])}:y);return new Tbl(nested?[...a.c,nested]:unique([...a.c,...b.c]),r)}
+function join(a,ak,b,bk,kind=0,nested){ak=arr(ak);bk=arr(bk);if(![0,1,2,3,4,5].includes(kind))throw Error('Unsupported join kind');if(ak.length!==bk.length||!ak.length)fail('Join key count mismatch');a.check(ak);let g=groups(b,bk),used=new Set,r=[],left=[1,3,4].includes(kind),right=[2,3,5].includes(kind);if(!nested){let size=0,seen=new Set;for(let x of a.r){let k=key(x,ak),n=g.get(k)?.length||0;seen.add(k);size+=n?(kind>=4?0:n):left?1:0}if(right)for(let [k,m] of g)if(!seen.has(k))size+=m.length;if(size>2000000)refuseLimit('Join row limit reached')}for(let x of a.r){let k=key(x,ak),m=g.get(k)||[];used.add(k);if(m.length?kind>=4:!left)continue;if(nested)r.push({...x,[nested]:b.rows(m)});else for(let y of m.length?m:[{}])r.push({...x,...y})}if(right)for(let [k,m] of g)if(!used.has(k))for(let y of m)r.push(nested?{[nested]:b.rows([y])}:y);return new Tbl(nested?[...a.c,nested]:unique([...a.c,...b.c]),r)}
 function refuseLimit(message){throw Object.assign(Error(message),{hard:true})}
 const clean=a=>a.filter(x=>x!=null),sum=a=>clean(a).reduce((s,v)=>typeof v==='number'?(s??0)+v:fail('Expected numeric list'),null),range=(n,i=0,d=1)=>Array.from({length:n>1000000?refuseLimit('Range limit reached'):Number.isInteger(n)&&n>=0?n:fail('Range out of bounds')},(_,j)=>i+j*d),cols=n=>range(n,1).map(i=>'Column'+i)
 function predicate(x){if(typeof x!=='boolean')fail('Expected logical value');return x}
@@ -65,6 +65,10 @@ const mArity=new Map()
 for(const [lo,hi,names] of [
  [0,0,'DateTime.LocalNow Excel.CurrentWorkbook Splitter.SplitByNothing'],
  [1,1,'Logical.FromText Logical.ToText Duration.From Duration.TotalSeconds Duration.TotalMinutes Duration.TotalHours Duration.TotalDays Duration.Days Duration.Hours Duration.Minutes Duration.Seconds DateTimeZone.RemoveZone DateTimeZone.ZoneHours DateTimeZone.ZoneMinutes Value.Metadata Quion.Source Csv.Document File.Contents Json.Document List.Sum List.Product List.Count List.Average List.Min List.Max List.Distinct List.NonNullCount List.RemoveNulls List.Positions List.Reverse List.IsEmpty List.Single List.Zip List.Combine List.Median List.AllTrue List.AnyTrue Table.RowCount Table.ColumnCount Table.ColumnNames Table.ToRows Table.ToRecords Table.ToColumns Table.Combine Table.Buffer Table.IsEmpty Table.ReverseRows Table.PromoteHeaders Table.DemoteHeaders Record.FieldNames Record.FieldValues Record.FieldCount Record.Combine Record.ToTable Splitter.SplitTextByDelimiter Splitter.SplitTextByAnyDelimiter Combiner.CombineTextByDelimiter Combiner.CombineTextByEachDelimiter Text.Length Text.Upper Text.Lower Text.From Text.Trim Text.TrimStart Text.TrimEnd Text.Clean Text.Reverse Text.Proper Text.ToBinary Text.FromBinary Text.ToList Number.Abs Number.Sqrt Number.Sign Number.IsEven Number.IsOdd Number.Log Date.From Date.FromText Date.ToText Date.Day Date.Month Date.Year Date.QuarterOfYear Date.MonthName Date.DayOfWeek Date.DayOfWeekName Date.DaysInMonth Date.StartOfMonth Date.EndOfMonth Date.StartOfYear Date.EndOfYear Time.Hour Time.Minute Time.Second Time.From Binary.Length Binary.FromList Binary.ToList Binary.Combine #binary'],
+ [1,1,'List.Intersect List.Union List.Mode Date.StartOfQuarter Date.EndOfQuarter Date.DayOfYear'],
+ [2,2,'Number.IntegerDivide List.Difference List.Split Text.At Text.PositionOfAny Record.RenameFields Record.ReorderFields Table.TransformColumnNames Table.ReplaceErrorValues'],
+ [1,2,'List.RemoveFirstN List.RemoveLastN Table.RemoveFirstN Table.RemoveRowsWithErrors Table.SelectRowsWithErrors'],
+ [2,3,'Text.RemoveRange Table.Max Table.Min'],[3,3,'Text.Insert List.InsertRange'],[4,4,'Text.ReplaceRange List.ReplaceRange'],
  [1,2,'Excel.Workbook Number.From Number.FromText List.Skip List.Sort List.First List.Last Text.Combine Table.Skip Table.RemoveLastN Table.First Table.Last Table.FromColumns Table.FromRecords Table.FromRows Table.Distinct'],
  [1,3,'Error.Record Number.ToText'],
  [2,2,'Comparer.Ordinal Comparer.OrdinalIgnoreCase Text.PositionOf Value.ReplaceMetadata #table Table.Column Table.HasColumns Table.SelectColumns Table.RemoveColumns Table.RenameColumns Table.ReorderColumns Table.SelectRows Table.TransformRows Table.TransformColumns Table.FirstN Table.LastN Table.Sort Table.FillUp Table.FillDown Table.ExpandListColumn List.Transform List.Select List.FirstN List.LastN List.ContainsAny List.ContainsAll List.PositionOf List.RemoveItems List.Repeat Text.Start Text.End Text.StartsWith Text.EndsWith Text.Split Text.SplitAny Text.BeforeDelimiter Text.AfterDelimiter Text.Select Text.Remove Record.HasFields Record.Field Record.SelectFields Record.RemoveFields Record.FromList Number.Power Number.Mod Date.AddDays Date.AddWeeks Date.AddMonths Date.AddYears'],
@@ -171,6 +175,44 @@ function extended(){
   'Splitter.SplitTextByAnyDelimiter':ds=>s=>ds.reduce((a,d)=>a.flatMap(v=>v.split(d)),[s]),
   'Combiner.CombineTextByEachDelimiter':ds=>xs=>xs.map((v,i)=>(i?ds[i-1]??'':'')+(v??'')).join('')
  }
+ const nil=f=>(x,...rest)=>x===null?null:f(x,...rest)
+ const at=(n,max)=>{valid(Number.isInteger(n)&&n>=0&&n<=max,'Index out of bounds');return n}
+ const itemKey=v=>key({v},['v'])
+ const tally=xs=>{valid(Array.isArray(xs),'List required');const m=new Map;for(const x of xs){const k=itemKey(x);m.set(k,(m.get(k)||0)+1)}return m}
+ const takeFrom=(xs,counts)=>xs.filter(x=>{const k=itemKey(x),n=counts.get(k)||0;if(n)counts.set(k,n-1);return n>0})
+ const day=x=>{valid(x instanceof Date,'Date required');return x}
+ const quarter=(x,end)=>{const d=day(x),m=Math.floor(d.getMonth()/3)*3;return end?calendar(d.getFullYear(),m+3,new Date(d.getFullYear(),m+3,0).getDate()):calendar(d.getFullYear(),m+1,1)}
+ const failed=(row,k)=>{try{row[k];return false}catch(e){if(e.hard!==false)throw e;return true}}
+ const errorRow=(a,cs)=>{const keys=cs===undefined?a.c:arr(cs);a.check(keys);return row=>keys.filter(k=>failed(row,k)).length>0}
+ const extreme=sign=>(a,k,d=null)=>{a.check(k);let best;for(const row of a.r)if(row[k]!=null&&(!best||compare(row[k],best[k])*sign>0))best=row;return best??d}
+ Object.assign(out,{
+  'Number.PI':Math.PI,'Number.E':Math.E,
+  'Number.IntegerDivide':(a,b)=>{if(a===null||b===null)return null;valid(typeof a==='number'&&typeof b==='number','Number required');if(b===0)refuseLimit('Unsupported division by zero');return Math.trunc(a/b)},
+  'List.Difference':(xs,ys)=>{const drop=tally(ys);return xs.filter(x=>{const k=itemKey(x),n=drop.get(k)||0;if(n)drop.set(k,n-1);return !n})},
+  'List.Intersect':lists=>{valid(Array.isArray(lists),'List required');return lists.length?lists.slice(1).reduce((a,b)=>takeFrom(a,tally(b)),lists[0].slice()):[]},
+  'List.Union':lists=>{valid(Array.isArray(lists),'List required');const result=[],have=new Map;for(const xs of lists){const seen=new Map;valid(Array.isArray(xs),'List required');for(const x of xs){const k=itemKey(x),n=(seen.get(k)||0)+1;seen.set(k,n);if(n>(have.get(k)||0)){have.set(k,n);result.push(x)}}}return result},
+  'List.Split':(xs,n)=>{valid(Number.isInteger(n)&&n>0,'Positive page size required');const pages=[];for(let i=0;i<xs.length;i+=n)pages.push(xs.slice(i,i+n));return pages},
+  'List.Mode':xs=>{valid(xs.length,'Expected a nonempty list');const m=tally(xs);let best=0,result;for(const x of xs){const n=m.get(itemKey(x));if(n>=best){best=n;result=x}}return result},
+  'List.RemoveFirstN':(xs,n=1)=>{valid(Number.isInteger(n)&&n>=0,'Unsupported count or condition');return xs.slice(n)},
+  'List.RemoveLastN':(xs,n=1)=>{valid(Number.isInteger(n)&&n>=0,'Unsupported count or condition');return xs.slice(0,Math.max(0,xs.length-n))},
+  'List.InsertRange':(xs,i,ys)=>{at(i,xs.length);return [...xs.slice(0,i),...ys,...xs.slice(i)]},
+  'List.ReplaceRange':(xs,i,n,ys)=>{at(i,xs.length);at(n,xs.length-i);return [...xs.slice(0,i),...ys,...xs.slice(i+n)]},
+  'Text.At':nil((s,i)=>{at(i,s.length-1);return s[i]}),
+  'Text.Insert':nil((s,i,t)=>{at(i,s.length);return s.slice(0,i)+t+s.slice(i)}),
+  'Text.RemoveRange':nil((s,i,n=1)=>{at(i,s.length);at(n,s.length-i);return s.slice(0,i)+s.slice(i+n)}),
+  'Text.ReplaceRange':nil((s,i,n,t)=>{at(i,s.length);at(n,s.length-i);return s.slice(0,i)+t+s.slice(i+n)}),
+  'Text.PositionOfAny':(s,cs)=>{valid(typeof s==='string'&&Array.isArray(cs),'Text and a list of characters required');for(let i=0;i<s.length;i++)if(cs.includes(s[i]))return i;return -1},
+  'Date.StartOfQuarter':nil(x=>quarter(x,false)),'Date.EndOfQuarter':nil(x=>quarter(x,true)),
+  'Date.DayOfYear':nil(x=>{const d=day(x);return Math.round((calendar(d.getFullYear(),d.getMonth()+1,d.getDate())-calendar(d.getFullYear(),1,1))/86400000)+1}),
+  'Record.RenameFields':(x,pairs)=>{if(typeof pairs[0]==='string')pairs=[pairs];const names=new Map(pairs);for(const k of names.keys())valid(own(x,k),'Missing field: '+k);const fields=Object.create(null);for(const k of Object.keys(x)){const next=names.get(k)??k;valid(!own(fields,next),'Duplicate field: '+next);Object.defineProperty(fields,next,Object.getOwnPropertyDescriptor(x,k))}return fields},
+  'Record.ReorderFields':(x,order)=>{for(const k of order)valid(own(x,k),'Missing field: '+k);const keys=Object.keys(x),slots=keys.map(k=>order.includes(k));let next=0;const fields=Object.create(null);keys.forEach((k,i)=>{const name=slots[i]?order[next++]:k;Object.defineProperty(fields,name,Object.getOwnPropertyDescriptor(x,name))});return fields},
+  'Table.TransformColumnNames':(a,f)=>{const names=a.c.map(k=>f(k));valid(names.every(k=>typeof k==='string'),'Column names must be text');return new Tbl(names,a.r.map(x=>{const row={};a.c.forEach((k,i)=>Object.defineProperty(row,names[i],Object.getOwnPropertyDescriptor(x,k)??{value:null,enumerable:true}));return row}),mapObj(names,(_,i)=>a.t[a.c[i]]??'any'))},
+  'Table.RemoveFirstN':(a,n=1)=>{valid(Number.isInteger(n)&&n>=0,'Unsupported count or condition');return a.rows(a.r.slice(n))},
+  'Table.Max':extreme(1),'Table.Min':extreme(-1),
+  'Table.RemoveRowsWithErrors':(a,cs)=>{const bad=errorRow(a,cs);return a.rows(a.r.filter(x=>!bad(x)))},
+  'Table.SelectRowsWithErrors':(a,cs)=>a.rows(a.r.filter(errorRow(a,cs))),
+  'Table.ReplaceErrorValues':(a,pairs)=>{if(typeof pairs[0]==='string')pairs=[pairs];a.check(pairs.map(p=>p[0]));return a.rows(a.r.map(x=>{const row=Object.defineProperties({},Object.getOwnPropertyDescriptors(x));for(const [k,value] of pairs)if(failed(x,k))Object.defineProperty(row,k,{value,enumerable:true,configurable:true,writable:true});return row}))}
+ })
  return out
 }
 const lib={
@@ -182,7 +224,7 @@ const lib={
  'Table.ReplaceValue':(a,b,c,f,ks)=>change(a,ks.map(k=>[k,x=>f(x,b,c),a.t[k]])),'Table.FirstN':(a,n)=>a.rows(a.r.slice(0,n)),'Table.LastN':(a,n)=>a.rows(a.r.slice(Math.max(0,a.r.length-n))),'Table.Skip':(a,n=1)=>a.rows(a.r.slice(n)),'Table.RemoveLastN':(a,n=1)=>a.rows(a.r.slice(0,Math.max(0,a.r.length-n))),'Table.Range':(a,i,n=a.r.length)=>a.rows(a.r.slice(i,i+n)),'Table.ReverseRows':a=>a.rows(a.r.slice().reverse()),'Table.Distinct':(a,c=a.c)=>a.rows([...groups(a,arr(c)).values()].map(g=>g[0])),
  'Table.Sort':(a,s)=>{if(typeof s==='string')s=[[s,1]];else if(typeof s[0]==='string')s=[s];a.check(s.map(p=>p[0]));return a.rows(a.r.slice().sort((x,y)=>{for(let [k,d=1] of s){let v=compare(x[k],y[k]);if(v)return d*v}return 0}))},
  'Table.Combine':l=>new Tbl(unique(l.flatMap(a=>a.c)),l.flatMap(a=>a.r)),'Table.Group':(a,c,p)=>{c=arr(c);return new Tbl([...c,...p.map(o=>o[0])],[...groups(a,c).values()].map(g=>({...mapObj(c,k=>g[0][k]),...rec(p.map(([k,f])=>[k,f(a.rows(g))]))})))},
- 'Table.Join':join,'Table.NestedJoin':(a,k,b,l,n,j=1)=>join(a,k,b,l,j,n),'Table.ExpandTableColumn':(a,k,c,n=c)=>new Tbl([...a.c.filter(v=>v!==k),...n],a.r.flatMap(x=>{let {[k]:y,...z}=x;return (y?.r?.length?y.r:[{}]).map(w=>({...z,...mapObj(n,(_,i)=>w[c[i]]??null)}))})),
+ 'Table.Join':join,'Table.NestedJoin':(a,k,b,l,n,j=1)=>join(a,k,b,l,j,n),'Table.ExpandTableColumn':(a,k,c,n=c)=>a.r.reduce((s,x)=>s+(x[k]?.r?.length||1),0)>2000000?refuseLimit('Expansion row limit reached'):new Tbl([...a.c.filter(v=>v!==k),...n],a.r.flatMap(x=>{let {[k]:y,...z}=x;return (y?.r?.length?y.r:[{}]).map(w=>({...z,...mapObj(n,(_,i)=>w[c[i]]??null)}))})),
  'Table.FillDown':(a,c)=>change(a,c.map(k=>{let v=null;return [k,x=>v=x??v,a.t[k]]})),'Table.FillUp':(a,c)=>lib['Table.ReverseRows'](lib['Table.FillDown'](lib['Table.ReverseRows'](a),c)),
  'Table.Transpose':a=>fromRows(cols(a.r.length),a.c.map(k=>a.col(k))),'Table.PromoteHeaders':a=>fromRows(a.c.map(k=>text(a.r[0]?.[k]??k)),lib['Table.ToRows'](a).slice(1)),'Table.DemoteHeaders':a=>fromRows(cols(a.c.length),[a.c,...lib['Table.ToRows'](a)]),
  'Table.Unpivot':(a,c,k,v)=>{let rest=a.c.filter(x=>!c.includes(x));return new Tbl([...rest,k,v],a.r.flatMap(x=>c.filter(h=>x[h]!=null).map(h=>({...mapObj(rest,i=>x[i]),[k]:h,[v]:x[h]}))))},'Table.UnpivotOtherColumns':(a,c,k,v)=>lib['Table.Unpivot'](a,a.c.filter(x=>!c.includes(x)),k,v),

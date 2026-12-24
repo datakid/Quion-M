@@ -1,0 +1,44 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import '../m.js'
+import {evaluate} from '../engines/m/index.js'
+const run=code=>evaluate({queries:[{name:'q',code}],active:'q'},globalThis.quionModel.hostFor([]))
+const plain=value=>JSON.parse(JSON.stringify(value))
+const errors='Table.AddColumn(#table({"A"},{{1},{2}}),"B",each if [A]=1 then error "bad" else 9)'
+for(const [code,expected] of [
+ ['Number.IntegerDivide(-7,2)',-3],
+ ['Number.IntegerDivide(null,2)',null],
+ ['Number.Round(Number.PI,2)',3.14],
+ ['List.Difference({1,2,2,3},{2})',[1,2,3]],
+ ['List.Intersect({{1,2,2,3},{2,2,2,1}})',[1,2,2]],
+ ['List.Union({{1,2,2},{2,3}})',[1,2,2,3]],
+ ['List.Split({1..5},2)',[[1,2],[3,4],[5]]],
+ ['List.Mode({"A",1,3,3,5,5})',5],
+ ['List.RemoveFirstN({1,2,3})',[2,3]],
+ ['List.RemoveLastN({1,2,3},2)',[1]],
+ ['List.InsertRange({1,4},1,{2,3})',[1,2,3,4]],
+ ['List.ReplaceRange({1,9,9,4},1,2,{2,3})',[1,2,3,4]],
+ ['Text.At("abc",1)','b'],
+ ['Text.Insert("ad",1,"bc")','abcd'],
+ ['Text.RemoveRange("abcd",1,2)','ad'],
+ ['Text.ReplaceRange("abXd",2,1,"c")','abcd'],
+ ['Text.PositionOfAny("abc",{"c","b"})',1],
+ ['Date.Month(Date.StartOfQuarter(#date(2025,8,14)))',7],
+ ['Date.Day(Date.EndOfQuarter(#date(2025,8,14)))',30],
+ ['Date.DayOfYear(#date(2024,12,31))',366],
+ ['Record.FieldNames(Record.RenameFields([a=1,b=2],{"a","x"}))',['x','b']],
+ ['Record.FieldNames(Record.ReorderFields([a=1,b=2,c=3],{"c","a"}))',['c','b','a']],
+ ['Record.RenameFields([a=error "unused",b=2],{"b","y"})[y]',2],
+ ['Table.ColumnNames(Table.TransformColumnNames(#table({"a"},{{1}}),Text.Upper))',['A']],
+ ['Table.RowCount(Table.RemoveFirstN(#table({"a"},{{1},{2}})))',1],
+ ['Table.Max(#table({"a"},{{1},{3},{2}}),"a")[a]',3],
+ ['Table.Min(#table({"a"},{{1},{3},{2}}),"a")[a]',1],
+ [`Table.RowCount(Table.RemoveRowsWithErrors(${errors}))`,1],
+ [`Table.SelectRowsWithErrors(${errors},{"B"}){0}[A]`,1],
+ [`List.Sum(Table.Column(Table.ReplaceErrorValues(${errors},{"B",0}),"B"))`,9]
+])test(code,()=>assert.deepEqual(plain(run(code)),expected))
+for(const [code,pattern] of [
+ ['let t=Table.FromColumns({List.Repeat({1},1500)},{"a"}), u=Table.FromColumns({List.Repeat({1},1500)},{"b"}) in try Table.Join(t,"a",u,"b") otherwise 0',/Join row limit/],
+ ['try Number.IntegerDivide(1,0) otherwise 0',/division by zero/],
+ ['try Text.At("a",0,1) otherwise 0',/Unsupported overload/]
+])test('refuses '+code.slice(0,60),()=>assert.throws(()=>run(code),pattern))
