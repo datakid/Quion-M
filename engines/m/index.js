@@ -125,6 +125,8 @@ export function evaluate({queries,active,step,inspect,limit,items},host){
  const replace=Object.assign((x,m)=>({[tagged]:true,value:plain(x),metadata:plain(m)??{}}),{preserveMetadata:true})
  env.set('Value.Metadata',()=>metadata)
  env.set('Value.ReplaceMetadata',()=>replace)
+ const valueIs=()=>fail('Unsupported dynamic Value.Is')
+ env.set('Value.Is',()=>valueIs)
  const byName=new Map(queries.map(q=>[q.name,q]));let budget=Number.isSafeInteger(limit)?Math.max(0,Math.min(limit,500000)):500000
  const owner=new WeakMap,inputs=new Set
  const validate=(name,count,t)=>{
@@ -160,7 +162,7 @@ export function evaluate({queries,active,step,inspect,limit,items},host){
    case 'not':{const b=ev(n.body);return b===null?null:!bool(b)}
    case '-':case '+':{const x=ev(n.body);return x===null?null:n.k==='-'?-num(x):num(x)}
    case 'each':case 'fn':return Object.assign((...a)=>{const p=n.params||['_'];check(a.length<=p.length&&a.length>=(n.spec?.filter(x=>!x.optional).length??1),'Wrong argument count');const values=p.map((x,i)=>i<a.length?enforce(a[i],n.spec?.[i].type):null);return enforce(run(n.body,new Map([...s,...p.map((x,i)=>[x,()=>values[i]])])),n.returns)},{preserveMetadata:true})
-   case 'call':{const f=ev(n.base);if(typeof f!=='function')fail('Not a function',n.t);if(f===metadata||f===replace)validate(f===metadata?'Value.Metadata':'Value.ReplaceMetadata',n.args.length,n.t);return f(...n.args.map(x=>f.preserveMetadata?run(x,s):ev(x)))}
+   case 'call':{const f=ev(n.base);if(typeof f!=='function')fail('Not a function',n.t);if(f===valueIs){const spec=n.args[1]?.k==='literal'?n.args[1].value:null;if(n.args.length!==2||!spec?.type||spec.fields)fail('Unsupported Value.Is type argument',n.t);const x=ev(n.args[0]);try{enforce(x,{name:spec.type,nullable:spec.nullable});return true}catch(e){if(e.hard!==false)throw e;return false}}if(f===metadata||f===replace)validate(f===metadata?'Value.Metadata':'Value.ReplaceMetadata',n.args.length,n.t);return f(...n.args.map(x=>f.preserveMetadata?run(x,s):ev(x)))}
    case '{':{
     const a=[]
     for(const x of n.items){
