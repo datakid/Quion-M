@@ -110,6 +110,25 @@ def workbook(page, base):
         page.wait_for_function("e => q.name === e[0] && !error && " + rows + " === e[1]", arg=[name, json.dumps(expected, separators=(",", ":"))])
 
 
+def editor(page, base):
+    page.goto(f"{base}/index.html")
+    page.wait_for_selector("#grid table")
+    read = "() => [...document.querySelectorAll('#cm .cm-line')].map(x => x.textContent).join('\\n')"
+    page.evaluate("act('Advanced Editor')")
+    page.wait_for_selector("#cm .cm-content")
+    page.locator("#cm .cm-content").fill("let /* keep */ a=#table({\"x\"},{{1}}), // note\nb=Table.SelectRows(a,each [x]>0) in b")
+    page.click("#formatCode")
+    page.wait_for_function(f"() => ({read})().startsWith('let\\n')")
+    formatted = page.evaluate(read)
+    assert "/* keep */" in formatted and "// note" in formatted and "each [x] > 0" in formatted, formatted
+    page.locator("#buttons button", has_text="Done").click()
+    page.wait_for_function("() => !dialog.open && !error && grid.r.length === 1")
+    page.evaluate("act('Advanced Editor')")
+    page.wait_for_selector("#cm .cm-content")
+    saved = page.evaluate(read)
+    assert "/* keep */" in saved and "// note" in saved, saved
+
+
 def kit(page, base):
     for app, expected in (("m", "3,350"), ("d", "3,350"), ("v", "520")):
         page.goto(f"{base}/apps/{app}/index.html")
@@ -129,7 +148,7 @@ def main():
     failures = []
     with serve(ROOT) as base, sync_playwright() as p:
         browser = p.chromium.launch()
-        for check in (regression, workbench, imports, workbook, source_zip, kit):
+        for check in (regression, workbench, imports, workbook, editor, source_zip, kit):
             context = browser.new_context(accept_downloads=True)
             page = context.new_page()
             errors = []
