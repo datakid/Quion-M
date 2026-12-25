@@ -23,7 +23,11 @@ class Tbl{
  }
 }
 const fromRows=(c,r)=>new Tbl(c,r.map(a=>mapObj(c,(_,i)=>a[i]??null))), records=r=>new Tbl(unique(r.flatMap(Object.keys)),r), isRecord=x=>x!==null&&typeof x==='object'&&[null,Object.prototype].includes(Object.getPrototypeOf(x)),table=v=>v instanceof Tbl?v:Array.isArray(v)?v.length&&v.every(isRecord)?records(v):fromRows(['Value'],v.map(x=>[x])):isRecord(v)?records([v]):fromRows(['Value'],[[v]])
-const num=x=>x instanceof Date?serial(x):Number.isFinite(+x)?+x:fail('Cannot convert '+x+' to number'), date=x=>{if(typeof x==='number')return fromSerial(x);let d=new Date(typeof x==='string'&&/^\d{4}-\d\d-\d\d$/.test(x)?x+'T00:00:00':x);return isNaN(d)?fail('Invalid date: '+x):d},text=x=>x instanceof Date?iso(x):String(x),convert=(x,t)=>x==null?null:t==='text'?text(x):t==='number'||t==='Currency.Type'||t==='Percentage.Type'?num(x):t==='Int64.Type'?Math.round(num(x)):t==='logical'?['true','1'].includes(String(x).toLowerCase()):t==='date'||t==='datetime'?date(x):x
+const logical=x=>{if(typeof x==='boolean')return x;if(typeof x==='number')return x!==0;const t=String(x).trim().toLowerCase();return t==='true'?true:t==='false'?false:fail('Cannot convert '+x+' to logical')}
+const pad2=n=>String(Math.floor(n)).padStart(2,'0')
+const offsetText=m=>(m<0?'-':'+')+pad2(Math.abs(m)/60)+':'+pad2(Math.abs(m)%60)
+const stampText=v=>{if(v.$kind==='time')return pad2(v.hour)+':'+pad2(v.minute)+':'+pad2(v.second);if(v.$kind==='duration'){const t=Math.abs(v.seconds),d=Math.floor(t/86400);return (v.seconds<0?'-':'')+(d?d+'.':'')+pad2(t%86400/3600)+':'+pad2(t%3600/60)+':'+pad2(t%60)}if(v.$kind==='datetimezone'){const d=v.local;return String(d.getFullYear()).padStart(4,'0')+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate())+'T'+pad2(d.getHours())+':'+pad2(d.getMinutes())+':'+pad2(d.getSeconds())+offsetText(v.offset)}return fail('Cannot convert this value to text')}
+const num=x=>x instanceof Date?serial(x):Number.isFinite(+x)?+x:fail('Cannot convert '+x+' to number'), date=x=>{if(typeof x==='number')return fromSerial(x);let d=new Date(typeof x==='string'&&/^\d{4}-\d\d-\d\d$/.test(x)?x+'T00:00:00':x);return isNaN(d)?fail('Invalid date: '+x):d},text=x=>x instanceof Date?iso(x):x&&x.$kind?stampText(x):String(x),convert=(x,t)=>x==null?null:t==='text'?text(x):t==='number'||t==='Currency.Type'||t==='Percentage.Type'?num(x):t==='Int64.Type'?Math.round(num(x)):t==='logical'?logical(x):t==='date'||t==='datetime'?date(x):x
 const eq=(a,b)=>same(a,b,0),compare=(a,b)=>eq(a,b)?0:a==null?-1:b==null?1:a>b?1:-1,key=(x,ks)=>JSON.stringify(ks.map(k=>{
  const v=x[k]??null
  if(v instanceof Date)return ['date',v.getTime()]
@@ -36,6 +40,7 @@ function same(a,b,depth){
  if(a===null||b===null||typeof a!=='object'||typeof b!=='object')return false
  if(depth>64)refuseLimit('Comparison depth limit reached')
  if(a instanceof Date)return b instanceof Date&&+a===+b
+ if(a.$kind==='datetimezone')return b.$kind===a.$kind&&a.local.getTime()-a.offset*60000===b.local.getTime()-b.offset*60000
  if(a.$kind)return a.$kind===b.$kind&&JSON.stringify(a)===JSON.stringify(b)
  if(Array.isArray(a)||a instanceof Uint8Array){if(!(Array.isArray(b)||b instanceof Uint8Array)||Array.isArray(a)!==Array.isArray(b)||a.length!==b.length)return false;for(let i=0;i<a.length;i++)if(!same(a[i],b[i],depth+1))return false;return true}
  if(a instanceof Tbl)return b instanceof Tbl&&a.c.length===b.c.length&&a.r.length===b.r.length&&a.c.every(k=>b.c.includes(k))&&a.r.every((row,i)=>a.c.every(k=>same(row[k]??null,b.r[i][k]??null,depth+1)))
@@ -101,19 +106,19 @@ function transformList(xs,f){
 const mArity=new Map()
 for(const [lo,hi,names] of [
  [0,0,'Excel.CurrentWorkbook Splitter.SplitByNothing'],
- [1,1,'Logical.FromText Logical.ToText Duration.From Duration.TotalSeconds Duration.TotalMinutes Duration.TotalHours Duration.TotalDays Duration.Days Duration.Hours Duration.Minutes Duration.Seconds DateTimeZone.RemoveZone DateTimeZone.ZoneHours DateTimeZone.ZoneMinutes Value.Metadata Quion.Source File.Contents Json.Document List.Sum List.Product List.Count List.Average List.Distinct List.NonNullCount List.RemoveNulls List.Positions List.Reverse List.IsEmpty List.Single List.Zip List.Combine List.Median List.AllTrue List.AnyTrue Table.RowCount Table.ColumnCount Table.ColumnNames Table.ToRows Table.ToRecords Table.ToColumns Table.Combine Table.Buffer Table.IsEmpty Table.ReverseRows Table.DemoteHeaders Record.FieldNames Record.FieldValues Record.FieldCount Record.Combine Record.ToTable Splitter.SplitTextByAnyDelimiter Combiner.CombineTextByEachDelimiter Text.Length Text.Upper Text.Lower Text.From Text.Clean Text.Reverse Text.Proper Text.ToBinary Text.FromBinary Text.ToList Number.Abs Number.Sqrt Number.Sign Number.IsEven Number.IsOdd Number.Log Date.From Date.FromText Date.Day Date.Month Date.Year Date.QuarterOfYear Date.MonthName Date.DayOfWeekName Date.DaysInMonth Date.StartOfMonth Date.EndOfMonth Date.StartOfYear Date.EndOfYear Time.Hour Time.Minute Time.Second Time.From Binary.Length Binary.FromList Binary.ToList Binary.Combine #binary'],
+ [1,1,'Logical.FromText Logical.ToText Duration.From Duration.TotalSeconds Duration.TotalMinutes Duration.TotalHours Duration.TotalDays Duration.Days Duration.Hours Duration.Minutes Duration.Seconds DateTimeZone.RemoveZone DateTimeZone.ZoneHours DateTimeZone.ZoneMinutes Value.Metadata Quion.Source File.Contents Json.Document List.Sum List.Product List.Count List.Average List.Distinct List.NonNullCount List.RemoveNulls List.Positions List.Reverse List.IsEmpty List.Single List.Zip List.Combine List.Median List.AllTrue List.AnyTrue Table.RowCount Table.ColumnCount Table.ColumnNames Table.ToRows Table.ToRecords Table.ToColumns Table.Combine Table.Buffer Table.IsEmpty Table.ReverseRows Table.DemoteHeaders Record.FieldNames Record.FieldValues Record.FieldCount Record.Combine Record.ToTable Splitter.SplitTextByAnyDelimiter Combiner.CombineTextByEachDelimiter Text.Length Text.Upper Text.Lower Text.From Text.Clean Text.Reverse Text.Proper Text.ToList Number.Abs Number.Sqrt Number.Sign Number.IsEven Number.IsOdd Number.Log Date.From Date.FromText Date.Day Date.Month Date.Year Date.QuarterOfYear Date.MonthName Date.DayOfWeekName Date.DaysInMonth Date.StartOfMonth Date.EndOfMonth Date.StartOfYear Date.EndOfYear Time.Hour Time.Minute Time.Second Time.From Binary.Length Binary.FromList Binary.ToList Binary.Combine #binary'],
  [1,1,'List.Intersect List.Union List.Mode Date.StartOfQuarter Date.EndOfQuarter Date.DayOfYear'],
  [2,2,'Number.IntegerDivide List.Difference List.Split Text.At Text.PositionOfAny Record.RenameFields Record.ReorderFields Table.TransformColumnNames Table.ReplaceErrorValues'],
  [1,2,'List.RemoveFirstN List.RemoveLastN Table.RemoveFirstN Table.RemoveRowsWithErrors Table.SelectRowsWithErrors'],
  [2,3,'Text.RemoveRange Table.Max Table.Min'],[3,3,'Text.Insert List.InsertRange'],[4,4,'Text.ReplaceRange List.ReplaceRange'],
  [1,2,'Number.From Number.FromText List.Skip List.Sort List.First List.Last Text.Combine Table.RemoveLastN Table.First Table.Last Table.Distinct'],
  [1,3,'Error.Record Number.ToText'],
- [2,2,'Comparer.Ordinal Comparer.OrdinalIgnoreCase Text.PositionOf Value.ReplaceMetadata #table Table.Column Table.HasColumns Table.ReorderColumns Table.SelectRows Table.TransformRows Table.FirstN Table.LastN Table.Sort Table.FillUp Table.FillDown Table.ExpandListColumn List.Transform List.Select List.FirstN List.LastN List.ContainsAny List.ContainsAll List.PositionOf List.RemoveItems List.Repeat Text.Start Text.End Text.StartsWith Text.EndsWith Text.Split Text.SplitAny Text.Select Text.Remove Record.HasFields Record.Field Record.FromList Number.Power Number.Mod Date.AddDays Date.AddWeeks Date.AddMonths Date.AddYears'],
+ [2,2,'Comparer.Ordinal Comparer.OrdinalIgnoreCase Value.ReplaceMetadata #table Table.Column Table.HasColumns Table.ReorderColumns Table.SelectRows Table.TransformRows Table.FirstN Table.LastN Table.Sort Table.FillUp Table.FillDown Table.ExpandListColumn List.Transform List.Select List.FirstN List.LastN List.ContainsAny List.ContainsAll List.RemoveItems List.Repeat Text.Start Text.End Text.StartsWith Text.EndsWith Text.Split Text.SplitAny Text.Select Text.Remove Record.HasFields Record.Field Record.FromList Number.Power Number.Mod Date.AddDays Date.AddWeeks Date.AddMonths Date.AddYears'],
  [2,3,'List.Numbers List.Contains List.Range Table.Range Table.TransformColumnTypes Text.Contains Text.Middle Text.Range Text.PadStart Text.PadEnd Record.FieldOrDefault'],
  [3,3,'Replacer.ReplaceValue Replacer.ReplaceText #date #time List.Accumulate List.TransformMany List.Dates Table.DuplicateColumn Record.AddField Text.Replace Text.BetweenDelimiters'],
  [3,4,'List.Generate Table.AddColumn Table.ExpandTableColumn Table.ExpandRecordColumn'],
  [2,4,''],[4,4,'#duration Table.CombineColumns Table.Unpivot Table.UnpivotOtherColumns'],
- [4,5,'Table.Join Table.Pivot'],[5,5,'Table.ReplaceValue'],[5,6,'Table.NestedJoin'],[6,6,'#datetime'],[8,8,'#datetimezone'],[1,2,'Number.Round Number.RoundDown Number.RoundUp']
+ [4,5,'Table.Pivot'],[5,5,'Table.ReplaceValue'],[5,6,'Table.NestedJoin'],[6,6,'#datetime'],[8,8,'#datetimezone'],[1,2,'Number.RoundDown Number.RoundUp']
 ,
  [1,3,'Date.ToText'],
  [1,2,'Date.DayOfWeek Text.Trim Text.TrimStart Text.TrimEnd List.Max List.Min Table.Skip Int64.From Int32.From Int16.From Double.From'],
@@ -123,8 +128,8 @@ for(const [lo,hi,names] of [
  [1,1,'Number.IsNaN Logical.From Lines.FromText'],
  [2,2,'Text.Format'],
  [2,4,'Table.TransformColumns Table.PositionOf'],
- [2,3,'List.Percentile Table.Contains Table.RemoveRows'],
- [3,4,'Table.AddRankColumn'],
+ [2,3,'Table.Contains Table.RemoveRows'],
+ [3,4,''],
  [1,1,'DateTime.From DateTime.FromText Number.Exp Number.Ln Number.Log10 Value.FromText DateTime.Date List.Buffer List.IsDistinct List.StandardDeviation Table.Schema'],
  [1,2,'Number.RoundTowardZero Number.RoundAwayFromZero Date.StartOfWeek Date.EndOfWeek Date.WeekOfYear'],
  [2,2,'Value.Add Value.Subtract Value.Multiply Value.Divide Function.Invoke Table.Repeat Table.FindText'],
@@ -143,7 +148,7 @@ for(const [lo,hi,names] of [
  [1,2,'Table.FromRows'],
  [1,2,'Table.FromRecords'],
  [1,2,'Table.FromColumns'],
- [1,5,'Table.FromList'],
+ [1,5,''],
  [3,3,'List.DateTimes List.Times List.Durations Comparer.Equals'],
  [2,2,'List.Covariance List.FindText List.MatchesAll List.MatchesAny List.MaxN List.MinN List.RemoveMatchingItems List.ReplaceMatchingItems List.PositionOfAny Number.Permutations Number.Combinations Number.BitwiseAnd Number.BitwiseOr Number.BitwiseXor Number.BitwiseShiftLeft Number.BitwiseShiftRight Number.Atan2 Date.AddQuarters Value.Equals Value.NullableEquals Value.Compare Table.ContainsAll Table.ContainsAny Table.MatchesAllRows Table.MatchesAnyRows Table.PrefixColumns Table.RemoveMatchingRows Table.ReplaceMatchingRows Table.Split'],
  [1,1,'Character.FromNumber Character.ToNumber Number.Factorial Number.BitwiseNot Number.Sin Number.Cos Number.Tan Number.Asin Number.Acos Number.Atan Number.Sinh Number.Cosh Number.Tanh Date.IsLeapYear Date.ToRecord DateTime.ToRecord DateTime.Time Time.FromText Time.ToRecord Time.StartOfHour Time.EndOfHour Duration.ToRecord Duration.ToText Duration.FromText Record.ToList Lines.FromBinary Json.FromValue Uri.EscapeDataString Table.StopFolding Table.FromValue Table.SingleRow Table.Profile'],
@@ -153,7 +158,17 @@ for(const [lo,hi,names] of [
  [4,4,'List.ReplaceValue Table.AlternateRows Table.ReplaceRows Table.Partition'],
  [2,4,'List.Alternate'],
  [3,4,'Table.CombineColumnsToRecord'],
- [5,5,'Table.AddJoinColumn'],[1,1,'List.Modes Date.IsInYearToDate '+['Hour','Minute','Second'].flatMap(n=>['Current','Previous','Next'].map(w=>'DateTime.IsIn'+w+n)).join(' ')],[1,2,['Hour','Minute','Second'].flatMap(n=>['Previous','Next'].map(w=>'DateTime.IsIn'+w+'N'+n+'s')).join(' ')],[2,2,'Table.SplitAt'],[2,3,'Record.TransformFields']])for(const name of names.split(' '))mArity.set(name,[lo,hi])
+ [5,5,'Table.AddJoinColumn'],[1,1,'List.Modes Date.IsInYearToDate '+['Hour','Minute','Second'].flatMap(n=>['Current','Previous','Next'].map(w=>'DateTime.IsIn'+w+n)).join(' ')],[1,2,['Hour','Minute','Second'].flatMap(n=>['Previous','Next'].map(w=>'DateTime.IsIn'+w+'N'+n+'s')).join(' ')],[2,2,'Table.SplitAt'],[2,3,'Record.TransformFields'],
+ [1,3,'Number.Round Text.ToBinary'],
+ [1,1,'Guid.From Uri.BuildQueryString Uri.Parts Expression.Constant Expression.Identifier DateTimeZone.From DateTimeZone.ToUtc DateTimeZone.ToLocal DateTimeZone.ToRecord DateTime.FromFileTime DateTimeZone.FromFileTime'],
+ [0,0,'Number.Random Text.NewGuid DateTimeZone.UtcNow DateTimeZone.FixedUtcNow DateTimeZone.LocalNow DateTimeZone.FixedLocalNow'],
+ [2,2,'Number.RandomBetween Uri.Combine'],
+ [1,2,'List.Random Text.FromBinary Splitter.SplitTextByRanges Text.InferNumberType DateTimeZone.FromText DateTimeZone.ToText'],
+ [2,3,'DateTimeZone.SwitchZone DateTime.AddZone List.Percentile'],
+ [2,4,'Text.PositionOf List.PositionOf Table.PositionOfAny'],
+ [4,7,'Table.Join'],
+ [1,5,'Table.FromList'],
+ [3,4,'Table.AddRankColumn']])for(const name of names.split(' '))mArity.set(name,[lo,hi])
 const strictInputs=[
  ['Text.Length Text.Upper Text.Lower Text.Proper Text.Trim Text.TrimStart Text.TrimEnd Text.Clean Text.Start Text.End Text.Middle Text.Range Text.Contains Text.StartsWith Text.EndsWith Text.Replace Text.PositionOf Text.Split Text.SplitAny Text.PadStart Text.PadEnd Text.Reverse Text.Remove Text.Select Text.Insert Text.RemoveRange Text.ReplaceRange Text.At Text.BeforeDelimiter Text.AfterDelimiter Text.BetweenDelimiters Text.Repeat Text.ToList Text.PositionOfAny',x=>typeof x==='string','text'],
  ['Number.Abs Number.Sign Number.Sqrt Number.Round Number.RoundUp Number.RoundDown Number.Mod Number.Power Number.Log Number.IsEven Number.IsOdd',x=>typeof x==='number','number'],
@@ -252,7 +267,8 @@ function extended(){
   'Number.FromText':numeric,'Number.From':(x,c)=>x==null?null:typeof x==='string'?numeric(x,c):x.$kind==='duration'?x.seconds/86400:x.$kind==='time'?(x.hour*3600+x.minute*60+x.second)/86400:num(x),
   'Number.ToText':(x,format=null,culture='en-US')=>{if(x==null)return null;if(format&&!/^[NF][0-9]{0,2}$/i.test(format))throw Error('Unsupported number format');const digits=format?Number(format.slice(1)||2):undefined;return new Intl.NumberFormat(culture,{useGrouping:/^N/i.test(format||''),minimumFractionDigits:digits,maximumFractionDigits:digits??20}).format(x)},
   'Table.TransformColumnTypes':(a,p,culture)=>change(a,p.map(([k,t])=>{
-   if(!['any','text','logical','number','Currency.Type','Percentage.Type','Int64.Type','date','datetime'].includes(t))throw Error('Unsupported conversion: '+t)
+   if(!['any','text','logical','number','Currency.Type','Percentage.Type','Int64.Type','date','datetime','time','duration','datetimezone'].includes(t))throw Error('Unsupported conversion: '+t)
+   if(t==='time'||t==='duration'||t==='datetimezone'){if(culture!=null&&culture!=='en-US')throw Error('Unsupported conversion culture: '+culture);return [k,x=>x==null?null:x.$kind===t?x:t==='time'?typeof x==='string'?out['Time.FromText'](x):x instanceof Date?out['DateTime.Time'](x):typeof x==='number'&&x>=0&&x<1?out['DateTime.Time'](fromSerial(x)):fail('Cannot convert to time'):t==='duration'?typeof x==='string'?out['Duration.FromText'](x):typeof x==='number'?stamp('duration',{seconds:Math.round(x*86400000)/1000}):fail('Cannot convert to duration'):out['DateTimeZone.From'](x),t]}
    const dated=t==='date'||t==='datetime',numberish=['number','Currency.Type','Percentage.Type','Int64.Type'].includes(t)
    if(culture!=null&&!numberish&&!(dated&&['en-US','en-GB'].includes(culture)))throw Error('Unsupported conversion culture: '+culture)
    if(dated&&culture!=null)return [k,x=>{const m=typeof x==='string'&&/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(x.trim());if(!m)return convert(x,t);const [month,day]=culture==='en-GB'?[+m[2],+m[1]]:[+m[1],+m[2]];return calendar(+m[3],month,day)},t]
@@ -508,6 +524,82 @@ function extended(){
   'Table.Split':(a,n)=>{integer(n,1);const pages=[];for(let i=0;i<a.r.length;i+=n)pages.push(a.rows(a.r.slice(i,i+n)));return pages},
   'Table.Partition':(a,column,count,hash)=>{a.check(column);integer(count,1);if(count>10000)refuseLimit('Too many partitions');const parts=Array.from({length:count},()=>[]);for(const x of a.r)parts[((integer(hash(x[column]),-Number.MAX_SAFE_INTEGER)%count)+count)%count].push(x);return parts.map(rows=>a.rows(rows))},
   'Table.AddJoinColumn':(a,key,other,otherKey,name)=>lib['Table.NestedJoin'](a,key,typeof other==='function'?other():other,otherKey,name)
+ })
+ const zoned=(local,offset)=>{valid(Number.isInteger(offset)&&Math.abs(offset)<=840,'Invalid offset');return stamp('datetimezone',{local,offset})}
+ const localOffset=d=>-d.getTimezoneOffset()
+ const instant=x=>kind(x,'datetimezone').local.getTime()-x.offset*60000
+ const atOffset=(ms,offset)=>zoned(new Date(ms+offset*60000),offset)
+ const zoneFrom=x=>{if(x===null||x&&x.$kind==='datetimezone')return x;if(x instanceof Date)return zoned(x,localOffset(x));if(typeof x==='number'){const d=fromSerial(x);return zoned(d,localOffset(d))}valid(typeof x==='string','Unsupported DateTimeZone.From value');if(!x.trim())return null;const m=/^(.*?)(Z|[+-]\d\d:?\d\d)?$/i.exec(x.trim()),local=toDateTime(m[1]);if(!m[2])return zoned(local,localOffset(local));if(/z/i.test(m[2]))return zoned(local,0);const digits=m[2].replace(':','');return zoned(local,(digits[0]==='-'?-1:1)*(+digits.slice(1,3)*60+ +digits.slice(3)))}
+ const fileTime=n=>{valid(typeof n==='number'&&n>=0,'Invalid file time');return new Date(n/10000-11644473600000)}
+ const utcNow=()=>atOffset(Date.now(),0)
+ const zoneNow=()=>{const d=new Date;return zoned(d,localOffset(d))}
+ const rounding=mode=>{if(mode===undefined||mode===null||mode===4)return undefined;valid([0,1,2,3].includes(mode),'Unsupported rounding mode');return y=>{const low=Math.floor(y);if(y-low!==0.5)return Math.round(y);return mode===0?low+1:mode===1?low:mode===2?(y>0?low+1:low):(y>0?low:low+1)}}
+ const occurrences=(found,mode=0)=>{valid([0,1,2].includes(mode),'Unsupported occurrence option');return mode===2?found:found.length?found[mode?found.length-1:0]:-1}
+ const decoders={65001:'utf-8',1200:'utf-16le',1201:'utf-16be',20127:'windows-1252',1250:'windows-1250',1251:'windows-1251',1252:'windows-1252',1256:'windows-1256'}
+ const codec=(encoding=65001)=>{const label=decoders[encoding];if(!label)throw Error('Unsupported text encoding: '+encoding);return label}
+ const encode=(s,encoding=65001,bom=false)=>{const label=codec(encoding);let bytes
+  if(label==='utf-8')bytes=new TextEncoder().encode(s)
+  else if(label.startsWith('utf-16')){bytes=new Uint8Array(s.length*2);const view=new DataView(bytes.buffer);for(let i=0;i<s.length;i++)view.setUint16(i*2,s.charCodeAt(i),label==='utf-16le')}
+  else{const table=new TextDecoder(label).decode(Uint8Array.from({length:encoding===20127?128:256},(_,i)=>i)),back=new Map([...table].map((c,i)=>[c,i]));bytes=Uint8Array.from(s,c=>back.get(c)??63)}
+  const mark=bom?label==='utf-8'?[239,187,191]:label==='utf-16le'?[255,254]:label==='utf-16be'?[254,255]:[]:[]
+  return mark.length?Uint8Array.from([...mark,...bytes]):bytes}
+ const literal=(v,depth=0)=>{if(depth>64)refuseLimit('Literal nesting limit reached');if(v===null)return 'null';if(typeof v==='boolean')return String(v);if(typeof v==='number')return Number.isNaN(v)?'#nan':v===Infinity?'#infinity':v===-Infinity?'-#infinity':String(v);if(typeof v==='string')return '"'+v.replace(/#\(/g,'#(#)(').replace(/"/g,'""').replace(/\r/g,'#(cr)').replace(/\n/g,'#(lf)').replace(/\t/g,'#(tab)')+'"';if(v instanceof Date)return v.getHours()||v.getMinutes()||v.getSeconds()?`#datetime(${v.getFullYear()}, ${v.getMonth()+1}, ${v.getDate()}, ${v.getHours()}, ${v.getMinutes()}, ${v.getSeconds()})`:`#date(${v.getFullYear()}, ${v.getMonth()+1}, ${v.getDate()})`;if(Array.isArray(v))return '{'+v.map(x=>literal(x,depth+1)).join(', ')+'}';valid(isRecord(v),'Value has no literal form');return '['+Object.keys(v).map(k=>identifier(k)+' = '+literal(v[k],depth+1)).join(', ')+']'}
+ const identifier=name=>/^[\p{L}_][\p{L}\p{N}_]*$/u.test(name)?name:'#"'+name.replace(/"/g,'""')+'"'
+ const guid=()=>globalThis.crypto.randomUUID()
+ const queryString=record=>Object.keys(record).map(k=>out['Uri.EscapeDataString'](k)+'='+out['Uri.EscapeDataString'](String(record[k]))).join('&')
+ const typeNames={'Any.Type':'any','Text.Type':'text','Number.Type':'number','Logical.Type':'logical','Date.Type':'date','DateTime.Type':'datetime','DateTimeZone.Type':'datetimezone','Time.Type':'time','Duration.Type':'duration','Binary.Type':'binary','List.Type':'list','Record.Type':'record','Table.Type':'table','Function.Type':'function','Null.Type':'null','None.Type':'none','Type.Type':'type','Int8.Type':'Int64.Type','Int16.Type':'Int64.Type','Int32.Type':'Int64.Type','Byte.Type':'Int64.Type','Single.Type':'number','Double.Type':'number','Decimal.Type':'number','Character.Type':'text','Guid.Type':'text','Uri.Type':'text','Password.Type':'text'}
+ const ranked=(a,name,criteria,options)=>{
+  if(options!=null&&(!isRecord(options)||Object.keys(options).some(k=>k!=='RankKind')))throw Error('Unsupported rank options')
+  const mode=options?.RankKind??2;valid([0,1,2].includes(mode),'Unsupported rank kind');valid(!a.c.includes(name),'Duplicate column: '+name)
+  const order=sorter(a,criteria),rows=a.r.slice().sort(order);let rank=0
+  return new Tbl([...a.c,name],rows.map((x,i)=>{if(!i||mode===0||order(rows[i-1],x))rank=mode===1?rank+1:i+1;return withFields(x,[[name,rank]])}),{...a.t,[name]:'Int64.Type'})}
+ const percentiles=(xs,at,options)=>{
+  if(options!=null&&(!isRecord(options)||Object.keys(options).some(k=>k!=='PercentileMode')))throw Error('Unsupported percentile options')
+  const mode=options?.PercentileMode??1;valid([1,2,3,4].includes(mode),'Unsupported percentile mode')
+  if(mode===1||mode===4)return percentile(xs,at)
+  const sorted=numbersOf(xs).sort((a,b)=>a-b),n=sorted.length
+  const one=q=>{valid(typeof q==='number'&&q>=0&&q<=1,'Percentile out of range');if(!n)return null;if(mode===3)return sorted[Math.max(0,Math.ceil(q*n)-1)];const i=q*(n+1)-1;valid(i>=0&&i<=n-1,'Percentile out of range for ExcelExc');const low=Math.floor(i);return sorted[low]+(sorted[Math.min(low+1,n-1)]-sorted[low])*(i-low)}
+  return Array.isArray(at)?at.map(one):one(at)}
+ Object.assign(out,typeNames,{
+  'Number.Round':(x,n=0,mode)=>round(x,n??0,rounding(mode)),
+  'Number.Epsilon':Number.MIN_VALUE,'Number.NaN':NaN,'Number.PositiveInfinity':Infinity,'Number.NegativeInfinity':-Infinity,
+  'Number.Random':()=>Math.random(),'Number.RandomBetween':(low,high)=>low+Math.random()*(high-low),
+  'List.Random':(count,seed)=>{if(seed!==undefined&&seed!==null)throw Error('Unsupported seeded random sequence');valid(Number.isInteger(count)&&count>=0,'Count required');if(count>1000000)refuseLimit('Sequence too long');return Array.from({length:count},()=>Math.random())},
+  'Occurrence.First':0,'Occurrence.Last':1,'Occurrence.All':2,
+  'RoundingMode.Up':0,'RoundingMode.Down':1,'RoundingMode.AwayFromZero':2,'RoundingMode.TowardZero':3,'RoundingMode.ToEven':4,
+  'RankKind.Ordinal':0,'RankKind.Dense':1,'RankKind.Competition':2,
+  'PercentileMode.ExcelInc':1,'PercentileMode.ExcelExc':2,'PercentileMode.SqlDisc':3,'PercentileMode.SqlCont':4,
+  'ExtraValues.List':0,'ExtraValues.Error':1,'ExtraValues.Ignore':2,
+  'JoinAlgorithm.Dynamic':0,'JoinAlgorithm.PairwiseHash':1,'JoinAlgorithm.SortMerge':2,'JoinAlgorithm.LeftHash':3,'JoinAlgorithm.RightHash':4,'JoinAlgorithm.LeftIndex':5,'JoinAlgorithm.RightIndex':6,
+  'TextEncoding.Utf8':65001,'TextEncoding.Utf16':1200,'TextEncoding.Unicode':1200,'TextEncoding.BigEndianUnicode':1201,'TextEncoding.Ascii':20127,'TextEncoding.Windows':1252,
+  'Culture.Current':'en-US',
+  'Text.FromBinary':nil((bytes,encoding)=>{valid(bytes instanceof Uint8Array,'Binary required');return new TextDecoder(codec(encoding??65001),{fatal:true}).decode(bytes)}),
+  'Text.ToBinary':nil((s,encoding,bom=false)=>{valid(typeof s==='string','Text required');return encode(s,encoding??65001,bom===true)}),
+  'Text.PositionOf':(s,find,mode,...extra)=>{if(extra.length&&extra[0]!=null)s=s.toLowerCase(),find=find.toLowerCase();if(s===null)return null;const found=[];for(let i=s.indexOf(find);i>=0&&find.length;i=s.indexOf(find,i+find.length))found.push(i);return occurrences(found,mode??0)},
+  'List.PositionOf':(xs,value,mode,criteria)=>{if(criteria!=null)throw Error('Unsupported equation criteria');const found=[];xs.forEach((x,i)=>{if(eq(x,value))found.push(i)});return occurrences(found,mode??0)},
+  'List.Percentile':percentiles,
+  'Table.AddRankColumn':ranked,
+  'Table.Join':(a,ak,b,bk,joinKind,algorithm,comparers)=>{if(comparers!=null)throw Error('Unsupported join comparers');return lib['Table.Join'](a,ak,b,bk,joinKind??0)},
+  'Table.FromList':(list,split,c,missing=null,extra)=>{const mode=extra??2;valid([0,1,2].includes(mode),'Unsupported extra values option');const rows=list.map(x=>split?split(x):[x]),names=shaped(c,rows.reduce((n,x)=>Math.max(n,x.length),1));return typed(fromRows(names,rows.map(x=>{if(mode===1&&x.length>names.length)fail('There were more values than columns');return names.map((_,i)=>mode===0&&i===names.length-1?x.slice(i):x[i]??missing)})),c)},
+  'Splitter.SplitTextByRanges':ranges=>x=>{const s=String(x??'');return ranges.map(r=>s.slice(r[0],r[1]==null?undefined:r[0]+r[1]))},
+  'Text.NewGuid':guid,
+  'Guid.From':nil(s=>{const m=/^\{?([0-9a-f]{8})-?([0-9a-f]{4})-?([0-9a-f]{4})-?([0-9a-f]{4})-?([0-9a-f]{12})\}?$/i.exec(s.trim());valid(m,'Invalid GUID text');return m.slice(1).join('-').toLowerCase()}),
+  'Text.InferNumberType':(s,culture)=>Number.isInteger(numeric(s,culture??'en-US'))?'Int64.Type':'number',
+  'Uri.BuildQueryString':queryString,
+  'Uri.Combine':(base,relative)=>{try{return new URL(relative,base).href}catch{return fail('Invalid URI')}},
+  'Uri.Parts':address=>{let u;try{u=new URL(address)}catch{return fail('Invalid URI: '+address)}return {Scheme:u.protocol.slice(0,-1),Host:u.hostname,Port:+u.port||({'http:':80,'https:':443,'ftp:':21})[u.protocol]||0,Path:u.pathname,Query:Object.fromEntries(u.searchParams),Fragment:u.hash.slice(1),UserName:decodeURIComponent(u.username),Password:decodeURIComponent(u.password)}},
+  'Expression.Constant':value=>literal(value),'Expression.Identifier':identifier,
+  'Table.PositionOfAny':(a,rows,mode,...extra)=>{if(extra.length&&extra[0]!=null)throw Error('Unsupported equation criteria');const found=[];a.r.forEach((x,i)=>{if(rows.some(row=>matches(x,row)))found.push(i)});return occurrences(found,mode??0)},
+  'DateTimeZone.From':zoneFrom,'DateTimeZone.FromText':zoneFrom,
+  'DateTimeZone.UtcNow':utcNow,'DateTimeZone.FixedUtcNow':utcNow,'DateTimeZone.LocalNow':zoneNow,'DateTimeZone.FixedLocalNow':zoneNow,
+  'DateTimeZone.ToUtc':nil(x=>atOffset(instant(x),0)),
+  'DateTimeZone.ToLocal':nil(x=>{const at=new Date(instant(x));return zoned(at,localOffset(at))}),
+  'DateTimeZone.SwitchZone':nil((x,hours,minutes=0)=>atOffset(instant(x),hours*60+minutes)),
+  'DateTimeZone.ToText':nil(x=>stampText(kind(x,'datetimezone'))),
+  'DateTimeZone.ToRecord':nil(x=>{const d=kind(x,'datetimezone').local;return {Year:d.getFullYear(),Month:d.getMonth()+1,Day:d.getDate(),Hour:d.getHours(),Minute:d.getMinutes(),Second:d.getSeconds(),ZoneHours:Math.trunc(x.offset/60),ZoneMinutes:x.offset%60}}),
+  'DateTime.AddZone':nil((x,hours,minutes=0)=>zoned(day(x),hours*60+minutes)),
+  'DateTime.FromFileTime':nil(fileTime),
+  'DateTimeZone.FromFileTime':nil(n=>{const d=fileTime(n);return zoned(d,localOffset(d))})
  })
  Object.assign(out,{
   '#infinity':Infinity,'#nan':NaN,'Number.IsNaN':x=>Number.isNaN(x),

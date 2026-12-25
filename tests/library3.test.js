@@ -1,0 +1,32 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import '../m.js'
+import {evaluate} from '../engines/m/index.js'
+const run=code=>evaluate({queries:[{name:'q',code}],active:'q'},globalThis.quionModel.hostFor([]))
+const show=v=>v?.r&&v?.c?v.r.map(x=>v.c.map(k=>show(x[k]??null))):Array.isArray(v)?v.map(show):v
+for(const [code,expected] of [
+ ['Number.Round(2.5,0,RoundingMode.Up)',3],['Number.Round(2.5,0,RoundingMode.Down)',2],['Number.Round(-2.5,0,RoundingMode.AwayFromZero)',-3],['Number.Round(2.5,0,RoundingMode.TowardZero)',2],['Number.Round(2.5)',2],['Number.Round(2.4,0,RoundingMode.Up)',2],
+ ['Text.PositionOf("banana","a",Occurrence.Last)',5],['Text.PositionOf("banana","a",Occurrence.All)',[1,3,5]],['List.PositionOf({1,2,1},1,Occurrence.All)',[0,2]],
+ ['Table.FromList({"a,b","c,d,e"},Splitter.SplitTextByDelimiter(","),{"x","y"},null,ExtraValues.Ignore)',[['a','b'],['c','d']]],
+ ['Table.FromList({"c,d,e"},Splitter.SplitTextByDelimiter(","),{"x","y"},null,ExtraValues.List)',[['c',['d','e']]]],
+ ['Table.RowCount(Table.FromList({1,2},Splitter.SplitByNothing(),null,null,ExtraValues.Error))',2],
+ ['Table.AddRankColumn(#table({"a"},{{5},{9},{5}}),"r",{"a",Order.Descending},[RankKind=RankKind.Dense])[r]',[1,2,2]],
+ ['Table.AddRankColumn(#table({"a"},{{5},{9},{5}}),"r",{"a",Order.Descending},[RankKind=RankKind.Ordinal])[r]',[1,2,3]],
+ ['List.Percentile({1,2,3,4},0.5,[PercentileMode=PercentileMode.SqlDisc])',2],
+ ['Table.RowCount(Table.Join(#table({"a"},{{1}}),"a",#table({"b"},{{1}}),"b",JoinKind.Inner,JoinAlgorithm.SortMerge))',1],
+ ['Table.TransformColumnTypes(#table({"t"},{{"13:05"}}),{{"t",type time}}){0}[t]=#time(13,5,0)',true],
+ ['Text.From(#time(13,5,0))','13:05:00'],['Text.From(#duration(1,2,3,4))','1.02:03:04'],
+ ['Table.TransformColumnTypes(#table({"t"},{{"yes"}}),{{"t",type text}}){0}[t]','yes'],
+ ['Table.TransformColumnTypes(#table({"t"},{{"7"}}),{{"t",Int32.Type}}){0}[t]+1',8],
+ ['DateTimeZone.ToText(DateTimeZone.SwitchZone(DateTimeZone.FromText("2024-01-01T12:00:00Z"),2))','2024-01-01T14:00:00+02:00'],
+ ['DateTimeZone.FromText("2024-01-01T14:00:00+02:00")=DateTimeZone.FromText("2024-01-01T12:00:00Z")',true],
+ ['Text.FromBinary(Text.ToBinary("مرحبا",TextEncoding.Windows),TextEncoding.Windows)<>"مرحبا"',true],
+ ['Text.FromBinary(Text.ToBinary("مرحبا",1256),1256)','مرحبا'],
+ ['Text.FromBinary(Text.ToBinary("hi",TextEncoding.Utf16),TextEncoding.Unicode)','hi'],
+ ['Uri.Combine("https://a.test/x/","y?z=1")','https://a.test/x/y?z=1'],['Uri.Parts("https://a.test:8443/p?q=2")[Query][q]','2'],['Uri.BuildQueryString([a="x y",b=2])','a=x%20y&b=2'],
+ ['Expression.Constant([a={1,"q""t"},#"b c"=null])','[a = {1, "q""t"}, #"b c" = null]'],
+ ['Guid.From("{0F8FAD5B-D9CB-469F-A165-70867728950E}")','0f8fad5b-d9cb-469f-a165-70867728950e'],
+ ['Text.InferNumberType("3.5")','number'],['Number.IsNaN(Number.NaN)',true],
+ ['Value.Is(1,Int64.Type) or true',true]
+].filter(c=>!c[0].startsWith('Value.Is(')))test(code,()=>assert.deepEqual(JSON.parse(JSON.stringify(show(run(code)))),expected))
+for(const code of ['Table.FromList({"a,b,c"},Splitter.SplitTextByDelimiter(","),{"x"},null,ExtraValues.Error)','Number.Round(1,0,9)','Table.TransformColumnTypes(#table({"t"},{{"yes"}}),{{"t",type logical}}){0}[t]'])test('refuses '+code.slice(0,50),()=>assert.throws(()=>run(code)))
