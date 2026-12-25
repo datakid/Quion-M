@@ -52,3 +52,4 @@ test('combine files from a mapped folder like Excel generated code',()=>{
  assert.deepEqual(out.r.map(x=>out.c.map(k=>x[k])),[['feb.csv','S','2'],['jan.csv','N','1']])
  assert.throws(()=>evaluate({queries:[{name:'q',code:'Folder.Files("C:\\Nowhere")'}],active:'q'},globalThis.quionModel.hostFor(monthly)),/Map this folder/)
 })
+test('Record.TransformFields keeps other fields lazy',()=>assert.equal(run('Record.TransformFields([a=error "unused",b=2],{"b",each _*3})[b]'),6))

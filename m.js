@@ -393,7 +393,15 @@ function extended(){
  periods['Date.IsInYearToDate']=nil(x=>{valid(x instanceof Date,'Date required');const today=new Date;return x.getFullYear()===today.getFullYear()&&(x.getMonth()-today.getMonth()||x.getDate()-today.getDate())<=0})
  periods['List.Modes']=xs=>{const counts=tally(xs),best=Math.max(0,...counts.values()),seen=new Set;return xs.filter(x=>{const k=itemKey(x);if(counts.get(k)!==best||seen.has(k))return false;seen.add(k);return true})}
  periods['Table.SplitAt']=(a,n)=>{valid(Number.isInteger(n)&&n>=0,'Count required');return [a.rows(a.r.slice(0,n)),a.rows(a.r.slice(n))]}
- periods['Record.TransformFields']=(record,ops,missing=0)=>{valid(Array.isArray(ops),'Transform list required');const next={...record};for(const [name,change] of typeof ops[0]==='string'?[ops]:ops){if(Object.hasOwn(next,name))next[name]=change(next[name]);else if(missing===2)next[name]=null;else valid(missing===1,'Field not found: '+name)}return next}
+ periods['Record.TransformFields']=(record,ops,missing=0)=>{
+  valid(Array.isArray(ops),'Transform list required')
+  const changes=new Map(typeof ops[0]==='string'?[ops]:ops),absent=[...changes.keys()].filter(name=>!own(record,name))
+  if(absent.length&&missing===0)fail('Field not found: '+absent[0])
+  const next=Object.create(null)
+  for(const name of Object.keys(record)){const change=changes.get(name);if(!change){Object.defineProperty(next,name,Object.getOwnPropertyDescriptor(record,name));continue}let done=false,value;Object.defineProperty(next,name,{enumerable:true,get(){if(!done){value=change(record[name]);done=true}return value}})}
+  if(missing===2)for(const name of absent)next[name]=null
+  return next
+ }
  Object.assign(out,periods,{
   'DateTime.LocalNow':now,'DateTime.FixedLocalNow':now,
   'QuoteStyle.None':0,'QuoteStyle.Csv':1,
