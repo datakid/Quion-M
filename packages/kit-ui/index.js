@@ -48,7 +48,7 @@ function render(){
 }
 function select(d){if(p.active!==d.id){p.active=d.id;p.app=d.lang;change();render()}closeRail();editor.focus()}
 function add(d){if(p.docs.length>=96)throw Error('96 source limit');p.docs.push(d);select(d)}
-function replace(next){validateProject(next);if(dirty&&!confirm('Discard unsaved edits in this Kit window?'))return;invalidate();p=next;dirty=false;render()}
+async function replace(next){validateProject(next);if(dirty&&!await window.quionAsk('Discard unsaved edits in this Kit window?'))return;invalidate();p=next;dirty=false;render()}
 async function job(operation,payload){
  cancel();const ticket=token,start=performance.now();running=true
  try{
@@ -60,14 +60,14 @@ async function job(operation,payload){
 }
 async function open(file){
  const staged=await job('inspect',file);if(!staged)return
- if(staged.container){notes=['Read-only container · no parts executed or bound',...staged.container.map(x=>`${x.status} · ${x.path} · ${x.bytes} bytes`)];show('trace');status('Container inventory only');if(staged.container.some(x=>x.path==='xl/workbook.xml')&&staged.container.some(x=>x.path==='[Content_Types].xml')&&confirm('Inspect worksheet values? Uses row one as headers. Embedded code is not imported.')){const data=await job('workbook',{file});if(data)choose('Bind worksheet values',data.sheets.map(x=>[x.name+' · '+x.table.rows.length+' rows',()=>bind(x,file.name)]))}return}
- if(staged.project){const next=staged.project;if(confirm(`${next.name} · ${next.docs.length} sources · ${Object.keys(next.book).length} tables\n${next.docs.slice(0,8).map(d=>d.name).join(', ')}\nOpen in memory without running?`))replace(next);else status('Open cancelled');return}
+ if(staged.container){notes=['Read-only container · no parts executed or bound',...staged.container.map(x=>`${x.status} · ${x.path} · ${x.bytes} bytes`)];show('trace');status('Container inventory only');if(staged.container.some(x=>x.path==='xl/workbook.xml')&&staged.container.some(x=>x.path==='[Content_Types].xml')&&await window.quionAsk('Inspect worksheet values? Uses row one as headers. Embedded code is not imported.')){const data=await job('workbook',{file});if(data)choose('Bind worksheet values',data.sheets.map(x=>[x.name+' · '+x.table.rows.length+' rows',()=>bind(x,file.name)]))}return}
+ if(staged.project){const next=staged.project;if(await window.quionAsk(`${next.name} · ${next.docs.length} sources · ${Object.keys(next.book).length} tables\n${next.docs.slice(0,8).map(d=>d.name).join(', ')}\nOpen in memory without running?`))replace(next);else status('Open cancelled');return}
  if(staged.doc){add(staged.doc);return}
  bind(staged,file.name)
 }
-function bind({table,name},origin){
+async function bind({table,name},origin){
  let k=name,n=1;while(Object.hasOwn(p.book,k))k=name+' '+(++n)
- if(!confirm(`Bind ${k} · ${table.rows.length} rows × ${table.columns.length} columns?`))return
+ if(!await window.quionAsk(`Bind ${k} · ${table.rows.length} rows × ${table.columns.length} columns?`))return
  const book={...p.book,[k]:[table.columns,...table.rows]};validateProject({...p,book,sheet:k});p.book=book;p.sheet=k;p.lineage.push({origin,table:k,revision:p.revision});change();render()
 }
 async function save(snapshot=false){
@@ -76,13 +76,13 @@ async function save(snapshot=false){
  await decode(blob);if(base===p&&rev===p.revision&&message==='Copy verified'){dirty=false;inspector()}
  status(message+' · revision '+rev)
 }
-function rename(target){const name=prompt('Name',target.name)?.trim();if(name&&name!==target.name){target.name=name;change();files();document.title=`Quion ${p.app.toUpperCase()} · ${p.name}`}}
+async function rename(target){const name=await window.quionAsk('Name',target.name)?.trim();if(name&&name!==target.name){target.name=name;change();files();document.title=`Quion ${p.app.toUpperCase()} · ${p.name}`}}
 const commands={
- 'New project':()=>{const name=prompt('New project name','Untitled')?.trim();if(name)replace(blank(p.app,name))},
+ 'New project':async()=>{const name=await window.quionAsk('New project name','Untitled')?.trim();if(name)await replace(blank(p.app,name))},
  'Open file':async()=>open(await host.openFile()),'Recent files':()=>choose('Recent files · this session',host.recentFiles.map(f=>[f.name,()=>open(f)])),
- 'New source':()=>{const name=prompt('Source name','Source '+(p.docs.length+1))?.trim();if(name)add(part(p.app,name,''))},'Rename source':()=>rename(doc()),'Rename project':()=>rename(p),
+ 'New source':async()=>{const name=await window.quionAsk('Source name','Source '+(p.docs.length+1))?.trim();if(name)add(part(p.app,name,''))},'Rename source':()=>rename(doc()),'Rename project':()=>rename(p),
  'Save copy':()=>save(),'Save local snapshot':()=>save(true),'Restore snapshot':async()=>{const items=await host.snapshots();if(!items.length)return status('No local snapshots');choose('Snapshots',items.map(x=>[new Date(x.time).toLocaleString()+' · '+x.size+' bytes',async()=>open(await host.restore(x.key))]))},
- 'Bind result as new table':()=>{if(!result?.[0]?.length)throw Error('Run a source first');const name=prompt('Table name','Result')?.trim();if(!name)return;const [headers,...data]=result,columns=headers.map(String);if(new Set(columns).size!==columns.length||columns.some(c=>!c.trim()))throw Error('Unique headers required');const rows=data.map(row=>Array.from({length:columns.length},(_,i)=>{const v=row[i];if(v instanceof Date)return v.toISOString();if(v==null)return null;if(typeof v==='boolean'||typeof v==='string'||Number.isFinite(v))return v;throw Error('Scalar cells required')}));if(data.some(r=>r.length>columns.length))throw Error('Missing headers');bind({name,table:{columns,rows}},doc().id)},
+ 'Bind result as new table':async()=>{if(!result?.[0]?.length)throw Error('Run a source first');const name=await window.quionAsk('Table name','Result')?.trim();if(!name)return;const [headers,...data]=result,columns=headers.map(String);if(new Set(columns).size!==columns.length||columns.some(c=>!c.trim()))throw Error('Unique headers required');const rows=data.map(row=>Array.from({length:columns.length},(_,i)=>{const v=row[i];if(v instanceof Date)return v.toISOString();if(v==null)return null;if(typeof v==='boolean'||typeof v==='string'||Number.isFinite(v))return v;throw Error('Scalar cells required')}));if(data.some(r=>r.length>columns.length))throw Error('Missing headers');bind({name,table:{columns,rows}},doc().id)},
  'Export source':()=>host.saveFile(doc().name+'.'+doc().extension,new Blob([doc().code])).then(s=>status(s)),
  'Download Source ZIP':()=>bundle(status),
  'Toggle panes':()=>document.body.classList.toggle(innerWidth<=680?'show':'hide'),Theme:()=>root.classList.toggle('ink'),Preflight:()=>job('preflight',p),Run:()=>job('run',p),Cancel:cancel,
