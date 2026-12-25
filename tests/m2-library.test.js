@@ -60,3 +60,11 @@ test('list, record and table types',()=>{
  assert.equal(value('Type.TableColumn(type table [a=date], "a")'),'date')
  assert.throws(()=>value('Type.ListItem(type number)'),/list type/)
 })
+
+test('lines, format transforms and row positions',()=>{
+ assert.equal(value('Binary.Length(Lines.ToBinary({"a","b"}))'),6)
+ assert.equal(value('BinaryFormat.Transform(BinaryFormat.Byte, each _ * 2)(Binary.FromList({4}))'),8)
+ assert.equal(value('BinaryFormat.Null(Binary.FromList({}))'),null)
+ assert.equal(value('Table.PositionOfAny(#table({"a"},{{1},{2},{3}}), {[a=3],[a=2]})'),1)
+ assert.equal(value('Table.PositionOfAny(#table({"a"},{{1}}), {[a=9]})'),-1)
+})

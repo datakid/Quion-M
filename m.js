@@ -153,7 +153,7 @@ for(const [lo,hi,names] of [
  [4,4,'List.ReplaceValue Table.AlternateRows Table.ReplaceRows Table.Partition'],
  [2,4,'List.Alternate'],
  [3,4,'Table.CombineColumnsToRecord'],
- [5,5,'Table.AddJoinColumn'],[1,1,'List.Modes Date.IsInYearToDate '+['Hour','Minute','Second'].flatMap(n=>['Current','Previous','Next'].map(w=>'DateTime.IsIn'+w+n)).join(' ')],[1,2,['Hour','Minute','Second'].flatMap(n=>['Previous','Next'].map(w=>'DateTime.IsIn'+w+'N'+n+'s')).join(' ')],[2,2,'Table.SplitAt'],[2,3,'Record.TransformFields'],[0,0,'Text.NewGuid Number.Random'],[1,1,'Binary.ApproximateLength Binary.Buffer Guid.From'],[2,2,'Binary.Split Number.RandomBetween Uri.Combine'],[2,3,'Binary.Range'],[0,0,'DateTimeZone.LocalNow DateTimeZone.FixedLocalNow DateTimeZone.UtcNow DateTimeZone.FixedUtcNow'],[1,1,'DateTimeZone.ToUtc DateTimeZone.ToLocal DateTimeZone.ToRecord DateTimeZone.From'],[2,3,'DateTimeZone.SwitchZone']])for(const name of names.split(' '))mArity.set(name,[lo,hi])
+ [5,5,'Table.AddJoinColumn'],[1,1,'List.Modes Date.IsInYearToDate '+['Hour','Minute','Second'].flatMap(n=>['Current','Previous','Next'].map(w=>'DateTime.IsIn'+w+n)).join(' ')],[1,2,['Hour','Minute','Second'].flatMap(n=>['Previous','Next'].map(w=>'DateTime.IsIn'+w+'N'+n+'s')).join(' ')],[2,2,'Table.SplitAt'],[2,3,'Record.TransformFields'],[0,0,'Text.NewGuid Number.Random'],[1,1,'Binary.ApproximateLength Binary.Buffer Guid.From'],[2,2,'Binary.Split Number.RandomBetween Uri.Combine'],[2,3,'Binary.Range'],[0,0,'DateTimeZone.LocalNow DateTimeZone.FixedLocalNow DateTimeZone.UtcNow DateTimeZone.FixedUtcNow'],[1,1,'DateTimeZone.ToUtc DateTimeZone.ToLocal DateTimeZone.ToRecord DateTimeZone.From'],[2,3,'DateTimeZone.SwitchZone'],[1,2,'Lines.ToBinary'],[2,2,'BinaryFormat.Transform Table.PositionOfAny']])for(const name of names.split(' '))mArity.set(name,[lo,hi])
 const strictInputs=[
  ['Text.Length Text.Upper Text.Lower Text.Proper Text.Trim Text.TrimStart Text.TrimEnd Text.Clean Text.Start Text.End Text.Middle Text.Range Text.Contains Text.StartsWith Text.EndsWith Text.Replace Text.PositionOf Text.Split Text.SplitAny Text.PadStart Text.PadEnd Text.Reverse Text.Remove Text.Select Text.Insert Text.RemoveRange Text.ReplaceRange Text.At Text.BeforeDelimiter Text.AfterDelimiter Text.BetweenDelimiters Text.Repeat Text.ToList Text.PositionOfAny',x=>typeof x==='string','text'],
  ['Number.Abs Number.Sign Number.Sqrt Number.Round Number.RoundUp Number.RoundDown Number.Mod Number.Power Number.Log Number.IsEven Number.IsOdd',x=>typeof x==='number','number'],
@@ -446,6 +446,10 @@ function extended(){
  periods['Type.ClosedRecord']=t=>({type:'record',shape:needType(t,'record').shape??[],open:false})
  periods['Type.TableRow']=t=>({type:'record',open:false,shape:typeColumns(t).map(c=>({name:c.name,type:{type:c.spec.name},optional:false}))})
  periods['Type.TableColumn']=(t,name)=>{const found=typeColumns(t).find(c=>c.name===name);valid(found,'Column not found: '+name);return found.spec.name}
+ periods['Lines.ToBinary']=(lines,separator='\r\n')=>{valid(Array.isArray(lines)&&lines.every(line=>typeof line==='string')&&typeof separator==='string','Text lines required');return new TextEncoder().encode(lines.map(line=>line+separator).join(''))}
+ periods['BinaryFormat.Null']=layout(0,()=>null)
+ periods['BinaryFormat.Transform']=(format,change)=>{const inner=shape(format);valid(typeof change==='function','Transform function required');return layout(inner.size,(all,at,little)=>change(inner.read(all,at,little)))}
+ periods['Table.PositionOfAny']=(a,wanted)=>{valid(Array.isArray(wanted)&&wanted.every(row=>Object.keys(row).every(name=>a.c.includes(name))),'Rows with known columns required');return a.r.findIndex(row=>wanted.some(match=>Object.keys(match).every(name=>eq(row[name],match[name]))))}
  Object.assign(out,periods,{
   'DateTime.LocalNow':now,'DateTime.FixedLocalNow':now,
   'QuoteStyle.None':0,'QuoteStyle.Csv':1,
