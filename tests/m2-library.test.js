@@ -48,3 +48,15 @@ test('fixed-size binary formats',()=>{
  assert.equal(value('List.Sum(BinaryFormat.List(BinaryFormat.Byte, 4)('+bytes+'))'),3)
  assert.throws(()=>value('BinaryFormat.Double(Binary.FromList({1}))'),/too short/)
 })
+
+test('list, record and table types',()=>{
+ assert.equal(value('Type.ListItem(type {number})'),'number')
+ assert.equal(value('Type.ListItem(Type.ListItem(type {{text}}))'),'text')
+ assert.equal(value('Type.ListItem(type list)'),'any')
+ assert.equal(value('Type.RecordFields(type [a=number, optional b=text])[b][Optional]'),true)
+ assert.equal(value('Type.IsOpenRecord(type [a=number])'),false)
+ assert.equal(value('Type.IsOpenRecord(Type.OpenRecord(type [a=number]))'),true)
+ assert.equal(value('Type.RecordFields(Type.TableRow(type table [a=text]))[a][Type]'),'text')
+ assert.equal(value('Type.TableColumn(type table [a=date], "a")'),'date')
+ assert.throws(()=>value('Type.ListItem(type number)'),/list type/)
+})

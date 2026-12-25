@@ -28,8 +28,8 @@ export function parse(src){
  function fieldName(){let name=namePart();while(named(peek().v))name+=' '+namePart();return name}
  function typeValue(){
   const nullable=is('nullable');if(nullable)take()
-  if(is('{')){take();typeValue();take('}');return {type:'list',nullable}}
-  if(is('[')){take();sequence(']',()=>{if(is('...')){take();return}if(is('optional'))take();fieldName();if(is('=')){take();typeValue()}});return {type:'record',nullable}}
+  if(is('{')){take();const item=typeValue();take('}');return Object.defineProperty({type:'list',nullable,item},'toJSON',{value:()=>'list'})}
+  if(is('[')){take();let open=false;const shape=[];sequence(']',()=>{if(is('...')){take();open=true;return}const optional=is('optional');if(optional)take();const name=fieldName();let type={type:'any'};if(is('=')){take();type=typeValue()}shape.push({name,type,optional})});return Object.defineProperty({type:'record',nullable,shape,open},'toJSON',{value:()=>'record'})}
   if(is('function')){take();take('(');sequence(')',()=>{if(is('optional'))take();id();take('as');typeValue()});take('as');typeValue();return {type:'function',nullable}}
   const token=peek(),name=id(),alias={'Number.Type':'number','Double.Type':'number','Text.Type':'text','Date.Type':'date','DateTime.Type':'datetime','Logical.Type':'logical','Any.Type':'any','Int32.Type':'Int64.Type','Int16.Type':'Int64.Type'}[name]??name
   if(name==='table'&&is('[')){take();return {type:'table',nullable,fields:sequence(']',()=>{const field=fieldName();let spec={name:'any',nullable:true};if(is('=')){take();const t=typeValue();spec={name:t.type,nullable:t.nullable}}return {name:field,spec}})}}
@@ -163,7 +163,7 @@ export function evaluate({queries,active,step,inspect,limit,items},host){
   if(--budget<0)fail('Evaluation limit reached',n.t)
   const ev=x=>plain(run(x,s))
   switch(n.k){
-   case 'literal':return host && n.value?.type&&!n.value.fields ? n.value.type : n.value
+   case 'literal':return host && n.value?.type&&!n.value.fields&&!n.value.shape&&!(n.value.item&&(n.value.item.type!=='any'||n.value.item.shape)) ? n.value.type : n.value
    case 'as':return enforce(run(n.base,s),n.spec)
    case 'is':{const x=ev(n.base);try{enforce(x,n.spec);return true}catch(e){if(e.hard!==false)throw e;return false}}
    case 'project':{const x=ev(n.base),cs=n.fields;if(host&&x instanceof host.Tbl){if(!n.optional)return x.select(cs);return new host.Tbl(cs,x.r.map(r=>Object.fromEntries(cs.map(k=>[k,r[k]??null]))),x.t)}check(x!=null&&[null,Object.prototype].includes(Object.getPrototypeOf(x)),'Record required');const out=Object.create(null);for(const k of cs){const field=Object.getOwnPropertyDescriptor(x,k);check(n.optional||field,'Missing field: '+k);check(!Object.hasOwn(out,k),'Duplicate field: '+k);Object.defineProperty(out,k,field??{value:null,enumerable:true})}return out}
@@ -195,7 +195,7 @@ export function evaluate({queries,active,step,inspect,limit,items},host){
   }
  }catch(e){if((e instanceof TypeError||e instanceof RangeError)&&e.hard===undefined)e=Object.assign(new Error(e instanceof RangeError?'Evaluation exceeds engine limits':'Invalid argument type'+(n.base?.name?' for '+n.base.name:'')),{hard:true});e.at??=n.t?.at;e.end??=n.t?.end;e.query??=owner.get(n);if(n.k==='call'&&(e.frames?.length??0)<16)(e.frames??=[]).push({query:owner.get(n),at:n.t.at,end:n.end??n.t.end});throw e}}
  for(const [name,tree] of trees)env.set(name,cell(()=>{try{return run(tree,env)}catch(e){e.query??=name;throw e}},name))
- const value=plain(env.get(active)());if(host)return value;if(typeof value==='function')fail('Function values cannot be previewed')
+ const raw=plain(env.get(active)()),value=raw&&Object.hasOwn(raw,'toJSON')&&!Object.keys(raw).includes('toJSON')?raw.type:raw;if(host)return value;if(typeof value==='function')fail('Function values cannot be previewed')
  const kind=value?.columns&&value.rows?'Table':Array.isArray(value)?'List':value===null?'Null':typeof value==='object'?'Record':typeof value==='boolean'?'Logical':typeof value==='string'?'Text':'Number'
  const result=kind==='Table'?table(value.columns,value.rows):table(['Value'],(Array.isArray(value)?value:[value]).map(x=>[x]))
  if(result.columns.length>500||result.rows.length>100000||result.columns.length*result.rows.length>2000000)fail('Preview exceeds the result budget')

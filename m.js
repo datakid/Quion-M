@@ -436,6 +436,16 @@ function extended(){
  periods['BinaryFormat.Text']=length=>layout(count(length),(all,at)=>new TextDecoder('utf8',{fatal:true}).decode(all.subarray(at,at+length)))
  periods['BinaryFormat.List']=(format,total)=>{const item=shape(format);return layout(item.size*count(total),(all,at,little)=>Array.from({length:total},(_,i)=>item.read(all,at+i*item.size,little)))}
  periods['BinaryFormat.Record']=record=>{const fields=Object.keys(record).map(name=>[name,shape(record[name])]);return layout(fields.reduce((sum,[,f])=>sum+f.size,0),(all,at,little)=>Object.fromEntries(fields.map(([name,f])=>{const value=f.read(all,at,little);at+=f.size;return [name,value]})))}
+ const typePlain=t=>t&&typeof t==='object'&&!t.fields&&!t.shape&&!t.item?t.type:t
+ const needType=(t,base)=>{valid((typeof t==='string'?t:t?.type)===base,'A '+base+' type is required');return t}
+ const typeColumns=t=>{valid(needType(t,'table').fields,'Table type has no column list');return t.fields}
+ periods['Type.ListItem']=t=>typePlain(needType(t,'list').item)??'any'
+ periods['Type.RecordFields']=t=>Object.fromEntries((needType(t,'record').shape??[]).map(f=>[f.name,{Type:typePlain(f.type),Optional:f.optional}]))
+ periods['Type.IsOpenRecord']=t=>needType(t,'record').open??true
+ periods['Type.OpenRecord']=t=>({type:'record',shape:needType(t,'record').shape??[],open:true})
+ periods['Type.ClosedRecord']=t=>({type:'record',shape:needType(t,'record').shape??[],open:false})
+ periods['Type.TableRow']=t=>({type:'record',open:false,shape:typeColumns(t).map(c=>({name:c.name,type:{type:c.spec.name},optional:false}))})
+ periods['Type.TableColumn']=(t,name)=>{const found=typeColumns(t).find(c=>c.name===name);valid(found,'Column not found: '+name);return found.spec.name}
  Object.assign(out,periods,{
   'DateTime.LocalNow':now,'DateTime.FixedLocalNow':now,
   'QuoteStyle.None':0,'QuoteStyle.Csv':1,
