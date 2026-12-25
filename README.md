@@ -17,6 +17,12 @@ Serve this directory on localhost or HTTPS, for example `python -m http.server 8
 - File → Download Project or Ctrl/Cmd+S saves the workbook as JSON `.quion`, including local snapshots. Opening a different workbook replaces the current project after confirmation. Reopen a downloaded copy to check it before relying on it. Existing preview v1 and M-only Kit v1 archives can be converted; metadata is not guaranteed to round-trip.
 - File → Download Source ZIP fetches all application files, tests, notices and docs listed in `source.js`. No open workbook is archived. If a host blocks static file downloads, export this project from the site editor instead.
 
+## Desktop app
+
+`desktop/` is a Rust (Tauri 2) shell around the same workbench. It reads `File.Contents` and `Folder.Files` paths straight from disk after you allow each one, "Refresh Preview" re-reads them, exports use the native Save dialog, and `.pq` and `.quion` files open with it.
+
+Installers for Windows, macOS and Linux are attached to each "Desktop" run under Actions. They are unsigned, so Windows SmartScreen and macOS Gatekeeper will warn. To build locally: `cd desktop && npx @tauri-apps/cli@2.13.0 build`.
+
 ## Imports and exports
 
 To run an existing workbook: File → Inspect Workbook Queries, keep "Load named tables and ranges" checked so `Excel.CurrentWorkbook` resolves, then use "Choose file" on any query that reports an unmapped path. A mapped Excel file supplies every sheet, table and named range under that path to `Excel.Workbook`. `Folder.Files` offers a multi-file picker and works with the Excel "combine files" pattern.
