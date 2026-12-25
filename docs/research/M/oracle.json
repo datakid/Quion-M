@@ -132,5 +132,38 @@
   "source": "quion",
   "code": "BinaryFormat.Record([A=BinaryFormat.Byte, B=\"x\"])(#binary({1}))",
   "expected": "[A=1,B=\"x\"]"
+ },
+ {
+  "id": "binaryformat-list-0",
+  "source": "docs",
+  "page": "https://learn.microsoft.com/en-us/powerquery-m/binaryformat-list",
+  "code": "BinaryFormat.List(BinaryFormat.Byte)(#binary({1,2,3}))",
+  "expected": "{1,2,3}"
+ },
+ {
+  "id": "binaryformat-list-1",
+  "source": "docs",
+  "page": "https://learn.microsoft.com/en-us/powerquery-m/binaryformat-list",
+  "code": "BinaryFormat.List(BinaryFormat.Byte, 2)(#binary({1,2,3}))",
+  "expected": "{1,2}"
+ },
+ {
+  "id": "binaryformat-list-2",
+  "source": "docs",
+  "page": "https://learn.microsoft.com/en-us/powerquery-m/binaryformat-list",
+  "code": "BinaryFormat.List(BinaryFormat.Byte, (x) => x < 2)(#binary({1,2,3}))",
+  "expected": "{1,2}"
+ },
+ {
+  "id": "list with count prefix",
+  "source": "quion",
+  "code": "BinaryFormat.List(BinaryFormat.Byte, BinaryFormat.Byte)(#binary({2,7,8,9}))",
+  "expected": "{7,8}"
+ },
+ {
+  "id": "open list inside record fails",
+  "source": "quion",
+  "code": "(try BinaryFormat.Record([a=BinaryFormat.List(BinaryFormat.Byte)])(#binary({1})))[HasError]",
+  "expected": "true"
  }
 ]

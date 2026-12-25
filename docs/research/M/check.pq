@@ -20,7 +20,12 @@ let
   {"datetimezone-switchzone-0", "docs", () => DateTimeZone.ToRecord(DateTimeZone.SwitchZone(#datetimezone(2010,12,31,11,56,02,7,30),8)), () => DateTimeZone.ToRecord(#datetimezone(2010,12,31,12,26,2,8,0))},
   {"datetimezone-switchzone-1", "docs", () => DateTimeZone.ToRecord(DateTimeZone.SwitchZone(#datetimezone(2010,12,31,11,56,02,7,30),0,-30)), () => DateTimeZone.ToRecord(#datetimezone(2010,12,31,3,56,2,0,-30))},
   {"binaryformat-record-0", "docs", () => BinaryFormat.Record([A=BinaryFormat.UnsignedInteger16, B=BinaryFormat.UnsignedInteger32])(#binary({0x00,0x01,0x00,0x00,0x00,0x02})), () => [A=1,B=2]},
-  {"record echoes plain values", "quion", () => BinaryFormat.Record([A=BinaryFormat.Byte, B="x"])(#binary({1})), () => [A=1,B="x"]}
+  {"record echoes plain values", "quion", () => BinaryFormat.Record([A=BinaryFormat.Byte, B="x"])(#binary({1})), () => [A=1,B="x"]},
+  {"binaryformat-list-0", "docs", () => BinaryFormat.List(BinaryFormat.Byte)(#binary({1,2,3})), () => {1,2,3}},
+  {"binaryformat-list-1", "docs", () => BinaryFormat.List(BinaryFormat.Byte, 2)(#binary({1,2,3})), () => {1,2}},
+  {"binaryformat-list-2", "docs", () => BinaryFormat.List(BinaryFormat.Byte, (x) => x < 2)(#binary({1,2,3})), () => {1,2}},
+  {"list with count prefix", "quion", () => BinaryFormat.List(BinaryFormat.Byte, BinaryFormat.Byte)(#binary({2,7,8,9})), () => {7,8}},
+  {"open list inside record fails", "quion", () => (try BinaryFormat.Record([a=BinaryFormat.List(BinaryFormat.Byte)])(#binary({1})))[HasError], () => true}
  },
  rows = List.Transform(cases, each let got = try _{2}() in [Case = _{0}, Source = _{1}, Pass = if got[HasError] then false else got[Value] = _{3}(), Actual = if got[HasError] then got[Error][Message] else got[Value]])
 in
