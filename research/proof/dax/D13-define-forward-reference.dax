@@ -1,5 +1,0 @@
-DEFINE
-    MEASURE Sales[A] = [B] + 1
-    MEASURE Sales[B] = SUM ( Sales[Quantity] )
-EVALUATE
-ROW ( "A", [A], "B", [B] )

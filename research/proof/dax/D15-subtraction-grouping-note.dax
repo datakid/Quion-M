@@ -1,2 +1,0 @@
-EVALUATE
-ROW ( "Sub", 10 - 3 - 2, "Div", 100 / 10 / 5 )

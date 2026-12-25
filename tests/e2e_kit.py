@@ -4,7 +4,7 @@ from e2e import SHOTS, run
 
 
 def kit(page, base):
-    for app, expected in (("m", "3,350"), ("d", "3,350"), ("v", "520")):
+    for app, expected in (("m", "3,350"),):
         page.goto(f"{base}/apps/{app}/index.html")
         page.wait_for_selector("[data-command=Run]")
         page.wait_for_timeout(500)

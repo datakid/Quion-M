@@ -1,2 +1,0 @@
-EVALUATE
-ROW ( "NegSquare", -2 ^ 2, "ParenNegSquare", ( -2 ) ^ 2 )

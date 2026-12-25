@@ -1,4 +1,4 @@
-const lex = /\s+|\/\/[^\r\n]*|\/\*[\s\S]*?\*\/|#?"(?:[^"]|"")*"|0[xX][\da-fA-F]+|(?:\d+(?:\.(?!\.)\d*)?|\.\d+)(?:[Ee][+-]?\d+)?|#?[\p{L}_][\p{L}\p{N}\p{M}_]*(?:\.[\p{L}_][\p{L}\p{N}\p{M}_]*)*|\?\?|=>|<>|<=|>=|\.\.\.|\.\.|[^]/gu
+const lex = /\s+|\/\/[^\r\n]*|\/\*[\s\S]*?\*\/|#?"(?:[^"]|"")*"|0[xX][\da-fA-F]+|\d+(?![Ee][+-]?\d)[\p{L}_][\p{L}\p{N}_]*|(?:\d+(?:\.\d+)?|\.\d+)(?:[Ee][+-]?\d+)?|#?[\p{L}_][\p{L}\p{N}\p{M}_]*(?:\.[\p{L}_][\p{L}\p{N}\p{M}_]*)*|\?\?|=>|<>|<=|>=|\.\.\.|\.\.|[^]/gu
 export function tokens(text){
   return Array.from(text.matchAll(lex),m=>({v:m[0],at:m.index,end:m.index+m[0].length}))
 }
@@ -23,7 +23,9 @@ export function parse(src){
  const peek=()=>ts[i]||{v:'',at:src.length,end:src.length},is=v=>peek().v===v
  function take(v){const t=peek();if(!t.v||v&&v!==t.v)fail('Expected '+(v||'an expression'),t);i++;return t}
  function id(){const t=take();if(!identifier.test(t.v)||t.v.startsWith('"'))fail('Expected a name',t);return t.v.startsWith('#"')?unquote(t.v.slice(1),t):t.v}
- function fieldName(){let name=id();while(identifier.test(peek().v))name+=' '+id();return name}
+ const digitName=v=>/^(?!0x)\d+[\p{L}_]/iu.test(v),named=v=>identifier.test(v)||digitName(v)
+ function namePart(){return digitName(peek().v)?take().v:id()}
+ function fieldName(){let name=namePart();while(named(peek().v))name+=' '+namePart();return name}
  function typeValue(){
   const nullable=is('nullable');if(nullable)take()
   if(is('{')){take();typeValue();take('}');return {type:'list',nullable}}
@@ -31,10 +33,10 @@ export function parse(src){
   if(is('function')){take();take('(');sequence(')',()=>{if(is('optional'))take();id();take('as');typeValue()});take('as');typeValue();return {type:'function',nullable}}
   const token=peek(),name=id(),alias={'Number.Type':'number','Double.Type':'number','Text.Type':'text','Date.Type':'date','DateTime.Type':'datetime','Logical.Type':'logical','Any.Type':'any','Int32.Type':'Int64.Type','Int16.Type':'Int64.Type'}[name]??name
   if(name==='table'&&is('[')){take();return {type:'table',nullable,fields:sequence(']',()=>{const field=fieldName();let spec={name:'any',nullable:true};if(is('=')){take();const t=typeValue();spec={name:t.type,nullable:t.nullable}}return {name:field,spec}})}}
-  if(!['any','number','logical','text','date','datetime','time','datetimezone','duration','binary','type','table','list','record','function','null','anynonnull','Int64.Type','Currency.Type','Percentage.Type'].includes(alias)){if(token.v.startsWith('_'))return {type:'any',nullable};fail('Unsupported type: '+name,token)}
+  if(!['any','number','logical','text','date','datetime','time','datetimezone','duration','binary','type','table','list','record','function','null','none','anynonnull','Int64.Type','Currency.Type','Percentage.Type'].includes(alias)){if(token.v.startsWith('_'))return {type:'any',nullable};fail('Unsupported type: '+name,token)}
   return {type:alias,nullable}
  }
- function annotation(required=false){if(!required&&!is('as'))return null;if(!required)take();const nullable=is('nullable');if(nullable)take();const token=peek(),name=id();if(!['any','number','logical','text','date','datetime','time','datetimezone','duration','binary','type','table','list','record','function','null','anynonnull'].includes(name))fail('Unsupported type: '+name,token);return {name,nullable}}
+ function annotation(required=false){if(!required&&!is('as'))return null;if(!required)take();const nullable=is('nullable');if(nullable)take();const token=peek(),name=id();if(!['any','number','logical','text','date','datetime','time','datetimezone','duration','binary','type','table','list','record','function','null','none','anynonnull'].includes(name))fail('Unsupported type: '+name,token);return {name,nullable}}
  function sequence(end,fn){const a=[];if(!is(end))for(;;){a.push(fn());if(!is(','))break;take()}take(end);return a}
  function bindings(end){const names=new Set;return sequence(end,()=>{const token=peek(),name=end===']'?fieldName():id();if(names.has(name))fail('Duplicate '+name,token);names.add(name);take('=');return {name,token,value:expr()}})}
  let depth=0
@@ -55,7 +57,7 @@ export function parse(src){
    }else{i=j;n=expr();take(')')}
   }
   else if(v==='{'){take();n.items=sequence('}',()=>expr())}
-  else if(v==='['){take();let look=i;while(ts[look]&&identifier.test(ts[look].v))look++;if(is(']')||ts[look]?.v==='='){n.k='record';n.items=bindings(']')}else{n.k='field';n.base={k:'ref',name:'_',t};n.name=fieldName();take(']')}}
+  else if(v==='['){take();let look=i;while(ts[look]&&named(ts[look].v))look++;if(is(']')||ts[look]?.v==='='){n.k='record';n.items=bindings(']')}else{n.k='field';n.base={k:'ref',name:'_',t};n.name=fieldName();take(']')}}
   else if(v==='...'){take();n.k='unimplemented'}
   else if(v==='type'){take();n.k='literal';n.value=typeValue()}
   else if(/^(?:"|\.?\d)/.test(v)||['true','false','null'].includes(v)){take();if(v==='"')fail('Unterminated text literal',t);n.k='literal';n.value=v[0]==='"'?unquote(v,t):/^\.?\d/.test(v)?Number(v):JSON.parse(v)}
