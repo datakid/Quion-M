@@ -39,3 +39,12 @@ test('datetimezone functions',()=>{
  assert.equal(value('DateTimeZone.ZoneHours(DateTimeZone.UtcNow())'),0)
  assert.equal(value('DateTimeZone.ToRecord(DateTimeZone.ToUtc(DateTimeZone.ToLocal('+base+')))[Hour]'),21)
 })
+
+test('fixed-size binary formats',()=>{
+ const bytes='Binary.FromList({1,0,0,2,65,66})'
+ assert.equal(value('BinaryFormat.UnsignedInteger16('+bytes+')'),256)
+ assert.equal(value('BinaryFormat.ByteOrder(BinaryFormat.UnsignedInteger16, ByteOrder.LittleEndian)('+bytes+')'),1)
+ assert.equal(value('BinaryFormat.Record([a=BinaryFormat.UnsignedInteger32, b=BinaryFormat.Text(2)])('+bytes+')[b]'),'AB')
+ assert.equal(value('List.Sum(BinaryFormat.List(BinaryFormat.Byte, 4)('+bytes+'))'),3)
+ assert.throws(()=>value('BinaryFormat.Double(Binary.FromList({1}))'),/too short/)
+})

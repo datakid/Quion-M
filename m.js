@@ -423,6 +423,19 @@ function extended(){
  periods['DateTimeZone.ToLocal']=nil(x=>{const utc=move(x,0).local;return move(x,hostOffset(Date.UTC(utc.getFullYear(),utc.getMonth(),utc.getDate(),utc.getHours(),utc.getMinutes(),utc.getSeconds())))})
  periods['DateTimeZone.ToRecord']=nil(x=>{const v=kind(x,'datetimezone').local;return {Year:v.getFullYear(),Month:v.getMonth()+1,Day:v.getDate(),Hour:v.getHours(),Minute:v.getMinutes(),Second:v.getSeconds()+v.getMilliseconds()/1000,ZoneHours:Math.trunc(x.offset/60),ZoneMinutes:x.offset%60}})
  periods['DateTimeZone.From']=nil(x=>{if(x?.local)return x;valid(x instanceof Date,'Unsupported DateTimeZone.From input');return zoned(x,hostOffset(x))})
+ const formats=new WeakMap
+ const layout=(size,read)=>{const apply=x=>{const all=binary(x);valid(all.length>=size,'Binary too short');return read(all,0,false)};formats.set(apply,{size,read});return apply}
+ const shape=f=>{const found=formats.get(f);valid(found,'Unsupported binary format');return found}
+ const count=n=>{valid(Number.isInteger(n)&&n>=0,'Count required');return n}
+ const number=(size,method)=>layout(size,(all,at,little)=>{const got=new DataView(all.buffer,all.byteOffset+at,size)[method](0,little);if(typeof got!=='bigint')return got;const whole=Number(got);valid(Number.isSafeInteger(whole),'Integer exceeds safe precision');return whole})
+ for(const [name,size,method] of [['Byte',1,'getUint8'],['UnsignedInteger16',2,'getUint16'],['UnsignedInteger32',4,'getUint32'],['UnsignedInteger64',8,'getBigUint64'],['SignedInteger16',2,'getInt16'],['SignedInteger32',4,'getInt32'],['SignedInteger64',8,'getBigInt64'],['Single',4,'getFloat32'],['Double',8,'getFloat64']])periods['BinaryFormat.'+name]=number(size,method)
+ periods['ByteOrder.LittleEndian']=0
+ periods['ByteOrder.BigEndian']=1
+ periods['BinaryFormat.ByteOrder']=(format,order)=>{const inner=shape(format);valid(order===0||order===1,'Invalid byte order');return layout(inner.size,(all,at)=>inner.read(all,at,order===0))}
+ periods['BinaryFormat.Binary']=length=>layout(count(length),(all,at)=>all.slice(at,at+length))
+ periods['BinaryFormat.Text']=length=>layout(count(length),(all,at)=>new TextDecoder('utf8',{fatal:true}).decode(all.subarray(at,at+length)))
+ periods['BinaryFormat.List']=(format,total)=>{const item=shape(format);return layout(item.size*count(total),(all,at,little)=>Array.from({length:total},(_,i)=>item.read(all,at+i*item.size,little)))}
+ periods['BinaryFormat.Record']=record=>{const fields=Object.keys(record).map(name=>[name,shape(record[name])]);return layout(fields.reduce((sum,[,f])=>sum+f.size,0),(all,at,little)=>Object.fromEntries(fields.map(([name,f])=>{const value=f.read(all,at,little);at+=f.size;return [name,value]})))}
  Object.assign(out,periods,{
   'DateTime.LocalNow':now,'DateTime.FixedLocalNow':now,
   'QuoteStyle.None':0,'QuoteStyle.Csv':1,
