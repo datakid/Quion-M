@@ -4,7 +4,7 @@ This is an independent browser implementation of a subset of Power Query M. No n
 
 ## Checks
 
-`npm test` runs the Node suites. `python tests/e2e.py` (needs `pip install playwright==1.63.0` and `playwright install chromium`) runs the browser regression page, the workbench, the Source ZIP round trip and the three Kit apps. `npm run benchmark` checks a 500,000 × 20 group and join. GitHub Actions runs all three on every push and pull request.
+`npm test` runs the Node suites. `python tests/e2e.py` (needs `pip install playwright==1.63.0` and `playwright install chromium`) runs the browser regression page, the workbench, and the Source ZIP round trip. `python tests/e2e_dv.py` covers the Kit apps. `npm run benchmark` checks a 500,000 × 20 group and join. GitHub Actions runs all three on every push and pull request.
 
 The Kit apps under `apps/m`, `apps/d` and `apps/v` are experimental previews; D and V cover only a small subset.
 

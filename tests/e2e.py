@@ -140,26 +140,11 @@ def folder(page, base):
     page.wait_for_function("() => !error && grid.r.length === 2")
 
 
-def kit(page, base):
-    for app, expected in (("m", "3,350"), ("d", "3,350"), ("v", "520")):
-        page.goto(f"{base}/apps/{app}/index.html")
-        page.wait_for_selector("[data-command=Run]")
-        page.wait_for_timeout(500)
-        body = page.locator("body")
-        assert expected not in body.inner_text(), f"kit {app} shows a result before running"
-        page.click("[data-command=Run]")
-        with contextlib.suppress(Exception):
-            page.wait_for_function("t => document.body.innerText.replaceAll(',', '').includes(t)", arg=expected.replace(",", ""), timeout=10000)
-        if SHOTS:
-            page.screenshot(path=f"{SHOTS}/kit-{app}.png")
-        assert expected.replace(",", "") in body.inner_text().replace(",", ""), f"kit {app} missing result {expected}"
-
-
-def main():
+def run(checks):
     failures = []
     with serve(ROOT) as base, sync_playwright() as p:
         browser = p.chromium.launch()
-        for check in (regression, workbench, imports, workbook, editor, folder, source_zip, kit):
+        for check in checks:
             context = browser.new_context(accept_downloads=True)
             page = context.new_page()
             errors = []
@@ -176,4 +161,5 @@ def main():
     sys.exit(1 if failures else 0)
 
 
-main()
+if __name__ == "__main__":
+    run((regression, workbench, imports, workbook, editor, folder, source_zip))
