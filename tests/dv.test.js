@@ -28,3 +28,9 @@ test('VBA InStr and Replace',()=>{
  assert.equal(run('Replace("a-b", "-", "")'),'ab')
  assert.throws(()=>run('InStr(1, "a", "a")'),/two arguments/)
 })
+
+test('DAX instance number and order-by arguments',()=>{
+ assert.equal(value('SUBSTITUTE("a-b-c", "-", "+", 2)'),'a-b+c')
+ assert.equal(value('CONCATENATEX(VALUES(Sales[Region]), Sales[Region], ",", Sales[Region], DESC)'),'West,East')
+ assert.equal(value('CONCATENATEX(VALUES(Sales[Region]), Sales[Region], ",", Sales[Region])'),'East,West')
+})
