@@ -424,26 +424,27 @@ function extended(){
  periods['DateTimeZone.ToRecord']=nil(x=>{const v=kind(x,'datetimezone').local;return {Year:v.getFullYear(),Month:v.getMonth()+1,Day:v.getDate(),Hour:v.getHours(),Minute:v.getMinutes(),Second:v.getSeconds()+v.getMilliseconds()/1000,ZoneHours:Math.trunc(x.offset/60),ZoneMinutes:x.offset%60}})
  periods['DateTimeZone.From']=nil(x=>{if(x?.local)return x;valid(x instanceof Date,'Unsupported DateTimeZone.From input');return zoned(x,hostOffset(x))})
  const formats=new WeakMap
- const layout=(size,read,open=false)=>{const apply=x=>{const all=binary(x);valid(all.length>=size,'Binary too short');return read(all,0,false)};formats.set(apply,{size:open?null:size,read});return apply}
+ const layout=(size,read)=>{const apply=x=>read(binary(x),{at:0},false);formats.set(apply,{size,read});return apply}
  const shape=f=>{const found=formats.get(f);valid(found,'Unsupported binary format');return found}
- const count=n=>{valid(Number.isInteger(n)&&n>=0,'Count required');return n}
- const number=(size,method)=>layout(size,(all,at,little)=>{const got=new DataView(all.buffer,all.byteOffset+at,size)[method](0,little);if(typeof got!=='bigint')return got;const whole=Number(got);valid(Number.isSafeInteger(whole),'Integer exceeds safe precision');return whole})
+ const count=n=>{valid(Number.isInteger(n)&&n>=0&&n<=1000000,'Count required');return n}
+ const consume=(all,cursor,n)=>{valid(cursor.at+n<=all.length,'Binary too short');const from=cursor.at;cursor.at+=n;return from}
+ const number=(size,method)=>layout(size,(all,cursor,little)=>{const at=consume(all,cursor,size),got=new DataView(all.buffer,all.byteOffset+at,size)[method](0,little);if(typeof got!=='bigint')return got;const whole=Number(got);valid(Number.isSafeInteger(whole),'Integer exceeds safe precision');return whole})
  for(const [name,size,method] of [['Byte',1,'getUint8'],['UnsignedInteger16',2,'getUint16'],['UnsignedInteger32',4,'getUint32'],['UnsignedInteger64',8,'getBigUint64'],['SignedInteger16',2,'getInt16'],['SignedInteger32',4,'getInt32'],['SignedInteger64',8,'getBigInt64'],['Single',4,'getFloat32'],['Double',8,'getFloat64']])periods['BinaryFormat.'+name]=number(size,method)
  periods['ByteOrder.LittleEndian']=0
  periods['Occurrence.First']=0
  periods['Occurrence.Last']=1
  periods['Occurrence.All']=2
  periods['ByteOrder.BigEndian']=1
- periods['BinaryFormat.ByteOrder']=(format,order)=>{const inner=shape(format);valid(order===0||order===1,'Invalid byte order');return layout(inner.size,(all,at)=>inner.read(all,at,order===0))}
- periods['BinaryFormat.Binary']=length=>layout(count(length),(all,at)=>all.slice(at,at+length))
- periods['BinaryFormat.Text']=length=>layout(count(length),(all,at)=>new TextDecoder('utf8',{fatal:true}).decode(all.subarray(at,at+length)))
- periods['BinaryFormat.List']=(format,until)=>{const item=shape(format);valid(item.size!==null,'Fixed-size items required')
-  if(typeof until==='number')return layout(item.size*count(until),(all,at,little)=>Array.from({length:until},(_,i)=>item.read(all,at+i*item.size,little)))
-  valid(item.size>0&&(until==null||typeof until==='function'),'Unsupported list condition');const counter=formats.get(until);valid(!counter||counter.size!==null,'Fixed-size count required')
-  return layout(counter?counter.size:0,(all,at,little)=>{const got=[];const one=()=>{valid(at+item.size<=all.length,'Binary too short');got.push(item.read(all,at,little));at+=item.size}
-   if(counter){let left=count(counter.read(all,at,little));at+=counter.size;while(left--)one()}else while(at<all.length){one();if(until&&!until(got.at(-1)))break}
-   return got},true)}
- periods['BinaryFormat.Record']=record=>{const fields=Object.keys(record).map(name=>{const spec=record[name];return [name,typeof spec==='function'?shape(spec):{size:0,read:()=>spec}]});valid(fields.every(([,f])=>f.size!==null),'Fixed-size fields required');return layout(fields.reduce((sum,[,f])=>sum+f.size,0),(all,at,little)=>Object.fromEntries(fields.map(([name,f])=>{const value=f.read(all,at,little);at+=f.size;return [name,value]})))}
+ periods['BinaryFormat.ByteOrder']=(format,order)=>{const inner=shape(format);valid(order===0||order===1,'Invalid byte order');return layout(inner.size,(all,cursor)=>inner.read(all,cursor,order===0))}
+ periods['BinaryFormat.Binary']=length=>layout(count(length),(all,cursor)=>{const from=consume(all,cursor,length);return all.slice(from,from+length)})
+ periods['BinaryFormat.Text']=length=>layout(count(length),(all,cursor)=>{const from=consume(all,cursor,length);return new TextDecoder('utf8',{fatal:true}).decode(all.subarray(from,from+length))})
+ periods['BinaryFormat.List']=(format,until)=>{const item=shape(format),counter=formats.get(until),fixed=typeof until==='number'
+  valid(fixed||until==null||typeof until==='function','Unsupported list condition')
+  return layout(fixed&&item.size!==null?item.size*count(until):null,(all,cursor,little)=>{const got=[];const one=()=>{valid(got.length<1000000,'List too long');got.push(item.read(all,cursor,little))}
+   if(fixed||counter){let left=count(fixed?until:counter.read(all,cursor,little));while(left--)one()}else while(cursor.at<all.length){const before=cursor.at;one();valid(cursor.at>before,'Item reads no data');if(until&&!until(got.at(-1)))break}
+   return got})}
+ periods['BinaryFormat.Record']=record=>{const fields=Object.keys(record).map(name=>{const spec=record[name];return [name,typeof spec==='function'?shape(spec):{size:0,read:()=>spec}]})
+  return layout(fields.every(([,f])=>f.size!==null)?fields.reduce((sum,[,f])=>sum+f.size,0):null,(all,cursor,little)=>Object.fromEntries(fields.map(([name,f])=>[name,f.read(all,cursor,little)])))}
  const typePlain=t=>t&&typeof t==='object'&&!t.fields&&!t.shape&&!t.item?t.type:t
  const needType=(t,base)=>{valid((typeof t==='string'?t:t?.type)===base,'A '+base+' type is required');return t}
  const typeColumns=t=>{valid(needType(t,'table').fields,'Table type has no column list');return t.fields}
@@ -456,7 +457,7 @@ function extended(){
  periods['Type.TableColumn']=(t,name)=>{const found=typeColumns(t).find(c=>c.name===name);valid(found,'Column not found: '+name);return found.spec.name}
  periods['Lines.ToBinary']=(lines,separator='\r\n')=>{valid(Array.isArray(lines)&&lines.every(line=>typeof line==='string')&&typeof separator==='string','Text lines required');return new TextEncoder().encode(lines.map(line=>line+separator).join(''))}
  periods['BinaryFormat.Null']=layout(0,()=>null)
- periods['BinaryFormat.Transform']=(format,change)=>{const inner=shape(format);valid(typeof change==='function','Transform function required');return layout(inner.size,(all,at,little)=>change(inner.read(all,at,little)))}
+ periods['BinaryFormat.Transform']=(format,change)=>{const inner=shape(format);valid(typeof change==='function','Transform function required');return layout(inner.size,(all,cursor,little)=>change(inner.read(all,cursor,little)))}
  periods['Table.PositionOfAny']=(a,wanted,occurrence=0)=>{valid(Array.isArray(wanted)&&wanted.every(row=>Object.keys(row).every(name=>a.c.includes(name))),'Rows with known columns required');valid([0,1,2].includes(occurrence),'Invalid occurrence');const found=a.r.flatMap((row,i)=>wanted.some(match=>Object.keys(match).every(name=>eq(row[name],match[name])))?[i]:[]);return occurrence===2?found:(occurrence?found.at(-1):found[0])??-1}
  Object.assign(out,periods,{
   'DateTime.LocalNow':now,'DateTime.FixedLocalNow':now,

@@ -68,3 +68,8 @@ test('lines, format transforms and row positions',()=>{
  assert.equal(value('Table.PositionOfAny(#table({"a"},{{1},{2},{3}}), {[a=3],[a=2]})'),1)
  assert.equal(value('Table.PositionOfAny(#table({"a"},{{1}}), {[a=9]})'),-1)
 })
+
+test('variable formats refuse truncated or empty items',()=>{
+ assert.throws(()=>value('BinaryFormat.List(BinaryFormat.UnsignedInteger16)(#binary({1,2,3}))'),/too short/)
+ assert.throws(()=>value('BinaryFormat.List(BinaryFormat.Null)(#binary({1}))'),/reads no data/)
+})

@@ -161,9 +161,21 @@
   "expected": "{7,8}"
  },
  {
-  "id": "open list inside record fails",
+  "id": "open list inside record",
   "source": "quion",
-  "code": "(try BinaryFormat.Record([a=BinaryFormat.List(BinaryFormat.Byte)])(#binary({1})))[HasError]",
-  "expected": "true"
+  "code": "BinaryFormat.Record([a=BinaryFormat.List(BinaryFormat.Byte)])(#binary({1}))",
+  "expected": "[a={1}]"
+ },
+ {
+  "id": "counted lists inside a list",
+  "source": "quion",
+  "code": "BinaryFormat.List(BinaryFormat.List(BinaryFormat.Byte, BinaryFormat.Byte))(#binary({1,5,2,6,7}))",
+  "expected": "{{5},{6,7}}"
+ },
+ {
+  "id": "field after a variable list",
+  "source": "quion",
+  "code": "BinaryFormat.Record([a=BinaryFormat.List(BinaryFormat.Byte, BinaryFormat.Byte), b=BinaryFormat.Byte])(#binary({1,5,9}))[b]",
+  "expected": "9"
  }
 ]

@@ -25,7 +25,9 @@ let
   {"binaryformat-list-1", "docs", () => BinaryFormat.List(BinaryFormat.Byte, 2)(#binary({1,2,3})), () => {1,2}},
   {"binaryformat-list-2", "docs", () => BinaryFormat.List(BinaryFormat.Byte, (x) => x < 2)(#binary({1,2,3})), () => {1,2}},
   {"list with count prefix", "quion", () => BinaryFormat.List(BinaryFormat.Byte, BinaryFormat.Byte)(#binary({2,7,8,9})), () => {7,8}},
-  {"open list inside record fails", "quion", () => (try BinaryFormat.Record([a=BinaryFormat.List(BinaryFormat.Byte)])(#binary({1})))[HasError], () => true}
+  {"open list inside record", "quion", () => BinaryFormat.Record([a=BinaryFormat.List(BinaryFormat.Byte)])(#binary({1})), () => [a={1}]},
+  {"counted lists inside a list", "quion", () => BinaryFormat.List(BinaryFormat.List(BinaryFormat.Byte, BinaryFormat.Byte))(#binary({1,5,2,6,7})), () => {{5},{6,7}}},
+  {"field after a variable list", "quion", () => BinaryFormat.Record([a=BinaryFormat.List(BinaryFormat.Byte, BinaryFormat.Byte), b=BinaryFormat.Byte])(#binary({1,5,9}))[b], () => 9}
  },
  rows = List.Transform(cases, each let got = try _{2}() in [Case = _{0}, Source = _{1}, Pass = if got[HasError] then false else got[Value] = _{3}(), Actual = if got[HasError] then got[Error][Message] else got[Value]])
 in
