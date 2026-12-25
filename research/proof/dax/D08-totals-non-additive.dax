@@ -1,7 +1,0 @@
-DEFINE
-    MEASURE Sales[Total Amount] = SUM ( Sales[Amount] )
-    MEASURE Sales[Total Qty] = SUM ( Sales[Quantity] )
-    MEASURE Sales[Distinct Products] = DISTINCTCOUNT ( Sales[ProductKey] )
-EVALUATE
-SUMMARIZECOLUMNS ( ROLLUPADDISSUBTOTAL ( Customer[Region], "IsTotal" ), "Distinct", [Distinct Products], "Total", [Total Amount] )
-ORDER BY [IsTotal], Customer[Region]

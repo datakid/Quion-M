@@ -1,2 +1,0 @@
-EVALUATE
-ROW ( "TextVsNumber", "1" > 0 )

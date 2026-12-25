@@ -10,7 +10,7 @@ const signatures={
  'File.Contents':'path','Excel.Workbook':'snapshot, optional useHeaders','Quion.Source':'snapshotName','Value.Metadata':'value','Value.ReplaceMetadata':'value, metadata'
 }
 export function outline(code,lang){
- const pattern={m:/^\s*(#".*?"|[\w.]+)\s*=/gm,d:/^\s*(EVALUATE|RETURN|VAR\s+\w+|MEASURE\s+[^=]+)/gim,v:/^\s*(?:(?:Private|Public)\s+)?((?:Function|Sub|Dim|Const|Property)\s+\w+)/gim}[lang]
+ const pattern={m:/^\s*(#".*?"|[\w.]+)\s*=/gm}[lang]
  return [...code.replace(/\r\n/g,'\n').matchAll(pattern)].slice(0,150).map(m=>({name:m[1],at:m.index+m[0].indexOf(m[1])}))
 }
 export function createEditor(parent,source,onChange,{functions={},queries=[],parse}={}){

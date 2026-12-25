@@ -3,17 +3,12 @@ import assert from 'node:assert/strict'
 import {blank,part,migrate,encode,decode,inspect} from '../packages/kit-io/project.js'
 import {entries,zipFiles,pack,delimited} from '../packages/kit-io/index.js'
 import {Runtime} from '../packages/kit-runtime/index.js'
-import {dax,vba} from '../engines/dv.js'
 import {evaluate} from '../engines/m/index.js'
 import {million} from '../packages/kit-ui/grid.js'
 import '../m.js'
 
-for(const app of ['m','d','v'])test('blank and draft round trip '+app,async()=>{
- const p=blank(app);assert.deepEqual(await decode(encode(p)),p);p.docs[0].code='😀\r\ninvalid(';p.docs.push(part('v','Class','End Sub','cls'));assert.deepEqual((await inspect(encode(p))).project,p)
-})
-test('legacy mixed workspace remains recoverable',async()=>{
- const raw=JSON.stringify({title:'Book',mode:'VBA',current:{DAX:0,VBA:1},active:'Sheet1',size:13,book:{Sheet1:[['A'],[false],[0],[null]]},docs:[{name:'A',mode:'DAX',code:'1'},{name:'B',mode:'VBA',code:'Dim b'}]})
- const p=migrate(raw),copy=await decode(encode(p));assert.equal(copy.original,raw);assert.equal(copy.active,copy.docs[1].id);assert.deepEqual(copy.book,JSON.parse(raw).book)
+for(const app of ['m'])test('blank and draft round trip '+app,async()=>{
+ const p=blank(app);assert.deepEqual(await decode(encode(p)),p);p.docs[0].code='😀\r\ninvalid(';p.docs.push(part('m','Second','1'));assert.deepEqual((await inspect(encode(p))).project,p)
 })
 test('M unused dates and groups survive',async()=>{
  const raw=JSON.stringify({name:'M',index:0,groups:['empty'],queries:[{name:'A',steps:[{k:'X',code:'5'}]}],sources:[{id:'unused',c:['D'],r:[[{$quionDate:'2025-02-10'}]]}]});const p=await decode(encode(migrate(raw)));assert.equal(p.original,raw);assert.deepEqual(p.settings.groups,['empty']);assert.equal(p.book.unused[1][0].$quionDate,'2025-02-10')
@@ -27,7 +22,6 @@ test('M typed grouping',()=>{
  const code='let Source = #table({"Region", "Amount"}, {{"N", "5"}, {"N", "7"}, {"S", "1"}}), Typed = Table.TransformColumnTypes(Source, {{"Amount", type number}}), Summary = Table.Group(Typed, {"Region"}, {{"Total", each List.Sum([Amount])}}) in Summary'
  const result=evaluate({active:'Q',queries:[{name:'Q',code}]},globalThis.quionModel.hostFor([]));assert.deepEqual(result.col('Total'),[12,1])
 })
-test('D and V local calculations',()=>{const book={Sales:[['Amount'],[5],[7]]};assert.equal(dax('EVALUATE ROW("Total", SUM(Sales[Amount]))',book).out[1][0],12);assert.equal(vba('Cells(2,2).Value = Sum(Range("A2:A3"))',structuredClone(book),'Sales').out[1][1],12);assert.equal(book.Sales[1].length,1)})
 test('virtual extent',()=>assert.equal(million.get(999999,49),50000000))
 test('runtime rejects replaced work and ignores stale replies',async()=>{
  let last;globalThis.Worker=class {constructor(){last=this}postMessage(m){this.m=m}terminate(){this.terminated=true}}

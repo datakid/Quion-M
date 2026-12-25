@@ -5,11 +5,11 @@ import {createEditor,outline} from '../kit-editor/index.js'
 import {grid,matrix,million} from './grid.js'
 import {bundle} from '../../source.js'
 const $=s=>document.querySelector(s),root=document.documentElement,host=new WebHost(),runtime=new Runtime(new URL('../kit-runtime/worker.js',import.meta.url)),doc=()=>p.docs.find(d=>d.id===p.active)
-const examples={m:'let\n    Source = Quion.Source("Sales"),\n    Summary = Table.Group(Source, {"Region"}, {{"Revenue", each List.Sum([Amount])}})\nin\n    Summary',d:'EVALUATE\n    SUMMARIZECOLUMNS(\n        Sales[Region],\n        "Revenue", SUM(Sales[Amount])\n    )\nORDER BY [Revenue] DESC',v:'Sub Revenue()\n    Dim i As Long\n    Cells(1, 3).Value = "Tax"\n    For i = 2 To UsedRange.Rows.Count\n        Cells(i, 3).Value = Cells(i, 2).Value * 0.2\n    Next i\n    Debug.Print Sum(Range("C2:C7"))\nEnd Sub'}
+const examples={m:'let\n    Source = Quion.Source("Sales"),\n    Summary = Table.Group(Source, {"Region"}, {{"Revenue", each List.Sum([Amount])}})\nin\n    Summary'}
 let p=blank(root.dataset.app,'Sales Analysis'),dirty=false,editor,dispose,mode='data',result,notes=[],token=0,time='',running=false
-p.book={Sales:[['Region','Amount'],['West',1800],['East',2600],['North',1450],['East',750],['West',950],['South',1640]]};p.sheet='Sales';doc().code=examples[p.app];doc().name=p.app==='v'?'Revenue':'Revenue by Region'
+p.book={Sales:[['Region','Amount'],['West',1800],['East',2600],['North',1450],['East',750],['West',950],['South',1640]]};p.sheet='Sales';doc().code=examples[p.app];doc().name='Revenue by Region'
 const icon=name=>`<i data-lucide="${name}"></i>`,btn=(key,label,ic,cls='')=>`<button data-command="${key}" title="${key}" aria-label="${key}" class="${cls}">${icon(ic)}${label}</button>`
-document.body.innerHTML=`<header><em></em><b>Quion</b><small></small><button id="title" data-command="Rename project"></button><a class="push" href="../../index.html" target="_blank">M workbench</a>${btn('Commands','Commands','search')}${btn('Theme','','moon')}${btn('Save copy','Save copy','download','primary')}</header><nav>${btn('Toggle panes','','panel-left')}${btn('New project','New','file-plus-2')}${btn('Open file','Open','folder-open')}${btn('New source','Source','square-plus')}${btn('Rename source','','pencil')}${btn('Preflight','Check','list-checks','push')}${btn('Cancel','','square')}${btn('Run','Run','play','primary')}</nav><main><aside class="rail"><h2>Explorer</h2><input id="filter" placeholder="Find in project" aria-label="Find in project"><h3>Sources</h3><div id="files"></div><h3>Tables</h3><div id="tables"></div><h3>Variants</h3><div id="variants"></div></aside><section class="split"><div id="tabs" class="bar"></div><div id="editor"></div><div class="bar" id="views"><button data-view="data">Source data</button><button data-view="result">Result</button><button data-view="trace">Trace</button><button data-view="inventory">Inventory</button><span class="push" id="size"></span></div><div id="output" tabindex="0" aria-label="Output"></div></section><aside><h2>Inspector</h2><h3>Outline</h3><div id="outline"></div><h3>Revision</h3><p id="revision"></p><h3>Execution</h3><p id="details"></p><h3>Shortcuts</h3><p>Ctrl K　 Commands<br>Ctrl Enter　 Run<br>Ctrl S　 Save copy<br>Esc　 Cancel</p></aside></main><footer><span id="status" role="status"></span><small class="push">Local only · Experimental coverage · Independent of Microsoft</small></footer><dialog aria-labelledby="prompt"><h2 id="prompt"></h2><input id="search" aria-label="Filter actions" placeholder="Type to filter…"><div id="choices"></div></dialog>`
+document.body.innerHTML=`<header><em></em><b>Quion</b><small></small><button id="title" data-command="Rename project"></button><a class="push" href="../../index.html" target="_blank">M workbench</a>${btn('Commands','Commands','search')}${btn('Theme','','moon')}${btn('Save copy','Save copy','download','primary')}</header><nav>${btn('Toggle panes','','panel-left')}${btn('New project','New','file-plus-2')}${btn('Open file','Open','folder-open')}${btn('New source','Source','square-plus')}${btn('Rename source','','pencil')}${btn('Preflight','Check','list-checks','push')}${btn('Cancel','','square')}${btn('Run','Run','play','primary')}</nav><main><aside class="rail"><h2>Explorer</h2><input id="filter" placeholder="Find in project" aria-label="Find in project"><h3>Sources</h3><div id="files"></div><h3>Tables</h3><div id="tables"></div></aside><section class="split"><div id="tabs" class="bar"></div><div id="editor"></div><div class="bar" id="views"><button data-view="data">Source data</button><button data-view="result">Result</button><button data-view="trace">Trace</button><button data-view="inventory">Inventory</button><span class="push" id="size"></span></div><div id="output" tabindex="0" aria-label="Output"></div></section><aside><h2>Inspector</h2><h3>Outline</h3><div id="outline"></div><h3>Revision</h3><p id="revision"></p><h3>Execution</h3><p id="details"></p><h3>Shortcuts</h3><p>Ctrl K　 Commands<br>Ctrl Enter　 Run<br>Ctrl S　 Save copy<br>Esc　 Cancel</p></aside></main><footer><span id="status" role="status"></span><small class="push">Local only · Experimental coverage · Independent of Microsoft</small></footer><dialog aria-labelledby="prompt"><h2 id="prompt"></h2><input id="search" aria-label="Filter actions" placeholder="Type to filter…"><div id="choices"></div></dialog>`
 lucide.createIcons()
 const status=(s,bad=false)=>{$('#status').textContent=s;$('#status').classList.toggle('error',bad)},safe=fn=>async()=>{try{await fn()}catch(e){status(e.message||String(e),true)}}
 function button(parent,label,fn,cls=''){const b=document.createElement('button');b.textContent=label;b.title=label;b.className=cls;b.onclick=safe(fn);parent.append(b);return b}
@@ -19,14 +19,13 @@ function choose(title,items){
 function inspector(){
  $('#outline').replaceChildren();for(const item of outline(doc().code,p.app))button($('#outline'),item.name,()=>editor.jump(item.at))
  $('#revision').textContent=`${p.revision} · ${dirty?'Unsaved edits':'In memory'}\n${p.docs.length} sources · ${Object.keys(p.book).length} tables`
- $('#details').textContent=`${languages[p.app]} · experimental\n${p.app==='v'?'Writes affect the result copy only.':p.app==='d'?'Single-table semantics.':'Workbench M host.'}\n${time}`
+ $('#details').textContent=`${languages[p.app]} · experimental\nWorkbench M host.\n${time}`
  $('#title').textContent=p.name+(dirty?' *':'')
 }
 function files(){
- const match=name=>name.toLowerCase().includes($('#filter').value.toLowerCase());for(const id of ['files','tables','tabs','variants'])$('#'+id).replaceChildren()
+ const match=name=>name.toLowerCase().includes($('#filter').value.toLowerCase());for(const id of ['files','tables','tabs'])$('#'+id).replaceChildren()
  for(const d of p.docs){if(match(d.name))button($('#files'),d.lang.toUpperCase()+'   '+d.name,()=>select(d),d.id===p.active?'selected':'');if(d.lang===p.app)button($('#tabs'),d.name+'.'+d.extension,()=>select(d),d.id===p.active?'on':'')}
  for(const name of Object.keys(p.book))if(match(name))button($('#tables'),name,()=>{if(p.sheet!==name){p.sheet=name;change()}show('data');files();closeRail()},p.sheet===name?'selected':'')
- for(const [lang,label] of Object.entries(languages))button($('#variants'),lang.toUpperCase()+'   '+label,()=>{const existing=p.docs.find(d=>d.lang===lang);if(existing)select(existing);else add(part(lang,'Example '+lang.toUpperCase(),examples[lang]))},p.app===lang?'selected':'')
  $('#tabs .on')?.scrollIntoView({block:'nearest',inline:'nearest'})
 }
 function closeRail(){document.body.classList.remove('show')}
@@ -37,7 +36,7 @@ function show(next){
  if(mode==='trace'){for(const s of notes.length?notes:['Check or run a source to inspect this revision.'])describe(s);return}
  const data=mode==='data'?p.book[p.sheet]:result
  if(!data&&mode!=='stress')return describe(mode==='data'?'Open a CSV, TSV or JSON table to bind local data.':'Run the selected source to preview results.')
- const model=mode==='stress'?million:matrix(data,!(mode==='result'&&p.app==='v'))
+ const model=mode==='stress'?million:matrix(data)
  $('#size').textContent=`${model.rows.toLocaleString()} × ${model.cols}`;dispose=grid(out,model,status)
 }
 const workbooks=new Runtime(new URL('../kit-io/workbook.js',import.meta.url))
@@ -90,7 +89,6 @@ const commands={
  'Grid test · 1,000,000 × 50':()=>{show('stress');$('#output').focus();status('Ctrl End → 50,000,000 · Shift arrows to select · Ctrl C to copy')},'Worker test':()=>job('benchmark',null),
  'M workbench':()=>window.open('../../index.html','_blank','noopener'),Commands:()=>choose('Commands',Object.entries(commands).filter(([k])=>k!=='Commands'))
 }
-for(const [key,lang] of Object.entries(languages))commands['Switch to '+lang]=()=>$('#variants').children[Object.keys(languages).indexOf(key)].click()
 $('#filter').oninput=files
 document.querySelectorAll('[data-command]').forEach(b=>b.onclick=safe(commands[b.dataset.command]));document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>show(b.dataset.view))
 document.addEventListener('keydown',e=>{if($('dialog').open)return;const key=e.key==='Escape'?'Cancel':(e.ctrlKey||e.metaKey)&&({k:'Commands',s:'Save copy',enter:'Run',o:'Open file'})[e.key.toLowerCase()];if(key){e.preventDefault();e.stopPropagation();safe(commands[key])()}},true)

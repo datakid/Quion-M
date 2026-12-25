@@ -39,7 +39,7 @@ jobs:
       - run: mkdir -p screenshots && python tests/e2e.py
         env:
           SHOTS: screenshots
-      - run: python tests/e2e_dv.py
+      - run: python tests/e2e_kit.py
         env:
           SHOTS: screenshots
       - uses: actions/upload-artifact@v7

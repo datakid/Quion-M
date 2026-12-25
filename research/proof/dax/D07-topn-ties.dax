@@ -1,6 +1,0 @@
-DEFINE
-    MEASURE Sales[Total Amount] = SUM ( Sales[Amount] )
-    MEASURE Sales[Total Qty] = SUM ( Sales[Quantity] )
-EVALUATE
-TOPN ( 3, SUMMARIZECOLUMNS ( Customer[CustomerKey], "Q", [Total Qty] ), [Q], DESC )
-ORDER BY [Q] DESC, Customer[CustomerKey]

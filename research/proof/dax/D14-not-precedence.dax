@@ -1,2 +1,0 @@
-EVALUATE
-ROW ( "NotEq", NOT 1 = 1 )
