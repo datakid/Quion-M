@@ -140,6 +140,48 @@ def folder(page, base):
     page.wait_for_function("() => !error && grid.r.length === 2")
 
 
+def exports(page, base):
+    page.goto(f"{base}/index.html")
+    page.wait_for_selector("#grid table")
+    code = '#table({"الاسم","d","dt","big","code","text"},{{"أحمد, محمد",#date(1925,3,5),#datetime(2024,3,5,14,30,0),12345678901234,"00123","=1+1"},{null,null,null,-5,"-5","a""b"}})'
+    page.evaluate("code => { checkpoint(); query('Exp', steps(code)); openQuery(project.index) }", code)
+    page.wait_for_function("() => q.name === 'Exp' && grid.r.length === 2")
+    with page.expect_download() as info:
+        page.evaluate("exportData('CSV')")
+    text = pathlib.Path(info.value.path()).read_bytes().decode("utf-8-sig")
+    assert text == 'الاسم,d,dt,big,code,text\r\n"أحمد, محمد",1925-03-05,2024-03-05 14:30:00,12345678901234,00123,\'=1+1\r\n,,,-5,-5,"a""b"\r\n', repr(text)
+    with page.expect_download() as info:
+        page.evaluate("exportData('Excel Workbook')")
+    with zipfile.ZipFile(info.value.path()) as book:
+        styles = book.read("xl/styles.xml").decode()
+    assert "yyyy\\-mm\\-dd" in styles or "yyyy-mm-dd" in styles, styles[:600]
+
+
+def desktop(page, base):
+    fake = """
+    window.calls = []
+    window.__TAURI_INTERNALS__ = { invoke: async (command, args, options) => {
+      window.calls.push([command, args?.path ?? options?.headers?.['x-name'] ?? null])
+      if (command === 'startup_file') return null
+      if (command === 'open_source') return [{ name: 'sales.csv', path: args.path }]
+      if (command === 'read_source') return new TextEncoder().encode(window.disk ?? 'Region,Amount\\nN,1\\n')
+      if (command === 'save_file') { window.savedText = new TextDecoder().decode(args); return true }
+    } }
+    """
+    page.add_init_script(fake + (ROOT / "desktop" / "src" / "bridge.js").read_text(encoding="utf-8"))
+    page.goto(f"{base}/index.html")
+    page.wait_for_selector("#grid table")
+    code = 'Table.PromoteHeaders(Csv.Document(File.Contents("C:\\Data\\sales.csv")))'
+    page.evaluate("code => { checkpoint(); query('Disk', steps(code)); openQuery(project.index) }", code)
+    page.locator("#mapFile").click()
+    page.wait_for_function("() => !error && grid.r.length === 1")
+    page.evaluate("window.disk = 'Region,Amount\\nN,1\\nS,2\\n'")
+    page.evaluate("act('Refresh Preview')")
+    page.wait_for_function("() => !error && grid.r.length === 2")
+    page.evaluate("exportData('CSV')")
+    page.wait_for_function("() => window.savedText && window.savedText.includes('S,2')")
+
+
 def run(checks):
     failures = []
     with serve(ROOT) as base, sync_playwright() as p:
@@ -162,4 +204,4 @@ def run(checks):
 
 
 if __name__ == "__main__":
-    run((regression, workbench, imports, workbook, editor, folder, source_zip))
+    run((regression, workbench, imports, workbook, editor, folder, exports, desktop, source_zip))
