@@ -177,5 +177,19 @@
   "source": "quion",
   "code": "BinaryFormat.Record([a=BinaryFormat.List(BinaryFormat.Byte, BinaryFormat.Byte), b=BinaryFormat.Byte])(#binary({1,5,9}))[b]",
   "expected": "9"
+ },
+ {
+  "id": "type-recordfields-0",
+  "source": "docs",
+  "page": "https://learn.microsoft.com/en-us/powerquery-m/type-recordfields",
+  "code": "Type.RecordFields(type [A = number, optional B = any])",
+  "expected": "[A = [Type = type number, Optional = false], B = [Type = type any, Optional = true]]"
+ },
+ {
+  "id": "datetimezone-torecord-0",
+  "source": "docs",
+  "page": "https://learn.microsoft.com/en-us/powerquery-m/datetimezone-torecord",
+  "code": "DateTimeZone.ToRecord(#datetimezone(2011,12,31,11,56,2,8,0))",
+  "expected": "[Year=2011,Month=12,Day=31,Hour=11,Minute=56,Second=2,ZoneHours=8,ZoneMinutes=0]"
  }
 ]

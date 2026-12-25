@@ -27,7 +27,9 @@ let
   {"list with count prefix", "quion", () => BinaryFormat.List(BinaryFormat.Byte, BinaryFormat.Byte)(#binary({2,7,8,9})), () => {7,8}},
   {"open list inside record", "quion", () => BinaryFormat.Record([a=BinaryFormat.List(BinaryFormat.Byte)])(#binary({1})), () => [a={1}]},
   {"counted lists inside a list", "quion", () => BinaryFormat.List(BinaryFormat.List(BinaryFormat.Byte, BinaryFormat.Byte))(#binary({1,5,2,6,7})), () => {{5},{6,7}}},
-  {"field after a variable list", "quion", () => BinaryFormat.Record([a=BinaryFormat.List(BinaryFormat.Byte, BinaryFormat.Byte), b=BinaryFormat.Byte])(#binary({1,5,9}))[b], () => 9}
+  {"field after a variable list", "quion", () => BinaryFormat.Record([a=BinaryFormat.List(BinaryFormat.Byte, BinaryFormat.Byte), b=BinaryFormat.Byte])(#binary({1,5,9}))[b], () => 9},
+  {"type-recordfields-0", "docs", () => Type.RecordFields(type [A = number, optional B = any]), () => [A = [Type = type number, Optional = false], B = [Type = type any, Optional = true]]},
+  {"datetimezone-torecord-0", "docs", () => DateTimeZone.ToRecord(#datetimezone(2011,12,31,11,56,2,8,0)), () => [Year=2011,Month=12,Day=31,Hour=11,Minute=56,Second=2,ZoneHours=8,ZoneMinutes=0]}
  },
  rows = List.Transform(cases, each let got = try _{2}() in [Case = _{0}, Source = _{1}, Pass = if got[HasError] then false else got[Value] = _{3}(), Actual = if got[HasError] then got[Error][Message] else got[Value]])
 in
