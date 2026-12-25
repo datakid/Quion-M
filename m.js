@@ -153,7 +153,7 @@ for(const [lo,hi,names] of [
  [4,4,'List.ReplaceValue Table.AlternateRows Table.ReplaceRows Table.Partition'],
  [2,4,'List.Alternate'],
  [3,4,'Table.CombineColumnsToRecord'],
- [5,5,'Table.AddJoinColumn']])for(const name of names.split(' '))mArity.set(name,[lo,hi])
+ [5,5,'Table.AddJoinColumn'],[1,1,'List.Modes Date.IsInYearToDate '+['Hour','Minute','Second'].flatMap(n=>['Current','Previous','Next'].map(w=>'DateTime.IsIn'+w+n)).join(' ')],[1,2,['Hour','Minute','Second'].flatMap(n=>['Previous','Next'].map(w=>'DateTime.IsIn'+w+'N'+n+'s')).join(' ')],[2,2,'Table.SplitAt'],[2,3,'Record.TransformFields']])for(const name of names.split(' '))mArity.set(name,[lo,hi])
 const strictInputs=[
  ['Text.Length Text.Upper Text.Lower Text.Proper Text.Trim Text.TrimStart Text.TrimEnd Text.Clean Text.Start Text.End Text.Middle Text.Range Text.Contains Text.StartsWith Text.EndsWith Text.Replace Text.PositionOf Text.Split Text.SplitAny Text.PadStart Text.PadEnd Text.Reverse Text.Remove Text.Select Text.Insert Text.RemoveRange Text.ReplaceRange Text.At Text.BeforeDelimiter Text.AfterDelimiter Text.BetweenDelimiters Text.Repeat Text.ToList Text.PositionOfAny',x=>typeof x==='string','text'],
  ['Number.Abs Number.Sign Number.Sqrt Number.Round Number.RoundUp Number.RoundDown Number.Mod Number.Power Number.Log Number.IsEven Number.IsOdd',x=>typeof x==='number','number'],
@@ -382,6 +382,18 @@ function extended(){
  }
  periods['Date.IsInCurrentDay']=period('day',0)
  const now=()=>new Date
+ const wall=v=>Date.UTC(v.getFullYear(),v.getMonth(),v.getDate(),v.getHours(),v.getMinutes(),v.getSeconds())
+ const tick=(size,from,to)=>nil(x=>{valid(x instanceof Date,'Datetime required');const diff=Math.floor(wall(x)/size)-Math.floor(wall(new Date)/size);return diff>=from&&diff<=to})
+ const reach=(size,sign)=>(x,n=1)=>{valid(Number.isInteger(n)&&n>0,'Positive count required');return tick(size,sign<0?-n:1,sign<0?-1:n)(x)}
+ for(const [name,size] of [['Hour',3600000],['Minute',60000],['Second',1000]]){
+  periods['DateTime.IsInCurrent'+name]=tick(size,0,0)
+  periods['DateTime.IsInPrevious'+name]=tick(size,-1,-1);periods['DateTime.IsInNext'+name]=tick(size,1,1)
+  periods['DateTime.IsInPreviousN'+name+'s']=reach(size,-1);periods['DateTime.IsInNextN'+name+'s']=reach(size,1)
+ }
+ periods['Date.IsInYearToDate']=nil(x=>{valid(x instanceof Date,'Date required');const today=new Date;return x.getFullYear()===today.getFullYear()&&(x.getMonth()-today.getMonth()||x.getDate()-today.getDate())<=0})
+ periods['List.Modes']=xs=>{const counts=tally(xs),best=Math.max(0,...counts.values()),seen=new Set;return xs.filter(x=>{const k=itemKey(x);if(counts.get(k)!==best||seen.has(k))return false;seen.add(k);return true})}
+ periods['Table.SplitAt']=(a,n)=>{valid(Number.isInteger(n)&&n>=0,'Count required');return [a.rows(a.r.slice(0,n)),a.rows(a.r.slice(n))]}
+ periods['Record.TransformFields']=(record,ops,missing=0)=>{valid(Array.isArray(ops),'Transform list required');const next={...record};for(const [name,change] of typeof ops[0]==='string'?[ops]:ops){if(Object.hasOwn(next,name))next[name]=change(next[name]);else if(missing===2)next[name]=null;else valid(missing===1,'Field not found: '+name)}return next}
  Object.assign(out,periods,{
   'DateTime.LocalNow':now,'DateTime.FixedLocalNow':now,
   'QuoteStyle.None':0,'QuoteStyle.Csv':1,
