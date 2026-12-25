@@ -143,7 +143,17 @@ for(const [lo,hi,names] of [
  [1,2,'Table.FromRows'],
  [1,2,'Table.FromRecords'],
  [1,2,'Table.FromColumns'],
- [1,5,'Table.FromList']])for(const name of names.split(' '))mArity.set(name,[lo,hi])
+ [1,5,'Table.FromList'],
+ [3,3,'List.DateTimes List.Times List.Durations Comparer.Equals'],
+ [2,2,'List.Covariance List.FindText List.MatchesAll List.MatchesAny List.MaxN List.MinN List.RemoveMatchingItems List.ReplaceMatchingItems List.PositionOfAny Number.Permutations Number.Combinations Number.BitwiseAnd Number.BitwiseOr Number.BitwiseXor Number.BitwiseShiftLeft Number.BitwiseShiftRight Number.Atan2 Date.AddQuarters Value.Equals Value.NullableEquals Value.Compare Table.ContainsAll Table.ContainsAny Table.MatchesAllRows Table.MatchesAnyRows Table.PrefixColumns Table.RemoveMatchingRows Table.ReplaceMatchingRows Table.Split'],
+ [1,1,'Character.FromNumber Character.ToNumber Number.Factorial Number.BitwiseNot Number.Sin Number.Cos Number.Tan Number.Asin Number.Acos Number.Atan Number.Sinh Number.Cosh Number.Tanh Date.IsLeapYear Date.ToRecord DateTime.ToRecord DateTime.Time Time.FromText Time.ToRecord Time.StartOfHour Time.EndOfHour Duration.ToRecord Duration.ToText Duration.FromText Record.ToList Lines.FromBinary Json.FromValue Uri.EscapeDataString Table.StopFolding Table.FromValue Table.SingleRow Table.Profile'],
+ [1,2,'List.SingleOrDefault Byte.From Int8.From Single.From Decimal.From Currency.From Percentage.From Date.WeekOfMonth Time.ToText Lines.ToText Table.FirstValue Table.IsDistinct'],
+ [1,3,'DateTime.ToText'],
+ [2,3,'List.RemoveRange'],
+ [4,4,'List.ReplaceValue Table.AlternateRows Table.ReplaceRows Table.Partition'],
+ [2,4,'List.Alternate'],
+ [3,4,'Table.CombineColumnsToRecord'],
+ [5,5,'Table.AddJoinColumn']])for(const name of names.split(' '))mArity.set(name,[lo,hi])
 function hostFor(sources=[]){
  const bindings={...lib,...extended()}
  bindings['Quion.Source']=key=>{const s=sources.find(x=>x.id===key);if(!s)throw Object.assign(Error('Missing source: '+key),{hard:true});const t=fromRows(s.c,s.r);t.t=s.types||{};return t}
@@ -386,6 +396,83 @@ function extended(){
   'Table.FromRecords':(r,c)=>c==null?records(r):typed(records(r).select(shaped(c)),c),
   'Table.FromColumns':(columns,c)=>{const names=shaped(c,columns.length);valid(names.length===columns.length,'Column count mismatch');const height=Math.max(0,...columns.map(x=>x.length));return typed(fromRows(names,Array.from({length:height},(_,i)=>columns.map(x=>x[i]??null))),c)},
   'Table.FromList':(list,split,c,missing=null,extra=null)=>{if(extra!==null&&extra!==0)throw Error('Unsupported extra values option');const rows=list.map(x=>split?split(x):[x]),names=shaped(c,rows.reduce((n,x)=>Math.max(n,x.length),1));return typed(fromRows(names,rows.map(x=>names.map((_,i)=>x[i]??missing))),c)}
+ })
+ const integer=(x,low=0)=>{valid(Number.isSafeInteger(x)&&x>=low,'Whole number out of range');return x}
+ const bits=op=>(a,b)=>a===null||b===null?null:Number(op(BigInt(integer(a,-Number.MAX_SAFE_INTEGER)),BigInt(integer(b,-Number.MAX_SAFE_INTEGER))))
+ const factorial=n=>{integer(n);valid(n<=170,'Factorial is too large');let r=1;for(let i=2;i<=n;i++)r*=i;return r}
+ const narrow=(low,high)=>(x,c)=>{if(x===null)return null;const n=round(out['Number.From'](x,c),0);if(n===null)return null;valid(n>=low&&n<=high,'Number out of range');return n}
+ const stepped=(start,step,i)=>{const delta=span(step)*i;if(start instanceof Date)return new Date(start.getTime()+delta*1000);if(start&&start.$kind==='time'){const t=((start.hour*3600+start.minute*60+start.second+delta)%86400+86400)%86400;return clock(Math.floor(t/3600),Math.floor(t%3600/60),t%60)}if(start&&start.$kind==='duration')return stamp('duration',{seconds:start.seconds+delta});return fail('Unsupported sequence start')}
+ const series=(start,count,step)=>{integer(count);if(count>1000000)refuseLimit('Sequence too long');return Array.from({length:count},(_,i)=>stepped(start,step,i))}
+ const same2=(a,b)=>eq(a,b)
+ const anyRow=(a,row)=>a.r.some(x=>matches(x,row))
+ const timeOf=x=>x instanceof Date?clock(x.getHours(),x.getMinutes(),x.getSeconds()+x.getMilliseconds()/1000):x&&x.$kind==='time'?x:fail('Time required')
+ const span=x=>x&&x.$kind==='duration'?x.seconds:fail('Duration required')
+ const two=n=>String(Math.floor(n)).padStart(2,'0')
+ const durationParts=x=>{const total=span(x),sign=total<0?-1:1,abs=Math.abs(total);return {Days:sign*Math.floor(abs/86400),Hours:sign*Math.floor(abs%86400/3600),Minutes:sign*Math.floor(abs%3600/60),Seconds:sign*(abs%60)}}
+ Object.assign(out,{
+  'List.DateTimes':series,'List.Times':series,'List.Durations':series,
+  'List.Covariance':(a,b)=>{const x=numbersOf(a),y=numbersOf(b);valid(x.length===y.length&&x.length>0,'Lists must have the same nonzero length');const mx=x.reduce((p,q)=>p+q,0)/x.length,my=y.reduce((p,q)=>p+q,0)/y.length;return x.reduce((p,v,i)=>p+(v-mx)*(y[i]-my),0)/x.length},
+  'List.FindText':(xs,find)=>xs.filter(x=>typeof x==='string'&&x.includes(find)),
+  'List.MatchesAll':(xs,f)=>xs.every(x=>predicate(f(x))),'List.MatchesAny':(xs,f)=>xs.some(x=>predicate(f(x))),
+  'List.MaxN':(xs,n)=>head(xs.filter(x=>x!==null).sort((a,b)=>compare(b,a)),n),'List.MinN':(xs,n)=>head(xs.filter(x=>x!==null).sort(compare),n),
+  'List.RemoveMatchingItems':(xs,drop)=>xs.filter(x=>!drop.some(y=>same2(x,y))),
+  'List.RemoveRange':(xs,offset,n=1)=>{at(offset,xs.length);at(n,xs.length-offset);return [...xs.slice(0,offset),...xs.slice(offset+n)]},
+  'List.ReplaceMatchingItems':(xs,pairs)=>xs.map(x=>{const found=pairs.find(p=>same2(p[0],x));return found?found[1]:x}),
+  'List.ReplaceValue':(xs,before,after,replacer)=>xs.map(x=>replacer(x,before,after)),
+  'List.SingleOrDefault':(xs,d=null)=>{valid(xs.length<2,'There were too many elements in the enumeration');return xs.length?xs[0]:d},
+  'List.PositionOfAny':(xs,values)=>xs.findIndex(x=>values.some(v=>same2(x,v))),
+  'List.Alternate':(xs,count,keep,offset=0)=>{integer(count,1);integer(offset);if(keep===undefined||keep===null)return [...xs.slice(0,offset),...xs.slice(offset+count)];integer(keep,1);const result=xs.slice(0,offset);for(let i=offset+count;i<xs.length;i+=count+keep)result.push(...xs.slice(i,i+keep));return result},
+  'Character.FromNumber':nil(n=>{integer(n);valid(n<=1114111,'Invalid character number');return String.fromCodePoint(n)}),
+  'Character.ToNumber':nil(c=>{valid(typeof c==='string'&&c.length>0,'Character required');return c.codePointAt(0)}),
+  'Number.Factorial':nil(factorial),
+  'Number.Permutations':(n,k)=>{if(n===null||k===null)return null;integer(n);integer(k);valid(k<=n,'Selection exceeds the set');let r=1;for(let i=n-k+1;i<=n;i++)r*=i;return r},
+  'Number.Combinations':(n,k)=>{if(n===null||k===null)return null;integer(n);integer(k);valid(k<=n,'Selection exceeds the set');let r=1;for(let i=1;i<=Math.min(k,n-k);i++)r=r*(n-i+1)/i;return Math.round(r)},
+  'Number.BitwiseAnd':bits((a,b)=>a&b),'Number.BitwiseOr':bits((a,b)=>a|b),'Number.BitwiseXor':bits((a,b)=>a^b),
+  'Number.BitwiseShiftLeft':bits((a,b)=>{if(b<0n||b>63n)fail('Shift out of range');return a<<b}),'Number.BitwiseShiftRight':bits((a,b)=>{if(b<0n||b>63n)fail('Shift out of range');return a>>b}),
+  'Number.BitwiseNot':nil(a=>-integer(a,-Number.MAX_SAFE_INTEGER)-1),
+  'Number.Sin':numberOnly(Math.sin),'Number.Cos':numberOnly(Math.cos),'Number.Tan':numberOnly(Math.tan),'Number.Asin':numberOnly(Math.asin),'Number.Acos':numberOnly(Math.acos),'Number.Atan':numberOnly(Math.atan),'Number.Sinh':numberOnly(Math.sinh),'Number.Cosh':numberOnly(Math.cosh),'Number.Tanh':numberOnly(Math.tanh),
+  'Number.Atan2':(y,x)=>y===null||x===null?null:Math.atan2(y,x),
+  'Byte.From':narrow(0,255),'Int8.From':narrow(-128,127),'Single.From':(x,c)=>x===null?null:Math.fround(out['Number.From'](x,c)),'Decimal.From':(x,c)=>out['Number.From'](x,c),
+  'Currency.From':(x,c)=>x===null?null:round(out['Number.From'](x,c),4),'Percentage.From':(x,c)=>out['Number.From'](x,c),
+  'Date.AddQuarters':nil((x,n)=>(out['Date.AddMonths']??lib['Date.AddMonths'])(x,integer(n,-120000)*3)),
+  'Date.IsLeapYear':nil(x=>new Date(day(x).getFullYear(),1,29).getMonth()===1),
+  'Date.WeekOfMonth':nil((x,first=0)=>{const start=calendar(day(x).getFullYear(),x.getMonth()+1,1);return Math.floor((x.getDate()-1+(start.getDay()-first+7)%7)/7)+1}),
+  'Date.ToRecord':nil(x=>({Year:day(x).getFullYear(),Month:x.getMonth()+1,Day:x.getDate()})),
+  'DateTime.ToRecord':nil(x=>({Year:day(x).getFullYear(),Month:x.getMonth()+1,Day:x.getDate(),Hour:x.getHours(),Minute:x.getMinutes(),Second:x.getSeconds()})),
+  'DateTime.Time':nil(timeOf),
+  'DateTime.ToText':(x,options,culture)=>{if(x===null)return null;if(options&&typeof options==='object'){culture=options.Culture??culture;options=options.Format}if(culture!=null&&culture!=='en-US')throw Error('Unsupported date culture: '+culture);const d=day(x),values={yyyy:d.getFullYear(),MM:two(d.getMonth()+1),dd:two(d.getDate()),HH:two(d.getHours()),mm:two(d.getMinutes()),ss:two(d.getSeconds()),M:d.getMonth()+1,d:d.getDate(),H:d.getHours()};if(options==null)return `${values.yyyy}-${values.MM}-${values.dd}T${values.HH}:${values.mm}:${values.ss}`;return options.replace(/([A-Za-z])\1*/g,token=>{if(!(token in values))throw Error('Unsupported date format: '+token);return values[token]})},
+  'Time.FromText':nil(s=>{if(!s.trim())return null;const m=/^(\d{1,2}):(\d\d)(?::(\d\d(?:\.\d+)?))?\s*([AaPp][Mm])?$/.exec(s.trim());valid(m,'Unsupported time text: '+s);let hour=+m[1];if(m[4]){valid(hour>=1&&hour<=12,'Invalid time');hour=hour%12+(/p/i.test(m[4])?12:0)}return clock(hour,+m[2],+(m[3]??0))}),
+  'Time.ToText':(x,options)=>{if(x===null)return null;const t=timeOf(x);if(options&&typeof options==='object')options=options.Format;if(options==null)return `${two(t.hour)}:${two(t.minute)}:${two(t.second)}`;const values={HH:two(t.hour),H:t.hour,hh:two(t.hour%12||12),h:t.hour%12||12,mm:two(t.minute),ss:two(t.second),tt:t.hour<12?'AM':'PM'};return options.replace(/([A-Za-z])\1*/g,token=>{if(!(token in values))throw Error('Unsupported time format: '+token);return values[token]})},
+  'Time.ToRecord':nil(x=>{const t=timeOf(x);return {Hour:t.hour,Minute:t.minute,Second:t.second}}),
+  'Time.StartOfHour':nil(x=>{if(x instanceof Date){const d=new Date(x);d.setMinutes(0,0,0);return d}return clock(timeOf(x).hour,0,0)}),
+  'Time.EndOfHour':nil(x=>{if(x instanceof Date){const d=new Date(x);d.setMinutes(59,59,999);return d}return clock(timeOf(x).hour,59,59.999)}),
+  'Duration.ToRecord':nil(durationParts),
+  'Duration.ToText':nil(x=>{const p=durationParts(x),sign=span(x)<0?'-':'',abs=v=>Math.abs(v),s=abs(p.Seconds);return sign+(p.Days?abs(p.Days)+'.':'')+two(abs(p.Hours))+':'+two(abs(p.Minutes))+':'+(s<10?'0':'')+s}),
+  'Duration.FromText':nil(s=>{if(!s.trim())return null;const m=/^(-)?(?:(\d+)\.)?(\d{1,2}):(\d\d)(?::(\d\d(?:\.\d+)?))?$/.exec(s.trim());valid(m&&+m[3]<24&&+m[4]<60&&+(m[5]??0)<60,'Unsupported duration text: '+s);return stamp('duration',{seconds:(m[1]?-1:1)*(+(m[2]??0)*86400+ +m[3]*3600+ +m[4]*60+ +(m[5]??0))})}),
+  'Record.ToList':x=>Object.keys(x).map(k=>x[k]),
+  'Value.Equals':(a,b)=>eq(a,b),'Value.NullableEquals':(a,b)=>a===null||b===null?null:eq(a,b),'Value.Compare':(a,b)=>Math.sign(compare(a,b)),
+  'Comparer.Equals':(comparer,a,b)=>comparer(a,b)===0,
+  'Lines.ToText':(lines,separator='\r\n')=>lines.map(x=>x+separator).join(''),
+  'Lines.FromBinary':nil(bytes=>out['Lines.FromText'](new TextDecoder('utf-8',{fatal:true}).decode(bytes))),
+  'Json.FromValue':value=>{const plain=(v,depth)=>{if(depth>64)refuseLimit('JSON nesting limit reached');if(v===null||typeof v==='number'||typeof v==='boolean'||typeof v==='string')return v;if(v instanceof Date)return out['DateTime.ToText'](v).replace(/T00:00:00$/,'');if(v instanceof Tbl)return v.r.map(x=>Object.fromEntries(v.c.map(k=>[k,plain(x[k]??null,depth+1)])));if(Array.isArray(v))return v.map(x=>plain(x,depth+1));valid(isRecord(v),'Value cannot be written as JSON');return Object.fromEntries(Object.keys(v).map(k=>[k,plain(v[k],depth+1)]))};return new TextEncoder().encode(JSON.stringify(plain(value,0)))},
+  'Uri.EscapeDataString':s=>encodeURIComponent(s).replace(/[!'()*]/g,c=>'%'+c.charCodeAt(0).toString(16).toUpperCase()),
+  'Table.StopFolding':a=>a,
+  'Table.AlternateRows':(a,offset,skip,take)=>{integer(offset);integer(skip,1);integer(take);return a.rows(out['List.Alternate'](a.r,skip,take||undefined,offset))},
+  'Table.CombineColumnsToRecord':(a,name,columns,...extra)=>{if(extra.length)throw Error('Unsupported record options');a.check(columns);const kept=a.c.filter(k=>!columns.includes(k));valid(!kept.includes(name),'Duplicate column: '+name);kept.splice(Math.min(...columns.map(k=>a.c.indexOf(k))),0,name);return new Tbl(kept,a.r.map(x=>mapObj(kept,k=>k===name?mapObj(columns,c=>x[c]??null):x[k]??null)),mapObj(kept,k=>k===name?'record':a.t[k]??'any'))},
+  'Table.ContainsAll':(a,rows)=>arr(rows).every(row=>anyRow(a,row)),'Table.ContainsAny':(a,rows)=>arr(rows).some(row=>anyRow(a,row)),
+  'Table.FirstValue':(a,d=null)=>a.r.length&&a.c.length?a.r[0][a.c[0]]??null:d,
+  'Table.FromValue':v=>v instanceof Tbl?v:Array.isArray(v)?fromRows(['Value'],v.map(x=>[x])):isRecord(v)?lib['Record.ToTable'](v):fromRows(['Value'],[[v]]),
+  'Table.IsDistinct':(a,columns)=>{const keys=columns===undefined?a.c:arr(columns);a.check(keys);return distinct(a.r.map(x=>mapObj(keys,k=>x[k]??null))).length===a.r.length},
+  'Table.MatchesAllRows':(a,f)=>a.r.every(x=>predicate(f(x))),'Table.MatchesAnyRows':(a,f)=>a.r.some(x=>predicate(f(x))),
+  'Table.PrefixColumns':(a,prefix)=>out['Table.TransformColumnNames'](a,name=>prefix+'.'+name),
+  'Table.Profile':(a,...extra)=>{if(extra.length)throw Error('Unsupported profile aggregates');return new Tbl(['Column','Min','Max','Average','StandardDeviation','Count','NullCount','DistinctCount'],a.c.map(k=>{const all=a.r.map(x=>x[k]??null),present=all.filter(x=>x!==null),numeric=present.length>0&&present.every(x=>typeof x==='number'),ordered=present.every(x=>typeof x==='number'||typeof x==='string'||x instanceof Date)&&present.length>0,sorted=ordered?present.slice().sort(compare):[],mean=numeric?present.reduce((p,q)=>p+q,0)/present.length:null;return {Column:k,Min:sorted[0]??null,Max:sorted.at(-1)??null,Average:mean,StandardDeviation:numeric?out['List.StandardDeviation'](present):null,Count:all.length,NullCount:all.length-present.length,DistinctCount:distinct(all).length}}))},
+  'Table.RemoveMatchingRows':(a,rows)=>{const drop=arr(rows);return a.rows(a.r.filter(x=>!drop.some(row=>matches(x,row))))},
+  'Table.ReplaceMatchingRows':(a,pairs)=>{if(pairs.length===2&&!Array.isArray(pairs[0]))pairs=[pairs];return a.rows(a.r.map(x=>{const found=pairs.find(p=>matches(x,p[0]));return found?found[1]:x}))},
+  'Table.ReplaceRows':(a,offset,n,rows)=>out['Table.InsertRows'](out['Table.RemoveRows'](a,offset,n),offset,rows),
+  'Table.SingleRow':a=>{valid(a.r.length===1,'Expected exactly one row');return a.r[0]},
+  'Table.Split':(a,n)=>{integer(n,1);const pages=[];for(let i=0;i<a.r.length;i+=n)pages.push(a.rows(a.r.slice(i,i+n)));return pages},
+  'Table.Partition':(a,column,count,hash)=>{a.check(column);integer(count,1);if(count>10000)refuseLimit('Too many partitions');const parts=Array.from({length:count},()=>[]);for(const x of a.r)parts[((integer(hash(x[column]),-Number.MAX_SAFE_INTEGER)%count)+count)%count].push(x);return parts.map(rows=>a.rows(rows))},
+  'Table.AddJoinColumn':(a,key,other,otherKey,name)=>lib['Table.NestedJoin'](a,key,typeof other==='function'?other():other,otherKey,name)
  })
  Object.assign(out,{
   '#infinity':Infinity,'#nan':NaN,'Number.IsNaN':x=>Number.isNaN(x),
