@@ -1,0 +1,109 @@
+[
+ {
+  "id": "list-modes-0",
+  "source": "docs",
+  "page": "https://learn.microsoft.com/en-us/powerquery-m/list-modes",
+  "code": "List.Modes({\"A\",1,2,3,3,4,5,5})",
+  "expected": "{3,5}"
+ },
+ {
+  "id": "record-transformfields-1",
+  "source": "docs",
+  "page": "https://learn.microsoft.com/en-us/powerquery-m/record-transformfields",
+  "code": "Record.TransformFields([OrderID=1,CustomerID=1,Item=\"Fishing rod\",Price=\"100.0\"], {\"Price\", Number.FromText})",
+  "expected": "[OrderID=1,CustomerID=1,Item=\"Fishing rod\",Price=100]"
+ },
+ {
+  "id": "record-transformfields-2",
+  "source": "docs",
+  "page": "https://learn.microsoft.com/en-us/powerquery-m/record-transformfields",
+  "code": "Record.TransformFields([OrderID=\"1\",CustomerID=1,Item=\"Fishing rod\",Price=\"100.0\"], {{\"OrderID\", Number.FromText}, {\"Price\", Number.FromText}})",
+  "expected": "[OrderID=1,CustomerID=1,Item=\"Fishing rod\",Price=100]"
+ },
+ {
+  "id": "table-positionofany-3",
+  "source": "docs",
+  "page": "https://learn.microsoft.com/en-us/powerquery-m/table-positionofany",
+  "code": "Table.PositionOfAny(Table.FromRecords({[a=2,b=4],[a=1,b=4],[a=2,b=4],[a=1,b=4]}), {[a=2,b=4],[a=6,b=8]})",
+  "expected": "0"
+ },
+ {
+  "id": "table-positionofany-4",
+  "source": "docs",
+  "page": "https://learn.microsoft.com/en-us/powerquery-m/table-positionofany",
+  "code": "Table.PositionOfAny(Table.FromRecords({[a=2,b=4],[a=6,b=8],[a=2,b=4],[a=1,b=4]}), {[a=2,b=4],[a=6,b=8]}, Occurrence.All)",
+  "expected": "{0,1,2}"
+ },
+ {
+  "id": "Binary.Range past end",
+  "source": "quion",
+  "code": "(try Binary.Range(Binary.FromList({1}),0,2))[HasError]",
+  "expected": "true"
+ },
+ {
+  "id": "UInt16 byte order",
+  "source": "quion",
+  "code": "BinaryFormat.UnsignedInteger16(Binary.FromList({1,0}))",
+  "expected": "256"
+ },
+ {
+  "id": "little endian",
+  "source": "quion",
+  "code": "BinaryFormat.ByteOrder(BinaryFormat.UnsignedInteger16, ByteOrder.LittleEndian)(Binary.FromList({1,0}))",
+  "expected": "1"
+ },
+ {
+  "id": "GUID braces",
+  "source": "quion",
+  "code": "Guid.From(\"{05FE1DADC8C24F3BA4C2D194116B4967}\")",
+  "expected": "\"05fe1dad-c8c2-4f3b-a4c2-d194116b4967\""
+ },
+ {
+  "id": "Uri.Combine",
+  "source": "quion",
+  "code": "Uri.Combine(\"https://a.example/x/\", \"y?z=1\")",
+  "expected": "\"https://a.example/x/y?z=1\""
+ },
+ {
+  "id": "SwitchZone day",
+  "source": "quion",
+  "code": "DateTimeZone.ToRecord(DateTimeZone.SwitchZone(#datetimezone(2026,12,31,23,30,0,2,0),5,30))[Day]",
+  "expected": "1"
+ },
+ {
+  "id": "Lines.ToBinary length",
+  "source": "quion",
+  "code": "Binary.Length(Lines.ToBinary({\"a\",\"b\"}))",
+  "expected": "6"
+ },
+ {
+  "id": "ListItem of type list",
+  "source": "quion",
+  "code": "Type.ListItem(type {number}) = type number",
+  "expected": "true"
+ },
+ {
+  "id": "record type openness",
+  "source": "quion",
+  "code": "Type.IsOpenRecord(type [a=number])",
+  "expected": "false"
+ },
+ {
+  "id": "missing field",
+  "source": "quion",
+  "code": "(try Record.TransformFields([a=1], {\"b\", each _}))[HasError]",
+  "expected": "true"
+ },
+ {
+  "id": "Modes order",
+  "source": "quion",
+  "code": "List.Modes({5,5,3,3})",
+  "expected": "{5,3}"
+ },
+ {
+  "id": "PositionOfAny none",
+  "source": "quion",
+  "code": "Table.PositionOfAny(#table({\"a\"},{{1}}), {[a=9]})",
+  "expected": "-1"
+ }
+]

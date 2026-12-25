@@ -153,7 +153,7 @@ for(const [lo,hi,names] of [
  [4,4,'List.ReplaceValue Table.AlternateRows Table.ReplaceRows Table.Partition'],
  [2,4,'List.Alternate'],
  [3,4,'Table.CombineColumnsToRecord'],
- [5,5,'Table.AddJoinColumn'],[1,1,'List.Modes Date.IsInYearToDate '+['Hour','Minute','Second'].flatMap(n=>['Current','Previous','Next'].map(w=>'DateTime.IsIn'+w+n)).join(' ')],[1,2,['Hour','Minute','Second'].flatMap(n=>['Previous','Next'].map(w=>'DateTime.IsIn'+w+'N'+n+'s')).join(' ')],[2,2,'Table.SplitAt'],[2,3,'Record.TransformFields'],[0,0,'Text.NewGuid Number.Random'],[1,1,'Binary.ApproximateLength Binary.Buffer Guid.From'],[2,2,'Binary.Split Number.RandomBetween Uri.Combine'],[2,3,'Binary.Range'],[0,0,'DateTimeZone.LocalNow DateTimeZone.FixedLocalNow DateTimeZone.UtcNow DateTimeZone.FixedUtcNow'],[1,1,'DateTimeZone.ToUtc DateTimeZone.ToLocal DateTimeZone.ToRecord DateTimeZone.From'],[2,3,'DateTimeZone.SwitchZone'],[1,2,'Lines.ToBinary'],[2,2,'BinaryFormat.Transform Table.PositionOfAny']])for(const name of names.split(' '))mArity.set(name,[lo,hi])
+ [5,5,'Table.AddJoinColumn'],[1,1,'List.Modes Date.IsInYearToDate '+['Hour','Minute','Second'].flatMap(n=>['Current','Previous','Next'].map(w=>'DateTime.IsIn'+w+n)).join(' ')],[1,2,['Hour','Minute','Second'].flatMap(n=>['Previous','Next'].map(w=>'DateTime.IsIn'+w+'N'+n+'s')).join(' ')],[2,2,'Table.SplitAt'],[2,3,'Record.TransformFields'],[0,0,'Text.NewGuid Number.Random'],[1,1,'Binary.ApproximateLength Binary.Buffer Guid.From'],[2,2,'Binary.Split Number.RandomBetween Uri.Combine'],[2,3,'Binary.Range'],[0,0,'DateTimeZone.LocalNow DateTimeZone.FixedLocalNow DateTimeZone.UtcNow DateTimeZone.FixedUtcNow'],[1,1,'DateTimeZone.ToUtc DateTimeZone.ToLocal DateTimeZone.ToRecord DateTimeZone.From'],[2,3,'DateTimeZone.SwitchZone'],[1,2,'Lines.ToBinary'],[2,2,'BinaryFormat.Transform'],[2,3,'Table.PositionOfAny']])for(const name of names.split(' '))mArity.set(name,[lo,hi])
 const strictInputs=[
  ['Text.Length Text.Upper Text.Lower Text.Proper Text.Trim Text.TrimStart Text.TrimEnd Text.Clean Text.Start Text.End Text.Middle Text.Range Text.Contains Text.StartsWith Text.EndsWith Text.Replace Text.PositionOf Text.Split Text.SplitAny Text.PadStart Text.PadEnd Text.Reverse Text.Remove Text.Select Text.Insert Text.RemoveRange Text.ReplaceRange Text.At Text.BeforeDelimiter Text.AfterDelimiter Text.BetweenDelimiters Text.Repeat Text.ToList Text.PositionOfAny',x=>typeof x==='string','text'],
  ['Number.Abs Number.Sign Number.Sqrt Number.Round Number.RoundUp Number.RoundDown Number.Mod Number.Power Number.Log Number.IsEven Number.IsOdd',x=>typeof x==='number','number'],
@@ -430,6 +430,9 @@ function extended(){
  const number=(size,method)=>layout(size,(all,at,little)=>{const got=new DataView(all.buffer,all.byteOffset+at,size)[method](0,little);if(typeof got!=='bigint')return got;const whole=Number(got);valid(Number.isSafeInteger(whole),'Integer exceeds safe precision');return whole})
  for(const [name,size,method] of [['Byte',1,'getUint8'],['UnsignedInteger16',2,'getUint16'],['UnsignedInteger32',4,'getUint32'],['UnsignedInteger64',8,'getBigUint64'],['SignedInteger16',2,'getInt16'],['SignedInteger32',4,'getInt32'],['SignedInteger64',8,'getBigInt64'],['Single',4,'getFloat32'],['Double',8,'getFloat64']])periods['BinaryFormat.'+name]=number(size,method)
  periods['ByteOrder.LittleEndian']=0
+ periods['Occurrence.First']=0
+ periods['Occurrence.Last']=1
+ periods['Occurrence.All']=2
  periods['ByteOrder.BigEndian']=1
  periods['BinaryFormat.ByteOrder']=(format,order)=>{const inner=shape(format);valid(order===0||order===1,'Invalid byte order');return layout(inner.size,(all,at)=>inner.read(all,at,order===0))}
  periods['BinaryFormat.Binary']=length=>layout(count(length),(all,at)=>all.slice(at,at+length))
@@ -449,7 +452,7 @@ function extended(){
  periods['Lines.ToBinary']=(lines,separator='\r\n')=>{valid(Array.isArray(lines)&&lines.every(line=>typeof line==='string')&&typeof separator==='string','Text lines required');return new TextEncoder().encode(lines.map(line=>line+separator).join(''))}
  periods['BinaryFormat.Null']=layout(0,()=>null)
  periods['BinaryFormat.Transform']=(format,change)=>{const inner=shape(format);valid(typeof change==='function','Transform function required');return layout(inner.size,(all,at,little)=>change(inner.read(all,at,little)))}
- periods['Table.PositionOfAny']=(a,wanted)=>{valid(Array.isArray(wanted)&&wanted.every(row=>Object.keys(row).every(name=>a.c.includes(name))),'Rows with known columns required');return a.r.findIndex(row=>wanted.some(match=>Object.keys(match).every(name=>eq(row[name],match[name]))))}
+ periods['Table.PositionOfAny']=(a,wanted,occurrence=0)=>{valid(Array.isArray(wanted)&&wanted.every(row=>Object.keys(row).every(name=>a.c.includes(name))),'Rows with known columns required');valid([0,1,2].includes(occurrence),'Invalid occurrence');const found=a.r.flatMap((row,i)=>wanted.some(match=>Object.keys(match).every(name=>eq(row[name],match[name])))?[i]:[]);return occurrence===2?found:(occurrence?found.at(-1):found[0])??-1}
  Object.assign(out,periods,{
   'DateTime.LocalNow':now,'DateTime.FixedLocalNow':now,
   'QuoteStyle.None':0,'QuoteStyle.Csv':1,
