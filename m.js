@@ -154,6 +154,11 @@ for(const [lo,hi,names] of [
  [2,4,'List.Alternate'],
  [3,4,'Table.CombineColumnsToRecord'],
  [5,5,'Table.AddJoinColumn']])for(const name of names.split(' '))mArity.set(name,[lo,hi])
+const strictInputs=[
+ ['Text.Length Text.Upper Text.Lower Text.Proper Text.Trim Text.TrimStart Text.TrimEnd Text.Clean Text.Start Text.End Text.Middle Text.Range Text.Contains Text.StartsWith Text.EndsWith Text.Replace Text.PositionOf Text.Split Text.SplitAny Text.PadStart Text.PadEnd Text.Reverse Text.Remove Text.Select Text.Insert Text.RemoveRange Text.ReplaceRange Text.At Text.BeforeDelimiter Text.AfterDelimiter Text.BetweenDelimiters Text.Repeat Text.ToList Text.PositionOfAny',x=>typeof x==='string','text'],
+ ['Number.Abs Number.Sign Number.Sqrt Number.Round Number.RoundUp Number.RoundDown Number.Mod Number.Power Number.Log Number.IsEven Number.IsOdd',x=>typeof x==='number','number'],
+ ['Date.Year Date.Month Date.Day Date.DayOfWeek Date.DayOfWeekName Date.MonthName Date.QuarterOfYear Date.DayOfYear Date.WeekOfYear Date.StartOfDay Date.StartOfMonth Date.EndOfMonth Date.StartOfYear Date.EndOfYear Date.StartOfQuarter Date.EndOfQuarter Date.AddDays Date.AddMonths Date.AddYears',x=>x instanceof Date,'date']
+]
 function hostFor(sources=[]){
  const bindings={...lib,...extended()}
  bindings['Quion.Source']=key=>{const s=sources.find(x=>x.id===key);if(!s)throw Object.assign(Error('Missing source: '+key),{hard:true});const t=fromRows(s.c,s.r);t.t=s.types||{};return t}
@@ -171,6 +176,13 @@ function hostFor(sources=[]){
   if(!Number.isInteger(width)||width<1||width>500)throw Object.assign(Error('Unsupported Csv.Document column count'),{hard:true})
   return fromRows(Array.isArray(columns)?columns:cols(width),rows.map(row=>Array.from({length:width},(_,i)=>row[i]??'')))
  }
+ for(const [names,test,label] of strictInputs)for(const name of names.split(' ')){
+  const fn=bindings[name],prefix=name.slice(0,name.indexOf('.')+1)
+  if(fn)bindings[name]=(...args)=>{if(args.length&&args[0]!==null&&!test(args[0]))fail('Cannot convert a value to '+label+' in '+name);return fn(...args)}
+ }
+ const combine=bindings['Text.Combine'],numbers=bindings['List.Numbers']
+ bindings['Text.Combine']=(items,...rest)=>{if(Array.isArray(items)&&items.some(x=>x!==null&&typeof x!=='string'))fail('Text.Combine needs a list of text');return combine(items,...rest)}
+ bindings['List.Numbers']=(start,count,...rest)=>{if(typeof start!=='number'||rest.length&&typeof rest[0]!=='number')fail('List.Numbers needs numbers');return numbers(start,count,...rest)}
  for(const [name,[min,max]] of mArity){
   const fn=bindings[name];if(typeof fn!=='function')continue
   bindings[name]=(...args)=>{

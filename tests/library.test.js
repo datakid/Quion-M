@@ -44,3 +44,4 @@ for(const [code,pattern] of [
 ])test('refuses '+code.slice(0,60),()=>assert.throws(()=>run(code),pattern))
 for(const code of ['List.Combine(true)','Table.SelectRows(null,{"a"})','List.Reverse(1)','let f=(n)=>@f(n+1) in f(0)','Text.PadStart("a",1000000000)'])test('controlled failure: '+code,()=>assert.throws(()=>run('try '+(code.startsWith('let ')?'('+code+')':code)+' otherwise 0'),e=>e.hard===true&&!/Cannot read|is not|call stack/.test(e.message)))
 for(const [code,expected] of [['Duration.Days(null)',null],['Date.Day(Date.StartOfDay(#datetime(2024,1,2,3,4,5)))',2],['Text.PadEnd("a",3,".")','a..']])test(code,()=>assert.deepEqual(plain(run(code)),expected))
+for(const code of ['Text.Length(5)','Text.Upper(5)','Text.Contains(123,"2")','Text.Combine({1,2})','Number.Abs("-1")','Date.Year("2024-01-01")','List.Numbers("1",2)'])test('rejects like Excel: '+code,()=>{assert.throws(()=>run(code));assert.equal(run('try '+code+' otherwise "caught"'),'caught')})
