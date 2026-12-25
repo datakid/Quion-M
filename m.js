@@ -438,7 +438,7 @@ function extended(){
  periods['BinaryFormat.Binary']=length=>layout(count(length),(all,at)=>all.slice(at,at+length))
  periods['BinaryFormat.Text']=length=>layout(count(length),(all,at)=>new TextDecoder('utf8',{fatal:true}).decode(all.subarray(at,at+length)))
  periods['BinaryFormat.List']=(format,total)=>{const item=shape(format);return layout(item.size*count(total),(all,at,little)=>Array.from({length:total},(_,i)=>item.read(all,at+i*item.size,little)))}
- periods['BinaryFormat.Record']=record=>{const fields=Object.keys(record).map(name=>[name,shape(record[name])]);return layout(fields.reduce((sum,[,f])=>sum+f.size,0),(all,at,little)=>Object.fromEntries(fields.map(([name,f])=>{const value=f.read(all,at,little);at+=f.size;return [name,value]})))}
+ periods['BinaryFormat.Record']=record=>{const fields=Object.keys(record).map(name=>{const spec=record[name];return [name,typeof spec==='function'?shape(spec):{size:0,read:()=>spec}]});return layout(fields.reduce((sum,[,f])=>sum+f.size,0),(all,at,little)=>Object.fromEntries(fields.map(([name,f])=>{const value=f.read(all,at,little);at+=f.size;return [name,value]})))}
  const typePlain=t=>t&&typeof t==='object'&&!t.fields&&!t.shape&&!t.item?t.type:t
  const needType=(t,base)=>{valid((typeof t==='string'?t:t?.type)===base,'A '+base+' type is required');return t}
  const typeColumns=t=>{valid(needType(t,'table').fields,'Table type has no column list');return t.fields}

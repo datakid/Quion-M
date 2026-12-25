@@ -16,7 +16,11 @@ let
   {"record type openness", "quion", () => Type.IsOpenRecord(type [a=number]), () => false},
   {"missing field", "quion", () => (try Record.TransformFields([a=1], {"b", each _}))[HasError], () => true},
   {"Modes order", "quion", () => List.Modes({5,5,3,3}), () => {5,3}},
-  {"PositionOfAny none", "quion", () => Table.PositionOfAny(#table({"a"},{{1}}), {[a=9]}), () => -1}
+  {"PositionOfAny none", "quion", () => Table.PositionOfAny(#table({"a"},{{1}}), {[a=9]}), () => -1},
+  {"datetimezone-switchzone-0", "docs", () => DateTimeZone.ToRecord(DateTimeZone.SwitchZone(#datetimezone(2010,12,31,11,56,02,7,30),8)), () => DateTimeZone.ToRecord(#datetimezone(2010,12,31,12,26,2,8,0))},
+  {"datetimezone-switchzone-1", "docs", () => DateTimeZone.ToRecord(DateTimeZone.SwitchZone(#datetimezone(2010,12,31,11,56,02,7,30),0,-30)), () => DateTimeZone.ToRecord(#datetimezone(2010,12,31,3,56,2,0,-30))},
+  {"binaryformat-record-0", "docs", () => BinaryFormat.Record([A=BinaryFormat.UnsignedInteger16, B=BinaryFormat.UnsignedInteger32])(#binary({0x00,0x01,0x00,0x00,0x00,0x02})), () => [A=1,B=2]},
+  {"record echoes plain values", "quion", () => BinaryFormat.Record([A=BinaryFormat.Byte, B="x"])(#binary({1})), () => [A=1,B="x"]}
  },
  rows = List.Transform(cases, each let got = try _{2}() in [Case = _{0}, Source = _{1}, Pass = if got[HasError] then false else got[Value] = _{3}(), Actual = if got[HasError] then got[Error][Message] else got[Value]])
 in
