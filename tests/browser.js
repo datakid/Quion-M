@@ -46,7 +46,7 @@ for(const [code,expected] of [
 ])await check(code,()=>equal(run(code),expected))
 for(const [code,re] of [
  ['"',/Unterminated/],['let a=List.Transform({1},each a{0}) in try a{0} otherwise 0',/Circular/],
- ['try Table.TransformColumnTypes(#table({"a"},{{1}}),{{"a",type time}}) otherwise 1',/Unsupported conversion/],
+ ['try Table.TransformColumnTypes(#table({"a"},{{1}}),{{"a",type binary}}) otherwise 1',/Unsupported conversion/],
  ['try List.Sum({1},2) otherwise 0',/Unsupported overload/],['let f=Text.Upper in try f("a","tr") otherwise null',/Unsupported overload/],
  ['try List.Numbers(0,1000001) otherwise 1',/limit/],['try Unknown() otherwise 2',/Unsupported or unknown/],
  ['try Csv.Document({1}) otherwise 2',/snapshot/],['let a=b,b=a in try a otherwise 1',/Circular/],['('.repeat(300)+'1'+')'.repeat(300),/nesting/]
