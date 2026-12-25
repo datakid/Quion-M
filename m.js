@@ -153,7 +153,7 @@ for(const [lo,hi,names] of [
  [4,4,'List.ReplaceValue Table.AlternateRows Table.ReplaceRows Table.Partition'],
  [2,4,'List.Alternate'],
  [3,4,'Table.CombineColumnsToRecord'],
- [5,5,'Table.AddJoinColumn'],[1,1,'List.Modes Date.IsInYearToDate '+['Hour','Minute','Second'].flatMap(n=>['Current','Previous','Next'].map(w=>'DateTime.IsIn'+w+n)).join(' ')],[1,2,['Hour','Minute','Second'].flatMap(n=>['Previous','Next'].map(w=>'DateTime.IsIn'+w+'N'+n+'s')).join(' ')],[2,2,'Table.SplitAt'],[2,3,'Record.TransformFields']])for(const name of names.split(' '))mArity.set(name,[lo,hi])
+ [5,5,'Table.AddJoinColumn'],[1,1,'List.Modes Date.IsInYearToDate '+['Hour','Minute','Second'].flatMap(n=>['Current','Previous','Next'].map(w=>'DateTime.IsIn'+w+n)).join(' ')],[1,2,['Hour','Minute','Second'].flatMap(n=>['Previous','Next'].map(w=>'DateTime.IsIn'+w+'N'+n+'s')).join(' ')],[2,2,'Table.SplitAt'],[2,3,'Record.TransformFields'],[0,0,'Text.NewGuid Number.Random'],[1,1,'Binary.ApproximateLength Binary.Buffer Guid.From'],[2,2,'Binary.Split Number.RandomBetween Uri.Combine'],[2,3,'Binary.Range']])for(const name of names.split(' '))mArity.set(name,[lo,hi])
 const strictInputs=[
  ['Text.Length Text.Upper Text.Lower Text.Proper Text.Trim Text.TrimStart Text.TrimEnd Text.Clean Text.Start Text.End Text.Middle Text.Range Text.Contains Text.StartsWith Text.EndsWith Text.Replace Text.PositionOf Text.Split Text.SplitAny Text.PadStart Text.PadEnd Text.Reverse Text.Remove Text.Select Text.Insert Text.RemoveRange Text.ReplaceRange Text.At Text.BeforeDelimiter Text.AfterDelimiter Text.BetweenDelimiters Text.Repeat Text.ToList Text.PositionOfAny',x=>typeof x==='string','text'],
  ['Number.Abs Number.Sign Number.Sqrt Number.Round Number.RoundUp Number.RoundDown Number.Mod Number.Power Number.Log Number.IsEven Number.IsOdd',x=>typeof x==='number','number'],
@@ -394,6 +394,15 @@ function extended(){
  periods['List.Modes']=xs=>{const counts=tally(xs),best=Math.max(0,...counts.values()),seen=new Set;return xs.filter(x=>{const k=itemKey(x);if(counts.get(k)!==best||seen.has(k))return false;seen.add(k);return true})}
  periods['Table.SplitAt']=(a,n)=>{valid(Number.isInteger(n)&&n>=0,'Count required');return [a.rows(a.r.slice(0,n)),a.rows(a.r.slice(n))]}
  periods['Record.TransformFields']=(record,ops,missing=0)=>{valid(Array.isArray(ops),'Transform list required');const next={...record};for(const [name,change] of typeof ops[0]==='string'?[ops]:ops){if(Object.hasOwn(next,name))next[name]=change(next[name]);else if(missing===2)next[name]=null;else valid(missing===1,'Field not found: '+name)}return next}
+ periods['Binary.Range']=nil((data,offset,count)=>{const all=binary(data),size=count??all.length-offset;valid(Number.isInteger(offset)&&offset>=0&&Number.isInteger(size)&&size>=0&&offset+size<=all.length,'Binary range out of bounds');return all.slice(offset,offset+size)})
+ periods['Binary.Split']=(data,size)=>{valid(Number.isInteger(size)&&size>0,'Positive page size required');const all=binary(data);return Array.from({length:Math.ceil(all.length/size)},(_,i)=>all.slice(i*size,(i+1)*size))}
+ periods['Binary.ApproximateLength']=nil(data=>binary(data).length)
+ periods['Binary.Buffer']=nil(data=>binary(data).slice())
+ periods['Guid.From']=nil(value=>{const found=/^(\{)?([0-9a-f]{8})(-?)([0-9a-f]{4})\3([0-9a-f]{4})\3([0-9a-f]{4})\3([0-9a-f]{12})(\})?$/i.exec(String(value));valid(found&&!found[1]===!found[8],'Invalid GUID');return [2,4,5,6,7].map(i=>found[i]).join('-').toLowerCase()})
+ periods['Text.NewGuid']=()=>crypto.randomUUID()
+ periods['Number.Random']=()=>Math.random()
+ periods['Number.RandomBetween']=(bottom,top)=>{valid(Number.isFinite(bottom)&&Number.isFinite(top)&&bottom<=top,'Ordered bounds required');return bottom+Math.random()*(top-bottom)}
+ periods['Uri.Combine']=(base,relative)=>{valid(typeof base==='string'&&typeof relative==='string'&&URL.canParse(relative,base),'Invalid URI');return new URL(relative,base).href}
  Object.assign(out,periods,{
   'DateTime.LocalNow':now,'DateTime.FixedLocalNow':now,
   'QuoteStyle.None':0,'QuoteStyle.Csv':1,

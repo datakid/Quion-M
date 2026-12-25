@@ -19,3 +19,14 @@ test('List.Modes, Table.SplitAt and Record.TransformFields',()=>{
  assert.equal(value('Record.TransformFields([a=1], {"b", each _}, MissingField.UseNull)[b]'),null)
  assert.throws(()=>value('Record.TransformFields([a=1], {"b", each _})'),/Field not found/)
 })
+
+test('binary, GUID, random and URI functions',()=>{
+ assert.equal(value('Text.Combine(List.Transform(Binary.ToList(Binary.Range(Binary.FromList({1,2,3,4}),1,2)), Text.From), ",")'),'2,3')
+ assert.equal(value('List.Count(Binary.Split(Binary.FromList({1,2,3}),2))'),2)
+ assert.throws(()=>value('Binary.Range(Binary.FromList({1}),0,2)'),/out of bounds/)
+ assert.equal(value('Guid.From("{05FE1DADC8C24F3BA4C2D194116B4967}")'),'05fe1dad-c8c2-4f3b-a4c2-d194116b4967')
+ assert.throws(()=>value('Guid.From("abc")'),/Invalid GUID/)
+ assert.equal(value('Text.Length(Text.NewGuid())'),36)
+ assert.equal(value('Number.RandomBetween(5,5)'),5)
+ assert.equal(value('Uri.Combine("https://a.example/x/", "y?z=1")'),'https://a.example/x/y?z=1')
+})
