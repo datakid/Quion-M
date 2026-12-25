@@ -30,3 +30,12 @@ test('binary, GUID, random and URI functions',()=>{
  assert.equal(value('Number.RandomBetween(5,5)'),5)
  assert.equal(value('Uri.Combine("https://a.example/x/", "y?z=1")'),'https://a.example/x/y?z=1')
 })
+
+test('datetimezone functions',()=>{
+ const base='#datetimezone(2026,12,31,23,30,0,2,0)'
+ assert.equal(value('DateTimeZone.ToRecord(DateTimeZone.ToUtc('+base+'))[Hour]'),21)
+ assert.equal(value('DateTimeZone.ToRecord(DateTimeZone.SwitchZone('+base+', 5, 30))[Day]'),1)
+ assert.equal(value('DateTimeZone.ZoneMinutes(DateTimeZone.SwitchZone('+base+', 5, 30))'),30)
+ assert.equal(value('DateTimeZone.ZoneHours(DateTimeZone.UtcNow())'),0)
+ assert.equal(value('DateTimeZone.ToRecord(DateTimeZone.ToUtc(DateTimeZone.ToLocal('+base+')))[Hour]'),21)
+})

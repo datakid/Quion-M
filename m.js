@@ -153,7 +153,7 @@ for(const [lo,hi,names] of [
  [4,4,'List.ReplaceValue Table.AlternateRows Table.ReplaceRows Table.Partition'],
  [2,4,'List.Alternate'],
  [3,4,'Table.CombineColumnsToRecord'],
- [5,5,'Table.AddJoinColumn'],[1,1,'List.Modes Date.IsInYearToDate '+['Hour','Minute','Second'].flatMap(n=>['Current','Previous','Next'].map(w=>'DateTime.IsIn'+w+n)).join(' ')],[1,2,['Hour','Minute','Second'].flatMap(n=>['Previous','Next'].map(w=>'DateTime.IsIn'+w+'N'+n+'s')).join(' ')],[2,2,'Table.SplitAt'],[2,3,'Record.TransformFields'],[0,0,'Text.NewGuid Number.Random'],[1,1,'Binary.ApproximateLength Binary.Buffer Guid.From'],[2,2,'Binary.Split Number.RandomBetween Uri.Combine'],[2,3,'Binary.Range']])for(const name of names.split(' '))mArity.set(name,[lo,hi])
+ [5,5,'Table.AddJoinColumn'],[1,1,'List.Modes Date.IsInYearToDate '+['Hour','Minute','Second'].flatMap(n=>['Current','Previous','Next'].map(w=>'DateTime.IsIn'+w+n)).join(' ')],[1,2,['Hour','Minute','Second'].flatMap(n=>['Previous','Next'].map(w=>'DateTime.IsIn'+w+'N'+n+'s')).join(' ')],[2,2,'Table.SplitAt'],[2,3,'Record.TransformFields'],[0,0,'Text.NewGuid Number.Random'],[1,1,'Binary.ApproximateLength Binary.Buffer Guid.From'],[2,2,'Binary.Split Number.RandomBetween Uri.Combine'],[2,3,'Binary.Range'],[0,0,'DateTimeZone.LocalNow DateTimeZone.FixedLocalNow DateTimeZone.UtcNow DateTimeZone.FixedUtcNow'],[1,1,'DateTimeZone.ToUtc DateTimeZone.ToLocal DateTimeZone.ToRecord DateTimeZone.From'],[2,3,'DateTimeZone.SwitchZone']])for(const name of names.split(' '))mArity.set(name,[lo,hi])
 const strictInputs=[
  ['Text.Length Text.Upper Text.Lower Text.Proper Text.Trim Text.TrimStart Text.TrimEnd Text.Clean Text.Start Text.End Text.Middle Text.Range Text.Contains Text.StartsWith Text.EndsWith Text.Replace Text.PositionOf Text.Split Text.SplitAny Text.PadStart Text.PadEnd Text.Reverse Text.Remove Text.Select Text.Insert Text.RemoveRange Text.ReplaceRange Text.At Text.BeforeDelimiter Text.AfterDelimiter Text.BetweenDelimiters Text.Repeat Text.ToList Text.PositionOfAny',x=>typeof x==='string','text'],
  ['Number.Abs Number.Sign Number.Sqrt Number.Round Number.RoundUp Number.RoundDown Number.Mod Number.Power Number.Log Number.IsEven Number.IsOdd',x=>typeof x==='number','number'],
@@ -403,6 +403,18 @@ function extended(){
  periods['Number.Random']=()=>Math.random()
  periods['Number.RandomBetween']=(bottom,top)=>{valid(Number.isFinite(bottom)&&Number.isFinite(top)&&bottom<=top,'Ordered bounds required');return bottom+Math.random()*(top-bottom)}
  periods['Uri.Combine']=(base,relative)=>{valid(typeof base==='string'&&typeof relative==='string'&&URL.canParse(relative,base),'Invalid URI');return new URL(relative,base).href}
+ const hostOffset=instant=>-new Date(instant).getTimezoneOffset()
+ const zoned=(v,offset,shift=0)=>{const w=new Date(v);w.setMinutes(w.getMinutes()+shift);return stamp('datetimezone',{local:datetime(w.getFullYear(),w.getMonth()+1,w.getDate(),w.getHours(),w.getMinutes(),w.getSeconds()+w.getMilliseconds()/1000),offset})}
+ const move=(x,offset)=>{valid(Number.isInteger(offset)&&Math.abs(offset)<=840,'Invalid offset');return zoned(kind(x,'datetimezone').local,offset,offset-x.offset)}
+ const localNow=()=>{const now=new Date;return zoned(now,-now.getTimezoneOffset())}
+ const utcNow=()=>{const now=new Date;return zoned(now,0,now.getTimezoneOffset())}
+ periods['DateTimeZone.LocalNow']=periods['DateTimeZone.FixedLocalNow']=localNow
+ periods['DateTimeZone.UtcNow']=periods['DateTimeZone.FixedUtcNow']=utcNow
+ periods['DateTimeZone.SwitchZone']=nil((x,hours,minutes=0)=>move(x,hours*60+minutes))
+ periods['DateTimeZone.ToUtc']=nil(x=>move(x,0))
+ periods['DateTimeZone.ToLocal']=nil(x=>{const utc=move(x,0).local;return move(x,hostOffset(Date.UTC(utc.getFullYear(),utc.getMonth(),utc.getDate(),utc.getHours(),utc.getMinutes(),utc.getSeconds())))})
+ periods['DateTimeZone.ToRecord']=nil(x=>{const v=kind(x,'datetimezone').local;return {Year:v.getFullYear(),Month:v.getMonth()+1,Day:v.getDate(),Hour:v.getHours(),Minute:v.getMinutes(),Second:v.getSeconds()+v.getMilliseconds()/1000,ZoneHours:Math.trunc(x.offset/60),ZoneMinutes:x.offset%60}})
+ periods['DateTimeZone.From']=nil(x=>{if(x?.local)return x;valid(x instanceof Date,'Unsupported DateTimeZone.From input');return zoned(x,hostOffset(x))})
  Object.assign(out,periods,{
   'DateTime.LocalNow':now,'DateTime.FixedLocalNow':now,
   'QuoteStyle.None':0,'QuoteStyle.Csv':1,
