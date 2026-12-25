@@ -18,6 +18,7 @@ const precedence={'??':0,or:1,and:2,is:3,as:4,'=':5,'<>':5,'<':6,'>':6,'<=':6,'>
 function fail(message,t,hard=true){throw Object.assign(new Error(message),{at:t?.at,end:t?.end,hard})}
 function check(ok,msg='Type mismatch'){if(!ok)fail(msg,null,false)}
 const identifier=/^#?(?:[\p{L}_]|")/u
+class Scope extends Map{constructor(parent,entries){super(entries);this.parent=parent}get(key){return super.has(key)?super.get(key):this.parent.get(key)}has(key){return super.has(key)||this.parent.has(key)}}
 export function parse(src){
  const ts=tokens(src).filter(t=>!/^\s|^\/[/\*]/.test(t.v));let i=0
  const peek=()=>ts[i]||{v:'',at:src.length,end:src.length},is=v=>peek().v===v
@@ -168,13 +169,13 @@ export function evaluate({queries,active,step,inspect,limit,items},host){
    case 'is':{const x=ev(n.base);try{enforce(x,n.spec);return true}catch(e){if(e.hard!==false)throw e;return false}}
    case 'project':{const x=ev(n.base),cs=n.fields;if(host&&x instanceof host.Tbl){if(!n.optional)return x.select(cs);return new host.Tbl(cs,x.r.map(r=>Object.fromEntries(cs.map(k=>[k,r[k]??null]))),x.t)}check(x!=null&&[null,Object.prototype].includes(Object.getPrototypeOf(x)),'Record required');const out=Object.create(null);for(const k of cs){const field=Object.getOwnPropertyDescriptor(x,k);check(n.optional||field,'Missing field: '+k);check(!Object.hasOwn(out,k),'Duplicate field: '+k);Object.defineProperty(out,k,field??{value:null,enumerable:true})}return out}
    case 'ref':return s.get(n.name)()
-   case 'let':case 'record':{const local=new Map(s),record=Object.create(null);for(const x of n.items){const get=cell(()=>run(x.value,local),x.name);local.set(x.name,get);Object.defineProperty(record,x.name,{get,enumerable:true})}if(n.k==='record')return record;if(n===root&&step!=null&&steps[step])return local.get(steps[step].name)();return run(n.body,local)}
+   case 'let':case 'record':{const local=new Scope(s),record=Object.create(null);for(const x of n.items){const get=cell(()=>run(x.value,local),x.name);local.set(x.name,get);Object.defineProperty(record,x.name,{get,enumerable:true})}if(n.k==='record')return record;if(n===root&&step!=null&&steps[step])return local.get(steps[step].name)();return run(n.body,local)}
    case 'if':return run(bool(ev(n.test))?n.yes:n.no,s)
    case 'try':try{const value=run(n.body,s);return n.alt||n.handler?value:{HasError:false,Value:value}}catch(e){if(e.hard!==false)throw e;const detail=e.detail??{Reason:'Expression.Error',Message:e.message,Detail:null};return n.handler?ev(n.handler)(...n.handler.params.length?[detail]:[]):n.alt?run(n.alt,s):{HasError:true,Error:detail}}
    case 'error':{const x=ev(n.body);if(x&&typeof x==='object')throw Object.assign(Error(x.Message||'Expression.Error'),{detail:x,hard:false});fail(String(x),n.t,false);break}
    case 'not':{const b=ev(n.body);return b===null?null:!bool(b)}
    case '-':case '+':{const x=ev(n.body);return x===null?null:n.k==='-'?-num(x):num(x)}
-   case 'each':case 'fn':return Object.assign((...a)=>{const p=n.params||['_'];check(a.length<=p.length&&a.length>=(n.spec?.filter(x=>!x.optional).length??1),'Wrong argument count');const values=p.map((x,i)=>i<a.length?enforce(a[i],n.spec?.[i].type):null);return enforce(run(n.body,new Map([...s,...p.map((x,i)=>[x,()=>values[i]])])),n.returns)},{preserveMetadata:true})
+   case 'each':case 'fn':return Object.assign((...a)=>{const p=n.params||['_'];check(a.length<=p.length&&a.length>=(n.spec?.filter(x=>!x.optional).length??1),'Wrong argument count');const values=p.map((x,i)=>i<a.length?enforce(a[i],n.spec?.[i].type):null);return enforce(run(n.body,new Scope(s,p.map((x,i)=>[x,()=>values[i]]))),n.returns)},{preserveMetadata:true})
    case 'unimplemented':fail('Value was not specified',n.t,false)
    case 'call':{const f=ev(n.base);if(typeof f!=='function')fail('Not a function',n.t);if(f===valueIs){const spec=n.args[1]?.k==='literal'?n.args[1].value:null;if(n.args.length!==2||!spec?.type||spec.fields)fail('Unsupported Value.Is type argument',n.t);const x=ev(n.args[0]);try{enforce(x,{name:spec.type,nullable:spec.nullable});return true}catch(e){if(e.hard!==false)throw e;return false}}if(f===metadata||f===replace)validate(f===metadata?'Value.Metadata':'Value.ReplaceMetadata',n.args.length,n.t);return f(...n.args.map(x=>f.preserveMetadata?run(x,s):ev(x)))}
    case '{':{
