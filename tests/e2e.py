@@ -129,6 +129,17 @@ def editor(page, base):
     assert "/* keep */" in saved and "// note" in saved, saved
 
 
+def folder(page, base):
+    page.goto(f"{base}/index.html")
+    page.wait_for_selector("#grid table")
+    code = 'let Source = Folder.Files("C:\\In"), Added = Table.AddColumn(Source, "Data", each Table.PromoteHeaders(Csv.Document([Content]))), Out = Table.Combine(Added[Data]) in Out'
+    page.evaluate("code => { checkpoint(); query('Monthly', steps(code)); openQuery(project.index) }", code)
+    with page.expect_file_chooser() as chooser:
+        page.locator("#mapFile").click()
+    chooser.value.set_files([{"name": "jan.csv", "mimeType": "text/csv", "buffer": b"Region,Amount\nN,1\n"}, {"name": "feb.csv", "mimeType": "text/csv", "buffer": b"Region,Amount\nS,2\n"}])
+    page.wait_for_function("() => !error && grid.r.length === 2")
+
+
 def kit(page, base):
     for app, expected in (("m", "3,350"), ("d", "3,350"), ("v", "520")):
         page.goto(f"{base}/apps/{app}/index.html")
@@ -148,7 +159,7 @@ def main():
     failures = []
     with serve(ROOT) as base, sync_playwright() as p:
         browser = p.chromium.launch()
-        for check in (regression, workbench, imports, workbook, editor, source_zip, kit):
+        for check in (regression, workbench, imports, workbook, editor, folder, source_zip, kit):
             context = browser.new_context(accept_downloads=True)
             page = context.new_page()
             errors = []

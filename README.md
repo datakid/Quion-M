@@ -19,7 +19,7 @@ Serve this directory on localhost or HTTPS, for example `python -m http.server 8
 
 ## Imports and exports
 
-To run an existing workbook: File → Inspect Workbook Queries, keep "Load named tables and ranges" checked so `Excel.CurrentWorkbook` resolves, then use "Choose file" on any query that reports an unmapped path. A mapped Excel file supplies every sheet, table and named range under that path to `Excel.Workbook`.
+To run an existing workbook: File → Inspect Workbook Queries, keep "Load named tables and ranges" checked so `Excel.CurrentWorkbook` resolves, then use "Choose file" on any query that reports an unmapped path. A mapped Excel file supplies every sheet, table and named range under that path to `Excel.Workbook`. `Folder.Files` offers a multi-file picker and works with the Excel "combine files" pattern.
 
 Use trusted, modest files. File → Import M reviews a standalone expression or named section members before importing. UTF-8 and BOM-marked UTF-16 are supported. Duplicate names are skipped, not rebound. Export M writes the selected query; Export Section writes all query expressions into one Section1 `.pq`. Section attributes, group metadata and comments outside expressions are not preserved in regenerated code. Opt in at import to keep a separate original in origin-private storage (OPFS quion-originals). File → Query Inventory shows references, unresolved symbols, path bindings and locally retained originals. These bytes are not in a .quion or source ZIP, and may remain after a query is removed. Keep independent originals.
 

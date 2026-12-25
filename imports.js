@@ -184,7 +184,7 @@ function addSnapshot(entry,file,path){
  const {c,r}=raw?{c:Array.from({length:width},(_,i)=>'Column'+(i+1)),r:entry.rows}:matrix(entry.rows)
  project.sources.push({id,c,r,file,sheet:entry.sheet,name:entry.name,kind:entry.kind,headers:!raw,...path?{path,mapping:'Mapped to '+path}:{}})
 }
-async function bindFile(path,file){
+async function fileEntries(file){
  let entries
  if(/\.xls[xmb]?$/i.test(file.name))entries=await workbookSnapshots(file)
  else{
@@ -193,13 +193,25 @@ async function bindFile(path,file){
   const name=file.name.replace(/\.[^.]+$/,'');entries=[{kind:'Sheet',name,sheet:name,rows}]
  }
  if(!entries.length)fail('No data found in '+file.name)
+ return entries
+}
+async function bindFile(path,file){
+ const entries=await fileEntries(file)
  checkpoint();project.sources=project.sources.filter(s=>s.path!==path)
  for(const entry of entries)addSnapshot(entry,file.name,path)
  notify('Mapped '+file.name);render(true)
 }
-function chooseBinding(path){
- const input=$('#file');input.value='';input.multiple=false;input.accept='.xlsx,.xlsm,.xls,.csv,.tsv,.txt,.json'
- input.onchange=async()=>{const file=input.files[0];if(!file)return;try{await bindFile(path,file)}catch(e){modal('Bind snapshot',esc(e.message))}}
+async function bindFolder(path,files){
+ const root=path.replace(/[\\/]+$/,''),separator=path.includes('/')?'/':'\\',loaded=[]
+ if(files.length>100)fail('Choose at most 100 files')
+ for(const file of files)loaded.push([file.name,await fileEntries(file)])
+ checkpoint();project.sources=project.sources.filter(s=>!(s.path?.startsWith(root+separator)&&!s.path.slice(root.length+1).includes(separator)))
+ for(const [name,entries] of loaded)for(const entry of entries)addSnapshot(entry,name,root+separator+name)
+ notify('Mapped '+files.length+' files');render(true)
+}
+function chooseBinding(path,folder=false){
+ const input=$('#file');input.value='';input.multiple=folder;input.accept='.xlsx,.xlsm,.xls,.csv,.tsv,.txt,.json'
+ input.onchange=async()=>{const files=[...input.files];if(!files.length)return;try{if(folder)await bindFolder(path,files);else await bindFile(path,files[0])}catch(e){modal('Bind snapshot',esc(e.message))}}
  input.click()
 }
 function bindSource(path){

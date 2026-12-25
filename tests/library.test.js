@@ -45,3 +45,10 @@ for(const [code,pattern] of [
 for(const code of ['List.Combine(true)','Table.SelectRows(null,{"a"})','List.Reverse(1)','let f=(n)=>@f(n+1) in f(0)','Text.PadStart("a",1000000000)'])test('controlled failure: '+code,()=>assert.throws(()=>run('try '+(code.startsWith('let ')?'('+code+')':code)+' otherwise 0'),e=>e.hard===true&&!/Cannot read|is not|call stack/.test(e.message)))
 for(const [code,expected] of [['Duration.Days(null)',null],['Date.Day(Date.StartOfDay(#datetime(2024,1,2,3,4,5)))',2],['Text.PadEnd("a",3,".")','a..']])test(code,()=>assert.deepEqual(plain(run(code)),expected))
 for(const code of ['Text.Length(5)','Text.Upper(5)','Text.Contains(123,"2")','Text.Combine({1,2})','Number.Abs("-1")','Date.Year("2024-01-01")','List.Numbers("1",2)'])test('rejects like Excel: '+code,()=>{assert.throws(()=>run(code));assert.equal(run('try '+code+' otherwise "caught"'),'caught')})
+const monthly=[{id:'a',path:'C:\\In\\jan.csv',c:['Region','Amount'],r:[['N','1']],headers:true},{id:'b',path:'C:\\In\\feb.csv',c:['Region','Amount'],r:[['S','2']],headers:true},{id:'c',path:'C:\\In\\old\\x.csv',c:['Region','Amount'],r:[['X','9']],headers:true}]
+test('combine files from a mapped folder like Excel generated code',()=>{
+ const code='let Source=Folder.Files("C:\\In"), Visible=Table.SelectRows(Source, each [Attributes]?[Hidden]? <> true), TransformFile=(content)=>Table.PromoteHeaders(Csv.Document(content,[Delimiter=",",Encoding=65001]),[PromoteAllScalars=true]), Added=Table.AddColumn(Visible,"Data",each TransformFile([Content])), Kept=Table.SelectColumns(Added,{"Name","Data"}), Out=Table.ExpandTableColumn(Kept,"Data",Table.ColumnNames(TransformFile(Visible{0}[Content]))) in Out'
+ const out=evaluate({queries:[{name:'q',code}],active:'q'},globalThis.quionModel.hostFor(monthly))
+ assert.deepEqual(out.r.map(x=>out.c.map(k=>x[k])),[['feb.csv','S','2'],['jan.csv','N','1']])
+ assert.throws(()=>evaluate({queries:[{name:'q',code:'Folder.Files("C:\\Nowhere")'}],active:'q'},globalThis.quionModel.hostFor(monthly)),/Map this folder/)
+})
