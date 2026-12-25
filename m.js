@@ -431,13 +431,19 @@ function extended(){
  const number=(size,method)=>layout(size,(all,cursor,little)=>{const at=consume(all,cursor,size),got=new DataView(all.buffer,all.byteOffset+at,size)[method](0,little);if(typeof got!=='bigint')return got;const whole=Number(got);valid(Number.isSafeInteger(whole),'Integer exceeds safe precision');return whole})
  for(const [name,size,method] of [['Byte',1,'getUint8'],['UnsignedInteger16',2,'getUint16'],['UnsignedInteger32',4,'getUint32'],['UnsignedInteger64',8,'getBigUint64'],['SignedInteger16',2,'getInt16'],['SignedInteger32',4,'getInt32'],['SignedInteger64',8,'getBigInt64'],['Single',4,'getFloat32'],['Double',8,'getFloat64']])periods['BinaryFormat.'+name]=number(size,method)
  periods['ByteOrder.LittleEndian']=0
+ periods['TextEncoding.Utf8']=65001
+ periods['TextEncoding.Ascii']=20127
+ periods['TextEncoding.Utf16']=1200
+ periods['TextEncoding.Unicode']=1200
+ periods['TextEncoding.BigEndianUnicode']=1201
  periods['Occurrence.First']=0
  periods['Occurrence.Last']=1
  periods['Occurrence.All']=2
  periods['ByteOrder.BigEndian']=1
+ const extent=length=>{if(typeof length==='number'){valid(Number.isInteger(length)&&length>=0,'Length required');return {size:length,read:()=>length}}const counter=shape(length);valid(counter.size!==null,'Fixed-size length required');return {size:null,read:(all,cursor,little)=>{const found=counter.read(all,cursor,little);valid(Number.isInteger(found)&&found>=0,'Length required');return found}}}
  periods['BinaryFormat.ByteOrder']=(format,order)=>{const inner=shape(format);valid(order===0||order===1,'Invalid byte order');return layout(inner.size,(all,cursor)=>inner.read(all,cursor,order===0))}
- periods['BinaryFormat.Binary']=length=>layout(count(length),(all,cursor)=>{const from=consume(all,cursor,length);return all.slice(from,from+length)})
- periods['BinaryFormat.Text']=length=>layout(count(length),(all,cursor)=>{const from=consume(all,cursor,length);return new TextDecoder('utf8',{fatal:true}).decode(all.subarray(from,from+length))})
+ periods['BinaryFormat.Binary']=length=>{const span=length==null?{size:null,read:(all,cursor)=>all.length-cursor.at}:extent(length);return layout(span.size,(all,cursor,little)=>{const total=span.read(all,cursor,little),from=consume(all,cursor,total);return all.slice(from,from+total)})}
+ periods['BinaryFormat.Text']=(length,encoding)=>{const span=extent(length);valid(encoding==null||[1200,1201,20127,65001].includes(encoding),'Unsupported text encoding');return layout(span.size,(all,cursor,little)=>{const total=span.read(all,cursor,little),from=consume(all,cursor,total),part=all.subarray(from,from+total);valid(encoding!==20127||part.every(byte=>byte<128),'Invalid ASCII');const label=encoding===1200?'utf-16le':encoding===1201?'utf-16be':encoding==null&&part[0]===255&&part[1]===254?'utf-16le':encoding==null&&part[0]===254&&part[1]===255?'utf-16be':'utf-8';return new TextDecoder(label,{fatal:true}).decode(part)})}
  periods['BinaryFormat.List']=(format,until)=>{const item=shape(format),counter=formats.get(until),fixed=typeof until==='number'
   valid(fixed||until==null||typeof until==='function','Unsupported list condition')
   return layout(fixed&&item.size!==null?item.size*count(until):null,(all,cursor,little)=>{const got=[];const one=()=>{valid(got.length<1000000,'List too long');got.push(item.read(all,cursor,little))}

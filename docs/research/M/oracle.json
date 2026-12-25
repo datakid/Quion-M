@@ -191,5 +191,31 @@
   "page": "https://learn.microsoft.com/en-us/powerquery-m/datetimezone-torecord",
   "code": "DateTimeZone.ToRecord(#datetimezone(2011,12,31,11,56,2,8,0))",
   "expected": "[Year=2011,Month=12,Day=31,Hour=11,Minute=56,Second=2,ZoneHours=8,ZoneMinutes=0]"
+ },
+ {
+  "id": "binaryformat-text-0",
+  "source": "docs",
+  "code": "BinaryFormat.Text(2, TextEncoding.Ascii)(#binary({65,66,67}))",
+  "expected": "\"AB\"",
+  "page": "https://learn.microsoft.com/en-us/powerquery-m/binaryformat-text"
+ },
+ {
+  "id": "binaryformat-text-1",
+  "source": "docs",
+  "code": "BinaryFormat.Text(BinaryFormat.Byte, TextEncoding.Ascii)(#binary({2,65,66}))",
+  "expected": "\"AB\"",
+  "page": "https://learn.microsoft.com/en-us/powerquery-m/binaryformat-text"
+ },
+ {
+  "id": "binary with prefixed length",
+  "source": "quion",
+  "code": "Binary.ToList(BinaryFormat.Binary(BinaryFormat.Byte)(#binary({2,7,8,9})))",
+  "expected": "{7,8}"
+ },
+ {
+  "id": "binary reads the rest",
+  "source": "quion",
+  "code": "Binary.ToList(BinaryFormat.Record([a=BinaryFormat.Byte, b=BinaryFormat.Binary()])(#binary({1,2,3}))[b])",
+  "expected": "{2,3}"
  }
 ]
