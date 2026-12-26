@@ -216,7 +216,7 @@ def locale(page, base):
     page.evaluate("code => { checkpoint(); query('Loc', steps(code)); openQuery(project.index) }", code)
     page.wait_for_function("() => grid.r[0]?.d === '2024-05-03'")
     page.locator("footer button", has_text="en-US").click()
-    page.locator("dialog select").select_option("ar-EG")
+    page.evaluate("document.querySelector('dialog select').value = 'ar-EG'")
     page.locator("#buttons button").last.click()
     page.wait_for_function("() => !error && grid.r[0]?.d === '2024-03-05' && project.culture === 'ar-EG'")
     assert "ar-EG" in page.inner_text("footer")
