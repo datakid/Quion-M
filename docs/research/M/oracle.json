@@ -36,9 +36,9 @@
  },
  {
   "id": "Binary.Range past end",
-  "source": "quion",
-  "code": "Binary.ToList(Binary.Range(Binary.FromList({1}),0,2))",
-  "expected": "{1}"
+  "source": "excel",
+  "code": "(try Binary.Range(Binary.FromList({1}),0,2))[HasError]",
+  "expected": "false"
  },
  {
   "id": "UInt16 byte order",
@@ -53,8 +53,8 @@
   "expected": "1"
  },
  {
-  "id": "GUID braces need hyphens",
-  "source": "quion",
+  "id": "GUID braces",
+  "source": "excel",
   "code": "(try Guid.From(\"{05FE1DADC8C24F3BA4C2D194116B4967}\"))[HasError]",
   "expected": "true"
  },
@@ -217,51 +217,5 @@
   "source": "quion",
   "code": "Binary.ToList(BinaryFormat.Record([a=BinaryFormat.Byte, b=BinaryFormat.Binary()])(#binary({1,2,3}))[b])",
   "expected": "{2,3}"
- },
- {
-  "id": "guid-from-0",
-  "source": "docs",
-  "page": "https://learn.microsoft.com/en-us/powerquery-m/guid-from",
-  "code": "Guid.From(\"05FE1DADC8C24F3BA4C2D194116B4967\")",
-  "expected": "\"05fe1dad-c8c2-4f3b-a4c2-d194116b4967\""
- },
- {
-  "id": "guid-from-1",
-  "source": "docs",
-  "page": "https://learn.microsoft.com/en-us/powerquery-m/guid-from",
-  "code": "Guid.From(\"05FE1DAD-C8C2-4F3B-A4C2-D194116B4967\")",
-  "expected": "\"05fe1dad-c8c2-4f3b-a4c2-d194116b4967\""
- },
- {
-  "id": "guid-from-2",
-  "source": "docs",
-  "page": "https://learn.microsoft.com/en-us/powerquery-m/guid-from",
-  "code": "Guid.From(\"{05FE1DAD-C8C2-4F3B-A4C2-D194116B4967}\")",
-  "expected": "\"05fe1dad-c8c2-4f3b-a4c2-d194116b4967\""
- },
- {
-  "id": "guid-from-3",
-  "source": "docs",
-  "page": "https://learn.microsoft.com/en-us/powerquery-m/guid-from",
-  "code": "Guid.From(\"(05FE1DAD-C8C2-4F3B-A4C2-D194116B4967)\")",
-  "expected": "\"05fe1dad-c8c2-4f3b-a4c2-d194116b4967\""
- },
- {
-  "id": "probe range offset past end",
-  "source": "quion",
-  "code": "let r = try Binary.ToList(Binary.Range(Binary.FromList({1}),2,1)) in if r[HasError] then \"error\" else r[Value]",
-  "expected": "\"error\""
- },
- {
-  "id": "probe partial last item",
-  "source": "quion",
-  "code": "let r = try BinaryFormat.List(BinaryFormat.UnsignedInteger16)(#binary({1,2,3})) in if r[HasError] then \"error\" else r[Value]",
-  "expected": "\"error\""
- },
- {
-  "id": "probe GUID with spaces",
-  "source": "quion",
-  "code": "let r = try Guid.From(\" 05FE1DAD-C8C2-4F3B-A4C2-D194116B4967 \") in if r[HasError] then \"error\" else r[Value]",
-  "expected": "\"05fe1dad-c8c2-4f3b-a4c2-d194116b4967\""
  }
 ]

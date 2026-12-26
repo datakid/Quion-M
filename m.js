@@ -472,7 +472,7 @@ function extended(){
   if(missing===2)for(const name of absent)next[name]=null
   return next
  }
- periods['Binary.Range']=nil((data,offset,count)=>{const all=binary(data),size=count??all.length-offset;valid(Number.isInteger(offset)&&offset>=0&&Number.isInteger(size)&&size>=0&&offset<=all.length,'Binary range out of bounds');return all.slice(offset,offset+size)})
+ periods['Binary.Range']=nil((data,offset,count)=>{const all=binary(data),size=Math.min(count??Infinity,all.length-offset);valid(Number.isInteger(offset)&&offset>=0&&Number.isInteger(size)&&size>=0,'Binary range out of bounds');return all.slice(offset,offset+size)})
  periods['Binary.Split']=(data,size)=>{valid(Number.isInteger(size)&&size>0,'Positive page size required');const all=binary(data);return Array.from({length:Math.ceil(all.length/size)},(_,i)=>all.slice(i*size,(i+1)*size))}
  periods['Binary.ApproximateLength']=nil(data=>binary(data).length)
  periods['Binary.Buffer']=nil(data=>binary(data).slice())
@@ -674,7 +674,7 @@ function extended(){
   'Table.FromList':(list,split,c,missing=null,extra)=>{const mode=extra??2;valid([0,1,2].includes(mode),'Unsupported extra values option');const rows=list.map(x=>split?split(x):[x]),names=shaped(c,rows.reduce((n,x)=>Math.max(n,x.length),1));return typed(fromRows(names,rows.map(x=>{if(mode===1&&x.length>names.length)fail('There were more values than columns');return names.map((_,i)=>mode===0&&i===names.length-1?x.slice(i):x[i]??missing)})),c)},
   'Splitter.SplitTextByRanges':ranges=>x=>{const s=String(x??'');return ranges.map(r=>s.slice(r[0],r[1]==null?undefined:r[0]+r[1]))},
   'Text.NewGuid':guid,
-  'Guid.From':nil(s=>{const h='[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}',text=s.trim();valid(new RegExp(`^([0-9a-f]{32}|${h}|\\{${h}\\}|\\(${h}\\))$`,'i').test(text),'Invalid GUID text');return text.replace(/[^0-9a-f]/gi,'').toLowerCase().replace(/^(.{8})(.{4})(.{4})(.{4})/,'$1-$2-$3-$4-')}),
+  'Guid.From':nil(s=>{const t=s.trim(),dashed='[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';valid(new RegExp(`^(?:[0-9a-f]{32}|${dashed}|\\{${dashed}\\}|\\(${dashed}\\))$`,'i').test(t),'Invalid GUID text');return t.replace(/[^0-9a-f]/gi,'').toLowerCase().replace(/^(.{8})(.{4})(.{4})(.{4})/,'$1-$2-$3-$4-')}),
   'Text.InferNumberType':(s,culture)=>Number.isInteger(numeric(s,culture??'en-US'))?'Int64.Type':'number',
   'Uri.BuildQueryString':queryString,
   'Uri.Combine':(base,relative)=>{try{return new URL(relative,base).href}catch{return fail('Invalid URI')}},
