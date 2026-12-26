@@ -13,3 +13,4 @@ input,select,textarea,.editor,#menu,dialog,#toast{background:var(--surface);bord
 @media(max-width:650px){.brand{font-size:16px;gap:5px}.brand img{width:24px;height:24px}header{padding:0 7px}#title{max-width:30vw}#views button{padding:0 6px}#ribbon{height:81px}.group{font-size:0!important}#ribbon .group:after{height:62px}nav button{padding:0 9px}.primary{padding:8px}.collapsed{background:var(--bg)}}
 #grid td,#grid th{unicode-bidi:plaintext}
 h1.brand{margin:0}
+#grid td.cellError{color:#c54d42!important;font-style:italic}

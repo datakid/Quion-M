@@ -34,7 +34,7 @@ function requestFor(x,n){
  queries.push({name:active,code:partial&&!scoped?script(x.steps.slice(0,n+1)):code})
  return {queries,active,step:scoped?n:undefined}
 }
-function evaluate(x,n){return engine.evaluate(requestFor(x,n),hostFor(project.sources))}
+function evaluate(x,n){const v=engine.evaluate(requestFor(x,n),hostFor(project.sources));return v instanceof Tbl?settle(v).value:v}
 function convertArchive(p){
  const sources=[],queries=p.queries.map(x=>{
   let code=x.code
