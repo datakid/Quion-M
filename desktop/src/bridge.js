@@ -32,6 +32,20 @@
     return true
   }
 
+  function dependencies() {
+    const seen = new Set(), queue = [q]
+    let text = ''
+    while (queue.length) {
+      const item = queue.pop()
+      if (seen.has(item)) continue
+      seen.add(item)
+      const code = item.steps.map(step => step.code).join('\n')
+      text += code + '\n'
+      queue.push(...project.queries.filter(other => !seen.has(other) && code.includes(other.name)))
+    }
+    return text
+  }
+
   function feed(run, file) {
     const original = HTMLInputElement.prototype.click
     HTMLInputElement.prototype.click = function () {
@@ -61,7 +75,9 @@
     window.act = async (name, ...rest) => {
       if (name === 'Refresh Preview') {
         const mapped = new Map(project.sources.filter(source => source.disk).map(source => [source.disk.path, source.disk.folder]))
-        for (const [path, folder] of mapped) {
+        const text = dependencies()
+        const used = [...mapped].filter(([path]) => text.includes(path))
+        for (const [path, folder] of used.length ? used : mapped) {
           try {
             await bind(path, folder)
           } catch (error) {

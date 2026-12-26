@@ -176,8 +176,12 @@ def desktop(page, base):
     page.locator("#mapFile").click()
     page.wait_for_function("() => !error && grid.r.length === 1")
     page.evaluate("window.disk = 'Region,Amount\\nN,1\\nS,2\\n'")
+    page.evaluate("project.sources.push({ id: 'other', c: ['a'], r: [], disk: { path: 'C:\\\\Other\\\\x.csv', folder: false } })")
+    page.evaluate("window.calls.length = 0")
     page.evaluate("act('Refresh Preview')")
     page.wait_for_function("() => !error && grid.r.length === 2")
+    opened = page.evaluate("window.calls.filter(c => c[0] === 'open_source').map(c => c[1])")
+    assert opened == ["C:\\Data\\sales.csv"], opened
     page.evaluate("exportData('CSV')")
     page.wait_for_function("() => window.savedText && window.savedText.includes('S,2')")
 
