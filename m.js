@@ -50,11 +50,33 @@ class Tbl{
  }
 }
 const fromRows=(c,r)=>new Tbl(c,r.map(a=>mapObj(c,(_,i)=>a[i]??null))), records=r=>new Tbl(unique(r.flatMap(Object.keys)),r), isRecord=x=>x!==null&&typeof x==='object'&&[null,Object.prototype].includes(Object.getPrototypeOf(x)),table=v=>v instanceof Tbl?v:Array.isArray(v)?v.length&&v.every(isRecord)?records(v):fromRows(['Value'],v.map(x=>[x])):isRecord(v)?records([v]):fromRows(['Value'],[[v]])
+const cultures={'en-US':['mdy','/'],'en-GB':['dmy','/'],'ar-EG':['dmy','/'],'fr-FR':['dmy','/'],'de-DE':['dmy','.'],'es-ES':['dmy','/'],'it-IT':['dmy','/'],'pt-BR':['dmy','/'],'nl-NL':['dmy','-'],'tr-TR':['dmy','.']}
+let activeCulture='en-US'
+const latinDigits=s=>s.replace(/[\u0660-\u0669\u06f0-\u06f9]/g,c=>c.charCodeAt(0)&15).replace(/\u066b/g,'.').replace(/\u066c/g,',').replace(/[\u200e\u200f\u061c]/g,'')
+function parseDate(input,culture=activeCulture){
+ const s=latinDigits(String(input)).trim()
+ const clock=text=>{if(!text)return [0,0,0];const m=/^(\d{1,2}):(\d\d)(?::(\d\d)(?:\.\d+)?)?\s*([AaPp][Mm]|[\u0635\u0645])?$/.exec(text.trim());if(!m)return null;let h=+m[1];if(m[4]){if(h<1||h>12)return null;h=h%12+(/^[Pp]|\u0645/.test(m[4])?12:0)}return h<24&&+m[2]<60&&+(m[3]??0)<60?[h,+m[2],+(m[3]??0)]:null}
+ const build=(y,month,day,time)=>{const t=clock(time),d=new Date(2000,0,1);d.setFullYear(y,month-1,day);if(!t||d.getMonth()!==month-1||d.getDate()!==day)return fail('Invalid date: '+input);d.setHours(t[0],t[1],t[2],0);return d}
+ let m=/^(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})(?:[T ](.+))?$/.exec(s)
+ if(m)return build(+m[1],+m[2],+m[3],m[4])
+ m=/^(\d{1,2})([-\/.])(\d{1,2})\2(\d{4}|\d\d)(?:[ T]+(.+))?$/.exec(s)
+ if(m){const year=m[4].length===4?+m[4]:+m[4]<50?2000+ +m[4]:1900+ +m[4],order=(cultures[culture]??cultures['en-US'])[0];return order==='mdy'?build(year,+m[1],+m[3],m[5]):build(year,+m[3],+m[1],m[5])}
+ if(/[A-Za-z]{3}/.test(s)){const d=new Date(s);if(!isNaN(d))return d}
+ return fail('Invalid date: '+input)
+}
+function localDate(d,culture=activeCulture){
+ const [order,sep]=cultures[culture]??cultures['en-US'],timed=d.getHours()||d.getMinutes()||d.getSeconds(),two=n=>String(n).padStart(2,'0')
+ const day=culture==='en-US'?`${d.getMonth()+1}/${d.getDate()}/${d.getFullYear()}`:order==='mdy'?[two(d.getMonth()+1),two(d.getDate()),d.getFullYear()].join(sep):[two(d.getDate()),two(d.getMonth()+1),d.getFullYear()].join(sep)
+ if(!timed)return day
+ return day+' '+(culture==='en-US'?`${d.getHours()%12||12}:${two(d.getMinutes())}:${two(d.getSeconds())} ${d.getHours()<12?'AM':'PM'}`:[d.getHours(),d.getMinutes(),d.getSeconds()].map(two).join(':'))
+}
+const localNumber=(n,culture=activeCulture)=>{const s=String(n);return ['de-DE','fr-FR','es-ES','it-IT','pt-BR','nl-NL','tr-TR'].includes(culture)?s.replace('.',','):s}
+const dayOnly=d=>{const out=new Date(d);out.setHours(0,0,0,0);return out}
 const logical=x=>{if(typeof x==='boolean')return x;if(typeof x==='number')return x!==0;const t=String(x).trim().toLowerCase();return t==='true'?true:t==='false'?false:fail('Cannot convert '+x+' to logical')}
 const pad2=n=>String(Math.floor(n)).padStart(2,'0')
 const offsetText=m=>(m<0?'-':'+')+pad2(Math.abs(m)/60)+':'+pad2(Math.abs(m)%60)
 const stampText=v=>{if(v.$kind==='time')return pad2(v.hour)+':'+pad2(v.minute)+':'+pad2(v.second);if(v.$kind==='duration'){const t=Math.abs(v.seconds),d=Math.floor(t/86400);return (v.seconds<0?'-':'')+(d?d+'.':'')+pad2(t%86400/3600)+':'+pad2(t%3600/60)+':'+pad2(t%60)}if(v.$kind==='datetimezone'){const d=v.local;return String(d.getFullYear()).padStart(4,'0')+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate())+'T'+pad2(d.getHours())+':'+pad2(d.getMinutes())+':'+pad2(d.getSeconds())+offsetText(v.offset)}return fail('Cannot convert this value to text')}
-const num=x=>x instanceof Date?serial(x):Number.isFinite(+x)?+x:fail('Cannot convert '+x+' to number'), date=x=>{if(typeof x==='number')return fromSerial(x);let d=new Date(typeof x==='string'&&/^\d{4}-\d\d-\d\d$/.test(x)?x+'T00:00:00':x);return isNaN(d)?fail('Invalid date: '+x):d},text=x=>x instanceof Date?iso(x):x&&x.$kind?stampText(x):String(x),convert=(x,t)=>x==null?null:t==='text'?text(x):t==='number'||t==='Currency.Type'||t==='Percentage.Type'?num(x):t==='Int64.Type'?Math.round(num(x)):t==='logical'?logical(x):t==='date'||t==='datetime'?date(x):x
+const num=x=>x instanceof Date?serial(x):Number.isFinite(+x)?+x:fail('Cannot convert '+x+' to number'), date=x=>{if(typeof x==='number')return fromSerial(x);if(typeof x==='string')return parseDate(x);let d=new Date(x);return isNaN(d)?fail('Invalid date: '+x):d},text=x=>x instanceof Date?localDate(x):x&&x.$kind?stampText(x):typeof x==='number'?localNumber(x):String(x),convert=(x,t)=>x==null?null:t==='text'?text(x):t==='number'||t==='Currency.Type'||t==='Percentage.Type'?num(x):t==='Int64.Type'?Math.round(num(x)):t==='logical'?logical(x):t==='date'||t==='datetime'?date(x):x
 const eq=(a,b)=>same(a,b,0),compare=(a,b)=>eq(a,b)?0:a==null?-1:b==null?1:a>b?1:-1,key=(x,ks)=>JSON.stringify(ks.map(k=>{
  const v=x[k]??null
  if(v instanceof Date)return ['date',v.getTime()]
@@ -201,7 +223,9 @@ const strictInputs=[
  ['Number.Abs Number.Sign Number.Sqrt Number.Round Number.RoundUp Number.RoundDown Number.Mod Number.Power Number.Log Number.IsEven Number.IsOdd',x=>typeof x==='number','number'],
  ['Date.Year Date.Month Date.Day Date.DayOfWeek Date.DayOfWeekName Date.MonthName Date.QuarterOfYear Date.DayOfYear Date.WeekOfYear Date.StartOfDay Date.StartOfMonth Date.EndOfMonth Date.StartOfYear Date.EndOfYear Date.StartOfQuarter Date.EndOfQuarter Date.AddDays Date.AddMonths Date.AddYears',x=>x instanceof Date,'date']
 ]
-function hostFor(sources=[]){
+function hostFor(sources=[],culture){
+ if(culture!=null&&!cultures[culture])throw Error('Unsupported locale: '+culture)
+ activeCulture=culture??'en-US'
  const bindings={...lib,...extended()}
  bindings['Quion.Source']=key=>{const s=sources.find(x=>x.id===key);if(!s)throw Object.assign(Error('Missing source: '+key),{hard:true});const t=fromRows(s.c,s.r);t.t=s.types||{};return t}
  bindings['Excel.CurrentWorkbook']=()=>new Tbl(['Name','Content'],sources.map(s=>({Name:s.id,get Content(){return fromRows(s.c,s.r)}})))
@@ -237,7 +261,7 @@ function hostFor(sources=[]){
  }
  return {bindings,arity:mArity,Tbl,eq,index(a,i,optional){const rows=a instanceof Tbl?a.r:a;if(!Array.isArray(rows))fail('Table or list required');if(i&&typeof i==='object'){const hits=rows.filter(x=>Object.keys(i).every(k=>eq(x[k],i[k])));return optional&&!hits.length?null:hits.length===1?hits[0]:fail('Expected one matching row; found '+hits.length)}if(!Number.isInteger(i)||i<0||i>=rows.length)fail('Index out of bounds');return rows[i]}}
 }
-globalThis.quionModel={hostFor,table,Tbl,settle}
+globalThis.quionModel={hostFor,table,Tbl,settle,cultures:Object.keys(cultures)}
 function extended(){
  const valid=(ok,msg)=>{if(!ok)fail(msg)}
  const stamp=(kind,parts)=>Object.freeze({$kind:kind,...parts})
@@ -249,12 +273,13 @@ function extended(){
  const kind=(x,k)=>{valid(x?.$kind===k,'Expected '+k);return x}
  const binary=x=>{valid(x instanceof Uint8Array,'Binary required');return x}
  const bytes=xs=>{valid(Array.isArray(xs)&&xs.every(x=>Number.isInteger(x)&&x>=0&&x<256),'Expected bytes');return Uint8Array.from(xs)}
- function numeric(s,culture='en-US'){
+ function numeric(s,culture){
   if(s==null)return null
   valid(typeof s==='string','Text required');if(!s.trim())return null;let parts
-  culture??='en-US'
+  culture??=activeCulture
+ s=latinDigits(s)
   if(typeof culture!=='string')throw Error('Unsupported number culture options')
-  try{if(Intl.NumberFormat.supportedLocalesOf(culture).length)parts=new Intl.NumberFormat(culture).formatToParts(12345.6)}catch{fail('Invalid culture')}
+  try{if(Intl.NumberFormat.supportedLocalesOf(culture).length)parts=new Intl.NumberFormat(/^ar\b/.test(culture)?culture+'-u-nu-latn':culture).formatToParts(12345.6)}catch{fail('Invalid culture')}
   if(!parts)throw Error('Unsupported culture: '+culture)
   const sep=k=>parts.find(p=>p.type===k)?.value,group=sep('group'),decimal=sep('decimal')
   let v=s.trim()
@@ -296,9 +321,10 @@ function extended(){
   'Table.TransformColumnTypes':(a,p,culture)=>change(a,p.map(([k,t])=>{
    if(!['any','text','logical','number','Currency.Type','Percentage.Type','Int64.Type','date','datetime','time','duration','datetimezone'].includes(t))throw Error('Unsupported conversion: '+t)
    if(t==='time'||t==='duration'||t==='datetimezone'){if(culture!=null&&culture!=='en-US')throw Error('Unsupported conversion culture: '+culture);return [k,x=>x==null?null:x.$kind===t?x:t==='time'?typeof x==='string'?out['Time.FromText'](x):x instanceof Date?out['DateTime.Time'](x):typeof x==='number'&&x>=0&&x<1?out['DateTime.Time'](fromSerial(x)):fail('Cannot convert to time'):t==='duration'?typeof x==='string'?out['Duration.FromText'](x):typeof x==='number'?stamp('duration',{seconds:Math.round(x*86400000)/1000}):fail('Cannot convert to duration'):out['DateTimeZone.From'](x),t]}
-   const dated=t==='date'||t==='datetime',numberish=['number','Currency.Type','Percentage.Type','Int64.Type'].includes(t)
-   if(culture!=null&&!numberish&&!(dated&&['en-US','en-GB'].includes(culture)))throw Error('Unsupported conversion culture: '+culture)
-   if(dated&&culture!=null)return [k,x=>{const m=typeof x==='string'&&/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(x.trim());if(!m)return convert(x,t);const [month,day]=culture==='en-GB'?[+m[2],+m[1]]:[+m[1],+m[2]];return calendar(+m[3],month,day)},t]
+   const dated=t==='date'||t==='datetime',known=cultures[culture]!==undefined,numberish=['number','Currency.Type','Percentage.Type','Int64.Type'].includes(t)
+   if(culture!=null&&!numberish&&!((dated||t==='text')&&known))throw Error('Unsupported conversion culture: '+culture)
+   if(dated&&culture!=null)return [k,x=>typeof x==='string'&&x.trim()?t==='date'?dayOnly(parseDate(x,culture)):parseDate(x,culture):convert(x,t),t]
+   if(t==='text'&&culture!=null)return [k,x=>x instanceof Date?localDate(x,culture):typeof x==='number'?localNumber(x,culture):convert(x,t),t]
    if(t==='Int64.Type'&&culture!=null)return [k,x=>x==null?null:Math.round(typeof x==='string'?numeric(x,culture):num(x)),t]
    return [k,x=>x==null?null:typeof x==='string'&&t==='number'?numeric(x,culture):typeof x==='string'&&t==='logical'?lib['Logical.FromText'](x):convert(x,t),t]
   })),
@@ -599,7 +625,7 @@ function extended(){
   'ExtraValues.List':0,'ExtraValues.Error':1,'ExtraValues.Ignore':2,
   'JoinAlgorithm.Dynamic':0,'JoinAlgorithm.PairwiseHash':1,'JoinAlgorithm.SortMerge':2,'JoinAlgorithm.LeftHash':3,'JoinAlgorithm.RightHash':4,'JoinAlgorithm.LeftIndex':5,'JoinAlgorithm.RightIndex':6,
   'TextEncoding.Utf8':65001,'TextEncoding.Utf16':1200,'TextEncoding.Unicode':1200,'TextEncoding.BigEndianUnicode':1201,'TextEncoding.Ascii':20127,'TextEncoding.Windows':1252,
-  'Culture.Current':'en-US',
+  'Culture.Current':activeCulture,
   'Text.FromBinary':nil((bytes,encoding)=>{valid(bytes instanceof Uint8Array,'Binary required');return new TextDecoder(codec(encoding??65001),{fatal:true}).decode(bytes)}),
   'Text.ToBinary':nil((s,encoding,bom=false)=>{valid(typeof s==='string','Text required');return encode(s,encoding??65001,bom===true)}),
   'Text.PositionOf':(s,find,mode,...extra)=>{if(extra.length&&extra[0]!=null)s=s.toLowerCase(),find=find.toLowerCase();if(s===null)return null;const found=[];for(let i=s.indexOf(find);i>=0&&find.length;i=s.indexOf(find,i+find.length))found.push(i);return occurrences(found,mode??0)},

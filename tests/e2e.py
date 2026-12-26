@@ -209,6 +209,19 @@ def cell_errors(page, base):
         page.wait_for_function("() => errorCount === 1 && grid.r.length === 2")
 
 
+def locale(page, base):
+    page.goto(f"{base}/index.html")
+    page.wait_for_selector("#grid table")
+    code = '#table({"d"},{{Date.ToText(Date.From("05/03/2024"),"yyyy-MM-dd")}})'
+    page.evaluate("code => { checkpoint(); query('Loc', steps(code)); openQuery(project.index) }", code)
+    page.wait_for_function("() => grid.r[0]?.d === '2024-05-03'")
+    page.locator("footer button", has_text="en-US").click()
+    page.locator("dialog select").select_option("ar-EG")
+    page.locator("#buttons button").last.click()
+    page.wait_for_function("() => !error && grid.r[0]?.d === '2024-03-05' && project.culture === 'ar-EG'")
+    assert "ar-EG" in page.inner_text("footer")
+
+
 def run(checks):
     failures = []
     with serve(ROOT) as base, sync_playwright() as p:
@@ -231,4 +244,4 @@ def run(checks):
 
 
 if __name__ == "__main__":
-    run((regression, workbench, imports, workbook, editor, folder, exports, cell_errors, desktop, source_zip))
+    run((regression, workbench, imports, workbook, editor, folder, exports, cell_errors, locale, desktop, source_zip))

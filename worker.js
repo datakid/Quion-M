@@ -5,7 +5,7 @@ self.onmessage=({data})=>{
  const {payload,protocol,requestId,projectId,revision}=data
  const reply={protocol,requestId,projectId,revision}
  try{
-  const value=evaluate({...payload,items:data.budget?.items??payload.items,limit:data.budget?.steps??payload.limit,inspect:data.operation==='preflight'||payload.inspect},hostFor(payload.sources))
+  const value=evaluate({...payload,items:data.budget?.items??payload.items,limit:data.budget?.steps??payload.limit,inspect:data.operation==='preflight'||payload.inspect},hostFor(payload.sources,payload.culture))
   if(data.operation==='preflight'||payload.inspect){self.postMessage({...reply,result:value});return}
   if(typeof value==='function')throw Error('Function defined. Invoke it from another query to preview a value.')
   const input=table(value),nested=[]

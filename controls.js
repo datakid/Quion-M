@@ -92,7 +92,7 @@ async function previewResult(rev){
   const {dependencies:paths,inputs}=engine.evaluate({...request,inspect:true},hostFor(sources))
   const code=request.queries.filter(x=>paths.includes(x.name))
   const snapshots=inputs.some(name=>['Quion.Source','File.Contents','Excel.CurrentWorkbook'].includes(name))?sources:[]
-  if(!inputs.includes('DateTime.LocalNow'))key=JSON.stringify([request.active,request.step,code,snapshots.map(x=>{if(!sourceIds.has(x))sourceIds.set(x,++sourceCounter);return sourceIds.get(x)})])
+  if(!inputs.includes('DateTime.LocalNow'))key=JSON.stringify([request.active,request.step,request.culture,code,snapshots.map(x=>{if(!sourceIds.has(x))sourceIds.set(x,++sourceCounter);return sourceIds.get(x)})])
  }catch{}
  if(key&&previewCache.has(key)){cacheHit=true;return previewCache.get(key)}
  const result=await runtime.request(project.name,rev,{...request,sources})

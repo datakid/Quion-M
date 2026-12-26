@@ -95,6 +95,7 @@ function act(a,el){let k=col(),p=id(q.steps[step].k),c=grid.c,f=field(k),v=grid.
  case 'Keep Range of Rows':return modal(a,input('First row',1,'start','number')+input('Number of rows',10,'n','number'),d=>t(a,'Range',`${count(d.get('start')-1)}, ${count(d.get('n'))}`))
  case 'Remove Duplicates':return t('Removed Duplicates','Distinct',lit(sel))
  case 'Remove Blank Rows':return t('Removed Blank Rows','SelectRows','each List.NonNullCount(List.Select(Record.FieldValues(_), each _ <> "")) > 0')
+ case 'Locale':return choose('Locale for dates and numbers',globalThis.quionModel.cultures,culture=>{checkpoint();project.culture=culture;render(true)},project.culture??'en-US')
  case 'Remove Errors':return t('Removed Errors','RemoveRowsWithErrors',lit(sel))
  case 'Keep Errors':return t('Kept Errors','SelectRowsWithErrors',lit(sel))
  case 'Replace Errors':return modal(a,input('Replace errors with','','v'),d=>t('Replaced Errors','ReplaceErrorValues',`{${sel.map(x=>`{${str(x)}, ${literal(x,d.get('v')===''?'null':d.get('v'))}}`).join(', ')}}`))

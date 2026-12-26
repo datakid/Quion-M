@@ -50,3 +50,21 @@ for(const [code,expected] of [
  [`Table.AddColumn(${bad},"c",each [b]&"!")[c]`,['x!','y!','z!']],
  [`try List.Sum(${bad}[a]) otherwise "failed"`,'failed']
 ])test(code.slice(0,40)+' with an error cell',()=>assert.deepEqual(JSON.parse(JSON.stringify(run(code))),expected))
+const inLocale=(culture,code)=>evaluate({queries:[{name:'q',code}],active:'q'},globalThis.quionModel.hostFor([],culture))
+for(const [culture,code,expected] of [
+ ['en-US','Date.Month(Date.From("05/03/2024"))',5],
+ ['ar-EG','Date.Month(Date.From("05/03/2024"))',3],
+ ['ar-EG','Date.Day(Date.FromText("٠٥/٠٣/٢٠٢٤"))',5],
+ ['ar-EG','Number.From("١٢٣٫٥")',123.5],
+ ['ar-EG','Number.From("1,234.5")',1234.5],
+ ['de-DE','Number.From("1.234,5")',1234.5],
+ ['de-DE','Text.From(1.5)','1,5'],
+ ['en-US','Text.From(#date(2024,3,5))','3/5/2024'],
+ ['ar-EG','Text.From(#date(2024,3,5))','05/03/2024'],
+ ['de-DE','Text.From(#date(2024,3,5))','05.03.2024'],
+ ['en-US','Text.From(#datetime(2024,3,5,14,7,9))','3/5/2024 2:07:09 PM'],
+ ['en-US','Date.Month(Table.TransformColumnTypes(#table({"d"},{{"05/03/2024"}}),{{"d",type date}},"en-GB"){0}[d])',3],
+ ['ar-EG','Date.Month(Date.From("2024-03-05"))',3],
+ ['ar-EG','Culture.Current','ar-EG']
+])test(culture+' '+code,()=>assert.equal(inLocale(culture,code),expected))
+for(const code of ['Date.From("31/12/2024")','Date.From("2024-02-30")','Date.From("soon")'])test('en-US refuses '+code,()=>assert.throws(()=>inLocale('en-US',code),/Invalid date/))
