@@ -74,3 +74,7 @@ test('variable formats refuse truncated or empty items',()=>{
  assert.throws(()=>value('BinaryFormat.List(BinaryFormat.UnsignedInteger16)(#binary({1,2,3}))'),/too short/)
  assert.throws(()=>value('BinaryFormat.List(BinaryFormat.Null)(#binary({1}))'),/reads no data/)
 })
+
+test('extra arguments are refused',()=>{
+ for(const code of ['Type.ListItem(type {text}, 1)','BinaryFormat.Byte(#binary({1}), 2)','BinaryFormat.ByteOrder(BinaryFormat.Byte, 0, 9)','BinaryFormat.Record([], 1)','BinaryFormat.Transform(BinaryFormat.Byte, each _, 1)','Type.TableColumn(type table [a=text], "a", 3)'])assert.throws(()=>value(code),code)
+})

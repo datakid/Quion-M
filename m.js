@@ -253,6 +253,7 @@ function hostFor(sources=[],culture){
  const combine=bindings['Text.Combine'],numbers=bindings['List.Numbers']
  bindings['Text.Combine']=(items,...rest)=>{if(Array.isArray(items)&&items.some(x=>x!==null&&typeof x!=='string'))fail('Text.Combine needs a list of text');return combine(items,...rest)}
  bindings['List.Numbers']=(start,count,...rest)=>{if(typeof start!=='number'||rest.length&&typeof rest[0]!=='number')fail('List.Numbers needs numbers');return numbers(start,count,...rest)}
+ for(const [min,max,names] of [[0,1,'BinaryFormat.Binary'],[1,1,'BinaryFormat.Record Type.ListItem Type.RecordFields Type.IsOpenRecord Type.OpenRecord Type.ClosedRecord Type.TableRow'],[1,2,'BinaryFormat.Text BinaryFormat.List'],[2,2,'BinaryFormat.ByteOrder Type.TableColumn']])for(const name of names.split(' '))mArity.set(name,[min,max])
  for(const [name,[min,max]] of mArity){
   const fn=bindings[name];if(typeof fn!=='function')continue
   bindings[name]=(...args)=>{
@@ -477,7 +478,7 @@ function extended(){
  periods['Binary.ApproximateLength']=nil(data=>binary(data).length)
  periods['Binary.Buffer']=nil(data=>binary(data).slice())
  const formats=new WeakMap
- const layout=(size,read)=>{const apply=x=>read(binary(x),{at:0},false);formats.set(apply,{size,read});return apply}
+ const layout=(size,read)=>{const apply=(x,...extra)=>{valid(!extra.length,'Unsupported overload');return read(binary(x),{at:0},false)};formats.set(apply,{size,read});return apply}
  const shape=f=>{const found=formats.get(f);valid(found,'Unsupported binary format');return found}
  const count=n=>{valid(Number.isInteger(n)&&n>=0&&n<=1000000,'Count required');return n}
  const consume=(all,cursor,n)=>{valid(cursor.at+n<=all.length,'Binary too short');const from=cursor.at;cursor.at+=n;return from}

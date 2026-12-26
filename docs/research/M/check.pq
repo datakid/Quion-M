@@ -33,7 +33,10 @@ let
   {"binaryformat-text-0", "docs", "BinaryFormat.Text(2, TextEncoding.Ascii)(#binary({65,66,67}))", """AB"""},
   {"binaryformat-text-1", "docs", "BinaryFormat.Text(BinaryFormat.Byte, TextEncoding.Ascii)(#binary({2,65,66}))", """AB"""},
   {"binary with prefixed length", "quion", "Binary.ToList(BinaryFormat.Binary(BinaryFormat.Byte)(#binary({2,7,8,9})))", "{7,8}"},
-  {"binary reads the rest", "quion", "Binary.ToList(BinaryFormat.Record([a=BinaryFormat.Byte, b=BinaryFormat.Binary()])(#binary({1,2,3}))[b])", "{2,3}"}
+  {"binary reads the rest", "quion", "Binary.ToList(BinaryFormat.Record([a=BinaryFormat.Byte, b=BinaryFormat.Binary()])(#binary({1,2,3}))[b])", "{2,3}"},
+  {"probe range offset past end", "quion", "let r = try Binary.ToList(Binary.Range(Binary.FromList({1}),2,1)) in if r[HasError] then ""error"" else r[Value]", """error"""},
+  {"probe partial last item", "quion", "let r = try BinaryFormat.List(BinaryFormat.UnsignedInteger16)(#binary({1,2,3})) in if r[HasError] then ""error"" else r[Value]", """error"""},
+  {"probe GUID with spaces", "quion", "let r = try Guid.From("" 05FE1DAD-C8C2-4F3B-A4C2-D194116B4967 "") in if r[HasError] then ""error"" else r[Value]", """05fe1dad-c8c2-4f3b-a4c2-d194116b4967"""}
  },
  show = (v) => try Text.FromBinary(Json.FromValue(v)) otherwise "(cannot display)",
  check = (c) => let got = try Expression.Evaluate(c{2}, #shared), pass = try got[Value] = Expression.Evaluate(c{3}, #shared) otherwise false in [Case = c{0}, Source = c{1}, Pass = pass, Actual = if got[HasError] then got[Error][Message] else show(got[Value])],
