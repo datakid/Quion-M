@@ -23,6 +23,10 @@ Serve this directory on localhost or HTTPS, for example `python -m http.server 8
 
 Installers for Windows, macOS and Linux are attached to each "Desktop" run under Actions. They are unsigned, so Windows SmartScreen and macOS Gatekeeper will warn. To build locally: `cd desktop && npx @tauri-apps/cli@2.13.0 build`.
 
+## Locale
+
+Dates and numbers in text are read with the project locale shown in the status bar (en-US by default). Set it to match the machine that runs the query in Excel, for example ar-EG for day/month/year.
+
 ## Imports and exports
 
 To run an existing workbook: File → Inspect Workbook Queries, keep "Load named tables and ranges" checked so `Excel.CurrentWorkbook` resolves, then use "Choose file" on any query that reports an unmapped path. A mapped Excel file supplies every sheet, table and named range under that path to `Excel.Workbook`. `Folder.Files` offers a multi-file picker and works with the Excel "combine files" pattern.

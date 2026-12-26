@@ -182,6 +182,46 @@ def desktop(page, base):
     page.wait_for_function("() => window.savedText && window.savedText.includes('S,2')")
 
 
+def cell_errors(page, base):
+    page.goto(f"{base}/index.html")
+    page.wait_for_selector("#grid table")
+    code = 'Table.TransformColumnTypes(#table({"name","qty"},{{"a","1"},{"b","oops"}}),{{"qty",Int64.Type}})'
+    page.evaluate("code => { checkpoint(); query('Errs', steps(code)); openQuery(project.index) }", code)
+    page.wait_for_selector("#grid td.cellError")
+    assert page.locator("#grid td.cellError").inner_text() == "Error"
+    assert "oops" in page.locator("#grid td.cellError").get_attribute("title")
+    assert "1 cell error" in page.inner_text("footer")
+    if SHOTS:
+        page.screenshot(path=f"{SHOTS}/cell-errors.png")
+    with page.expect_download() as info:
+        page.evaluate("exportData('CSV')")
+    assert pathlib.Path(info.value.path()).read_bytes().decode("utf-8-sig") == "name,qty\r\na,1\r\nb,\r\n"
+    page.evaluate("async () => { sel = ['qty']; await act('Replace Errors') }")
+    page.locator("#dialog input[name=v], dialog input[name=v]").first.fill("0")
+    page.locator("#buttons button").last.click()
+    page.wait_for_function("() => !error && errorCount === 0 && grid.r.length === 2 && grid.r[1].qty === 0")
+    page.evaluate("async () => { await act('Undo') }")
+    page.wait_for_function("() => errorCount === 1")
+    for command in ("Remove Errors", "Keep Errors"):
+        page.evaluate("async n => { sel = ['qty']; await act(n) }", command)
+        page.wait_for_function("() => !error && errorCount === (q.steps.at(-1).code.includes('SelectRows') ? 1 : 0) && grid.r.length === 1 && q.steps.length === 2")
+        page.evaluate("async () => { await act('Undo') }")
+        page.wait_for_function("() => errorCount === 1 && grid.r.length === 2")
+
+
+def locale(page, base):
+    page.goto(f"{base}/index.html")
+    page.wait_for_selector("#grid table")
+    code = '#table({"d"},{{Date.ToText(Date.From("05/03/2024"),"yyyy-MM-dd")}})'
+    page.evaluate("code => { checkpoint(); query('Loc', steps(code)); openQuery(project.index) }", code)
+    page.wait_for_function("() => grid.r[0]?.d === '2024-05-03'")
+    page.locator("footer button", has_text="en-US").click()
+    page.evaluate("document.querySelector('dialog select').value = 'ar-EG'")
+    page.locator("#buttons button").last.click()
+    page.wait_for_function("() => !error && grid.r[0]?.d === '2024-03-05' && project.culture === 'ar-EG'")
+    assert "ar-EG" in page.inner_text("footer")
+
+
 def run(checks):
     failures = []
     with serve(ROOT) as base, sync_playwright() as p:
@@ -204,4 +244,4 @@ def run(checks):
 
 
 if __name__ == "__main__":
-    run((regression, workbench, imports, workbook, editor, folder, exports, desktop, source_zip))
+    run((regression, workbench, imports, workbook, editor, folder, exports, cell_errors, locale, desktop, source_zip))
