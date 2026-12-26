@@ -202,7 +202,7 @@ def main():
             app = opened["app"]
             with open(DATA / "monthly" / "jan.csv", "a", encoding="utf-8", newline="") as handle:
                 handle.write("Cup,3\r\n")
-            app.page.locator("#ribbon button", has_text="Refresh Preview").click()
+            app.page.locator('#ribbon [data-a="Refresh Preview"]').click()
             answer("allow")
             app.until("() => !error && grid.r.length === 5")
             time.sleep(3)
