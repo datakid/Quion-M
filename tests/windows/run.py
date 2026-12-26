@@ -187,7 +187,9 @@ def main():
                     time.sleep(2)
                     assert app.page.evaluate("() => !!error && grid.r.length === 0"), "data appeared after Cancel"
                 if needs_source:
-                    note = "buttons " + "/".join(read_source(app))
+                    app.until("n => document.querySelector('#mapFile') !== null || !error && grid.r.length === n", len(expected))
+                    if app.page.evaluate("document.querySelector('#mapFile') !== null"):
+                        note = "buttons " + "/".join(read_source(app))
                 app.until("n => !error && grid.r.length === n", len(expected))
                 actual = app.rows()
                 assert actual == expected, f"expected {expected} got {actual}"
@@ -201,7 +203,10 @@ def main():
             with open(DATA / "monthly" / "jan.csv", "a", encoding="utf-8", newline="") as handle:
                 handle.write("Cup,3\r\n")
             app.page.locator("#ribbon button", has_text="Refresh Preview").click()
+            answer("allow")
             app.until("() => !error && grid.r.length === 5")
+            time.sleep(3)
+            assert not Desktop(backend="uia").window(title_re=r"Allow reading\?").exists(), "Refresh asked for unrelated files"
             assert ["Cup", "3"] in app.rows()
 
         def export(mode, suffix):
