@@ -5,6 +5,8 @@ import subprocess
 import sys
 import time
 import traceback
+import urllib.request
+import winreg
 
 import openpyxl
 from openpyxl.worksheet.table import Table
@@ -47,6 +49,31 @@ def installed():
         for found in pathlib.Path(root).glob("Quion M*/quion-m.exe"):
             return found
     raise AssertionError("the installer did not produce quion-m.exe")
+
+
+def allow_debugging():
+    for hive in (winreg.HKEY_CURRENT_USER, winreg.HKEY_LOCAL_MACHINE):
+        with winreg.CreateKey(hive, r"Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments") as key:
+            for name in ("quion-m.exe", "*"):
+                winreg.SetValueEx(key, name, 0, winreg.REG_SZ, f"--remote-debugging-port={PORT}")
+
+
+def diagnose(exe):
+    stop()
+    process = subprocess.Popen([str(exe)])
+    time.sleep(20)
+    listing = subprocess.run(
+        ["powershell", "-NoProfile", "-Command", "Get-CimInstance Win32_Process | Where-Object { $_.Name -match 'quion|msedgewebview2' } | ForEach-Object { $_.Name + ' ' + $_.CommandLine }"],
+        capture_output=True, text=True,
+    ).stdout.splitlines()
+    try:
+        port = urllib.request.urlopen(f"http://127.0.0.1:{PORT}/json/list", timeout=5).read().decode()[:400]
+    except Exception as error:
+        port = str(error)
+    windows = [w.window_text() for w in Desktop(backend="uia").windows()]
+    main = next((line for line in listing if "msedgewebview2" in line and "--type=" not in line), "no webview browser process")
+    print(f"::notice title=Diagnosis::exit={process.poll()} processes={len(listing)} windows={windows}%0Aport={port}%0Abrowser={main[:900]}")
+    stop()
 
 
 def stop():
@@ -133,6 +160,8 @@ def check(name, action):
 def main():
     make_data()
     exe = installed()
+    allow_debugging()
+    diagnose(exe)
     opened = {}
 
     def start(*args):
@@ -215,6 +244,10 @@ def main():
         names = ["01 bankers rounding", "02 round half up", "03 mod negative", "04 null plus one", "05 list equality", "06 text case compare", "07 end of month", "08 add months clamp", "09 day of week Monday first", "10 proper case", "11 delimiter", "12 mode tie", "13 union", "14 try error", "15 pad", "16 duration days"]
 
         check("A install and start", launch)
+        if results[0].startswith("FAIL"):
+            print("::notice title=Windows results::" + results[0])
+            stop()
+            sys.exit(1)
         check("B arabic csv from disk", query("1-arabic-csv.pq", [["القاهرة", "1750", "2"], ["الجيزة", "300", "1"]], cancel_first=True))
         check("C excel table from disk", query("2-excel-table.pq", excel_rows))
         check("D folder from disk", query("3-folder.pq", [["Ink", "9"], ["Pad", "2"], ["Pen", "1"], ["Pen", "5"]]))
