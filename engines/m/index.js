@@ -132,7 +132,7 @@ export function references(tree){const refs=[];visit(tree,new Set,n=>refs.push({
 const tagged=Symbol('metadata')
 function plain(x){return x?.[tagged]?x.value:x}
 export function evaluate({queries,active,step,inspect,limit,items},host){
- let remaining=Number.isSafeInteger(items)?Math.max(0,Math.min(items,2000000)):2000000
+ let remaining=Number.isSafeInteger(items)?Math.max(0,Math.min(items,20000000)):20000000
  function reserve(size,t){if((remaining-=size)<0)fail('Enumeration limit reached',t)}
  const trees=new Map,env=new Map(Object.entries(host?.bindings||lib).map(([key,x])=>[key,()=>x])),refs=new Set
  const metadata=Object.assign(x=>x?.[tagged]?x.metadata:{},{preserveMetadata:true})
