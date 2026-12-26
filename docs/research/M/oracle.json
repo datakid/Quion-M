@@ -36,9 +36,9 @@
  },
  {
   "id": "Binary.Range past end",
-  "source": "quion",
+  "source": "excel",
   "code": "(try Binary.Range(Binary.FromList({1}),0,2))[HasError]",
-  "expected": "true"
+  "expected": "false"
  },
  {
   "id": "UInt16 byte order",
@@ -54,9 +54,9 @@
  },
  {
   "id": "GUID braces",
-  "source": "quion",
-  "code": "Guid.From(\"{05FE1DADC8C24F3BA4C2D194116B4967}\")",
-  "expected": "\"05fe1dad-c8c2-4f3b-a4c2-d194116b4967\""
+  "source": "excel",
+  "code": "(try Guid.From(\"{05FE1DADC8C24F3BA4C2D194116B4967}\"))[HasError]",
+  "expected": "true"
  },
  {
   "id": "Uri.Combine",
