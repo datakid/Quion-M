@@ -1,0 +1,221 @@
+[
+ {
+  "id": "list-modes-0",
+  "source": "docs",
+  "page": "https://learn.microsoft.com/en-us/powerquery-m/list-modes",
+  "code": "List.Modes({\"A\",1,2,3,3,4,5,5})",
+  "expected": "{3,5}"
+ },
+ {
+  "id": "record-transformfields-1",
+  "source": "docs",
+  "page": "https://learn.microsoft.com/en-us/powerquery-m/record-transformfields",
+  "code": "Record.TransformFields([OrderID=1,CustomerID=1,Item=\"Fishing rod\",Price=\"100.0\"], {\"Price\", Number.FromText})",
+  "expected": "[OrderID=1,CustomerID=1,Item=\"Fishing rod\",Price=100]"
+ },
+ {
+  "id": "record-transformfields-2",
+  "source": "docs",
+  "page": "https://learn.microsoft.com/en-us/powerquery-m/record-transformfields",
+  "code": "Record.TransformFields([OrderID=\"1\",CustomerID=1,Item=\"Fishing rod\",Price=\"100.0\"], {{\"OrderID\", Number.FromText}, {\"Price\", Number.FromText}})",
+  "expected": "[OrderID=1,CustomerID=1,Item=\"Fishing rod\",Price=100]"
+ },
+ {
+  "id": "table-positionofany-3",
+  "source": "docs",
+  "page": "https://learn.microsoft.com/en-us/powerquery-m/table-positionofany",
+  "code": "Table.PositionOfAny(Table.FromRecords({[a=2,b=4],[a=1,b=4],[a=2,b=4],[a=1,b=4]}), {[a=2,b=4],[a=6,b=8]})",
+  "expected": "0"
+ },
+ {
+  "id": "table-positionofany-4",
+  "source": "docs",
+  "page": "https://learn.microsoft.com/en-us/powerquery-m/table-positionofany",
+  "code": "Table.PositionOfAny(Table.FromRecords({[a=2,b=4],[a=6,b=8],[a=2,b=4],[a=1,b=4]}), {[a=2,b=4],[a=6,b=8]}, Occurrence.All)",
+  "expected": "{0,1,2}"
+ },
+ {
+  "id": "Binary.Range past end",
+  "source": "quion",
+  "code": "(try Binary.Range(Binary.FromList({1}),0,2))[HasError]",
+  "expected": "true"
+ },
+ {
+  "id": "UInt16 byte order",
+  "source": "quion",
+  "code": "BinaryFormat.UnsignedInteger16(Binary.FromList({1,0}))",
+  "expected": "256"
+ },
+ {
+  "id": "little endian",
+  "source": "quion",
+  "code": "BinaryFormat.ByteOrder(BinaryFormat.UnsignedInteger16, ByteOrder.LittleEndian)(Binary.FromList({1,0}))",
+  "expected": "1"
+ },
+ {
+  "id": "GUID braces",
+  "source": "quion",
+  "code": "Guid.From(\"{05FE1DADC8C24F3BA4C2D194116B4967}\")",
+  "expected": "\"05fe1dad-c8c2-4f3b-a4c2-d194116b4967\""
+ },
+ {
+  "id": "Uri.Combine",
+  "source": "quion",
+  "code": "Uri.Combine(\"https://a.example/x/\", \"y?z=1\")",
+  "expected": "\"https://a.example/x/y?z=1\""
+ },
+ {
+  "id": "SwitchZone day",
+  "source": "quion",
+  "code": "DateTimeZone.ToRecord(DateTimeZone.SwitchZone(#datetimezone(2026,12,31,23,30,0,2,0),5,30))[Day]",
+  "expected": "1"
+ },
+ {
+  "id": "Lines.ToBinary length",
+  "source": "quion",
+  "code": "Binary.Length(Lines.ToBinary({\"a\",\"b\"}))",
+  "expected": "6"
+ },
+ {
+  "id": "ListItem of type list",
+  "source": "quion",
+  "code": "Type.ListItem(type {number}) = type number",
+  "expected": "true"
+ },
+ {
+  "id": "record type openness",
+  "source": "quion",
+  "code": "Type.IsOpenRecord(type [a=number])",
+  "expected": "false"
+ },
+ {
+  "id": "missing field",
+  "source": "quion",
+  "code": "(try Record.TransformFields([a=1], {\"b\", each _}))[HasError]",
+  "expected": "true"
+ },
+ {
+  "id": "Modes order",
+  "source": "quion",
+  "code": "List.Modes({5,5,3,3})",
+  "expected": "{5,3}"
+ },
+ {
+  "id": "PositionOfAny none",
+  "source": "quion",
+  "code": "Table.PositionOfAny(#table({\"a\"},{{1}}), {[a=9]})",
+  "expected": "-1"
+ },
+ {
+  "id": "datetimezone-switchzone-0",
+  "source": "docs",
+  "page": "https://learn.microsoft.com/en-us/powerquery-m/datetimezone-switchzone",
+  "code": "DateTimeZone.ToRecord(DateTimeZone.SwitchZone(#datetimezone(2010,12,31,11,56,02,7,30),8))",
+  "expected": "DateTimeZone.ToRecord(#datetimezone(2010,12,31,12,26,2,8,0))"
+ },
+ {
+  "id": "datetimezone-switchzone-1",
+  "source": "docs",
+  "page": "https://learn.microsoft.com/en-us/powerquery-m/datetimezone-switchzone",
+  "code": "DateTimeZone.ToRecord(DateTimeZone.SwitchZone(#datetimezone(2010,12,31,11,56,02,7,30),0,-30))",
+  "expected": "DateTimeZone.ToRecord(#datetimezone(2010,12,31,3,56,2,0,-30))"
+ },
+ {
+  "id": "binaryformat-record-0",
+  "source": "docs",
+  "page": "https://learn.microsoft.com/en-us/powerquery-m/binaryformat-record",
+  "code": "BinaryFormat.Record([A=BinaryFormat.UnsignedInteger16, B=BinaryFormat.UnsignedInteger32])(#binary({0x00,0x01,0x00,0x00,0x00,0x02}))",
+  "expected": "[A=1,B=2]"
+ },
+ {
+  "id": "record echoes plain values",
+  "source": "quion",
+  "code": "BinaryFormat.Record([A=BinaryFormat.Byte, B=\"x\"])(#binary({1}))",
+  "expected": "[A=1,B=\"x\"]"
+ },
+ {
+  "id": "binaryformat-list-0",
+  "source": "docs",
+  "page": "https://learn.microsoft.com/en-us/powerquery-m/binaryformat-list",
+  "code": "BinaryFormat.List(BinaryFormat.Byte)(#binary({1,2,3}))",
+  "expected": "{1,2,3}"
+ },
+ {
+  "id": "binaryformat-list-1",
+  "source": "docs",
+  "page": "https://learn.microsoft.com/en-us/powerquery-m/binaryformat-list",
+  "code": "BinaryFormat.List(BinaryFormat.Byte, 2)(#binary({1,2,3}))",
+  "expected": "{1,2}"
+ },
+ {
+  "id": "binaryformat-list-2",
+  "source": "docs",
+  "page": "https://learn.microsoft.com/en-us/powerquery-m/binaryformat-list",
+  "code": "BinaryFormat.List(BinaryFormat.Byte, (x) => x < 2)(#binary({1,2,3}))",
+  "expected": "{1,2}"
+ },
+ {
+  "id": "list with count prefix",
+  "source": "quion",
+  "code": "BinaryFormat.List(BinaryFormat.Byte, BinaryFormat.Byte)(#binary({2,7,8,9}))",
+  "expected": "{7,8}"
+ },
+ {
+  "id": "open list inside record",
+  "source": "quion",
+  "code": "BinaryFormat.Record([a=BinaryFormat.List(BinaryFormat.Byte)])(#binary({1}))",
+  "expected": "[a={1}]"
+ },
+ {
+  "id": "counted lists inside a list",
+  "source": "quion",
+  "code": "BinaryFormat.List(BinaryFormat.List(BinaryFormat.Byte, BinaryFormat.Byte))(#binary({1,5,2,6,7}))",
+  "expected": "{{5},{6,7}}"
+ },
+ {
+  "id": "field after a variable list",
+  "source": "quion",
+  "code": "BinaryFormat.Record([a=BinaryFormat.List(BinaryFormat.Byte, BinaryFormat.Byte), b=BinaryFormat.Byte])(#binary({1,5,9}))[b]",
+  "expected": "9"
+ },
+ {
+  "id": "type-recordfields-0",
+  "source": "docs",
+  "page": "https://learn.microsoft.com/en-us/powerquery-m/type-recordfields",
+  "code": "Type.RecordFields(type [A = number, optional B = any])",
+  "expected": "[A = [Type = type number, Optional = false], B = [Type = type any, Optional = true]]"
+ },
+ {
+  "id": "datetimezone-torecord-0",
+  "source": "docs",
+  "page": "https://learn.microsoft.com/en-us/powerquery-m/datetimezone-torecord",
+  "code": "DateTimeZone.ToRecord(#datetimezone(2011,12,31,11,56,2,8,0))",
+  "expected": "[Year=2011,Month=12,Day=31,Hour=11,Minute=56,Second=2,ZoneHours=8,ZoneMinutes=0]"
+ },
+ {
+  "id": "binaryformat-text-0",
+  "source": "docs",
+  "code": "BinaryFormat.Text(2, TextEncoding.Ascii)(#binary({65,66,67}))",
+  "expected": "\"AB\"",
+  "page": "https://learn.microsoft.com/en-us/powerquery-m/binaryformat-text"
+ },
+ {
+  "id": "binaryformat-text-1",
+  "source": "docs",
+  "code": "BinaryFormat.Text(BinaryFormat.Byte, TextEncoding.Ascii)(#binary({2,65,66}))",
+  "expected": "\"AB\"",
+  "page": "https://learn.microsoft.com/en-us/powerquery-m/binaryformat-text"
+ },
+ {
+  "id": "binary with prefixed length",
+  "source": "quion",
+  "code": "Binary.ToList(BinaryFormat.Binary(BinaryFormat.Byte)(#binary({2,7,8,9})))",
+  "expected": "{7,8}"
+ },
+ {
+  "id": "binary reads the rest",
+  "source": "quion",
+  "code": "Binary.ToList(BinaryFormat.Record([a=BinaryFormat.Byte, b=BinaryFormat.Binary()])(#binary({1,2,3}))[b])",
+  "expected": "{2,3}"
+ }
+]

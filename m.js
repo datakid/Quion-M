@@ -207,6 +207,7 @@ for(const [lo,hi,names] of [
  [4,4,'List.ReplaceValue Table.AlternateRows Table.ReplaceRows Table.Partition'],
  [2,4,'List.Alternate'],
  [3,4,'Table.CombineColumnsToRecord'],
+ [5,5,'Table.AddJoinColumn'],[1,1,'List.Modes Date.IsInYearToDate '+['Hour','Minute','Second'].flatMap(n=>['Current','Previous','Next'].map(w=>'DateTime.IsIn'+w+n)).join(' ')],[1,2,['Hour','Minute','Second'].flatMap(n=>['Previous','Next'].map(w=>'DateTime.IsIn'+w+'N'+n+'s')).join(' ')],[2,2,'Table.SplitAt'],[2,3,'Record.TransformFields'],[0,0,'Text.NewGuid Number.Random'],[1,1,'Binary.ApproximateLength Binary.Buffer Guid.From'],[2,2,'Binary.Split Number.RandomBetween Uri.Combine'],[2,3,'Binary.Range'],[0,0,'DateTimeZone.LocalNow DateTimeZone.FixedLocalNow DateTimeZone.UtcNow DateTimeZone.FixedUtcNow'],[1,1,'DateTimeZone.ToUtc DateTimeZone.ToLocal DateTimeZone.ToRecord DateTimeZone.From'],[2,3,'DateTimeZone.SwitchZone'],[1,2,'Lines.ToBinary'],[2,2,'BinaryFormat.Transform'],[2,3,'Table.PositionOfAny'],
  [5,5,'Table.AddJoinColumn'],[1,1,'List.Modes Date.IsInYearToDate '+['Hour','Minute','Second'].flatMap(n=>['Current','Previous','Next'].map(w=>'DateTime.IsIn'+w+n)).join(' ')],[1,2,['Hour','Minute','Second'].flatMap(n=>['Previous','Next'].map(w=>'DateTime.IsIn'+w+'N'+n+'s')).join(' ')],[2,2,'Table.SplitAt'],[2,3,'Record.TransformFields'],
  [1,3,'Number.Round Text.ToBinary'],
  [1,1,'Guid.From Uri.BuildQueryString Uri.Parts Expression.Constant Expression.Identifier DateTimeZone.From DateTimeZone.ToUtc DateTimeZone.ToLocal DateTimeZone.ToRecord DateTime.FromFileTime DateTimeZone.FromFileTime'],
@@ -471,6 +472,43 @@ function extended(){
   if(missing===2)for(const name of absent)next[name]=null
   return next
  }
+ periods['Binary.Range']=nil((data,offset,count)=>{const all=binary(data),size=count??all.length-offset;valid(Number.isInteger(offset)&&offset>=0&&Number.isInteger(size)&&size>=0&&offset+size<=all.length,'Binary range out of bounds');return all.slice(offset,offset+size)})
+ periods['Binary.Split']=(data,size)=>{valid(Number.isInteger(size)&&size>0,'Positive page size required');const all=binary(data);return Array.from({length:Math.ceil(all.length/size)},(_,i)=>all.slice(i*size,(i+1)*size))}
+ periods['Binary.ApproximateLength']=nil(data=>binary(data).length)
+ periods['Binary.Buffer']=nil(data=>binary(data).slice())
+ const formats=new WeakMap
+ const layout=(size,read)=>{const apply=x=>read(binary(x),{at:0},false);formats.set(apply,{size,read});return apply}
+ const shape=f=>{const found=formats.get(f);valid(found,'Unsupported binary format');return found}
+ const count=n=>{valid(Number.isInteger(n)&&n>=0&&n<=1000000,'Count required');return n}
+ const consume=(all,cursor,n)=>{valid(cursor.at+n<=all.length,'Binary too short');const from=cursor.at;cursor.at+=n;return from}
+ const number=(size,method)=>layout(size,(all,cursor,little)=>{const at=consume(all,cursor,size),got=new DataView(all.buffer,all.byteOffset+at,size)[method](0,little);if(typeof got!=='bigint')return got;const whole=Number(got);valid(Number.isSafeInteger(whole),'Integer exceeds safe precision');return whole})
+ for(const [name,size,method] of [['Byte',1,'getUint8'],['UnsignedInteger16',2,'getUint16'],['UnsignedInteger32',4,'getUint32'],['UnsignedInteger64',8,'getBigUint64'],['SignedInteger16',2,'getInt16'],['SignedInteger32',4,'getInt32'],['SignedInteger64',8,'getBigInt64'],['Single',4,'getFloat32'],['Double',8,'getFloat64']])periods['BinaryFormat.'+name]=number(size,method)
+ periods['ByteOrder.LittleEndian']=0
+ periods['ByteOrder.BigEndian']=1
+ const extent=length=>{if(typeof length==='number'){valid(Number.isInteger(length)&&length>=0,'Length required');return {size:length,read:()=>length}}const counter=shape(length);valid(counter.size!==null,'Fixed-size length required');return {size:null,read:(all,cursor,little)=>{const found=counter.read(all,cursor,little);valid(Number.isInteger(found)&&found>=0,'Length required');return found}}}
+ periods['BinaryFormat.ByteOrder']=(format,order)=>{const inner=shape(format);valid(order===0||order===1,'Invalid byte order');return layout(inner.size,(all,cursor)=>inner.read(all,cursor,order===0))}
+ periods['BinaryFormat.Binary']=length=>{const span=length==null?{size:null,read:(all,cursor)=>all.length-cursor.at}:extent(length);return layout(span.size,(all,cursor,little)=>{const total=span.read(all,cursor,little),from=consume(all,cursor,total);return all.slice(from,from+total)})}
+ periods['BinaryFormat.Text']=(length,encoding)=>{const span=extent(length);valid(encoding==null||[1200,1201,20127,65001].includes(encoding),'Unsupported text encoding');return layout(span.size,(all,cursor,little)=>{const total=span.read(all,cursor,little),from=consume(all,cursor,total),part=all.subarray(from,from+total);valid(encoding!==20127||part.every(byte=>byte<128),'Invalid ASCII');const label=encoding===1200?'utf-16le':encoding===1201?'utf-16be':encoding==null&&part[0]===255&&part[1]===254?'utf-16le':encoding==null&&part[0]===254&&part[1]===255?'utf-16be':'utf-8';return new TextDecoder(label,{fatal:true}).decode(part)})}
+ periods['BinaryFormat.List']=(format,until)=>{const item=shape(format),counter=formats.get(until),fixed=typeof until==='number'
+  valid(fixed||until==null||typeof until==='function','Unsupported list condition')
+  return layout(fixed&&item.size!==null?item.size*count(until):null,(all,cursor,little)=>{const got=[];const one=()=>{valid(got.length<1000000,'List too long');got.push(item.read(all,cursor,little))}
+   if(fixed||counter){let left=count(fixed?until:counter.read(all,cursor,little));while(left--)one()}else while(cursor.at<all.length){const before=cursor.at;one();valid(cursor.at>before,'Item reads no data');if(until&&!until(got.at(-1)))break}
+   return got})}
+ periods['BinaryFormat.Record']=record=>{const fields=Object.keys(record).map(name=>{const spec=record[name];return [name,typeof spec==='function'?shape(spec):{size:0,read:()=>spec}]})
+  return layout(fields.every(([,f])=>f.size!==null)?fields.reduce((sum,[,f])=>sum+f.size,0):null,(all,cursor,little)=>Object.fromEntries(fields.map(([name,f])=>[name,f.read(all,cursor,little)])))}
+ const typePlain=t=>t&&typeof t==='object'&&!t.fields&&!t.shape&&!t.item?t.type:t
+ const needType=(t,base)=>{valid((typeof t==='string'?t:t?.type)===base,'A '+base+' type is required');return t}
+ const typeColumns=t=>{valid(needType(t,'table').fields,'Table type has no column list');return t.fields}
+ periods['Type.ListItem']=t=>typePlain(needType(t,'list').item)??'any'
+ periods['Type.RecordFields']=t=>Object.fromEntries((needType(t,'record').shape??[]).map(f=>[f.name,{Type:typePlain(f.type),Optional:f.optional}]))
+ periods['Type.IsOpenRecord']=t=>needType(t,'record').open??true
+ periods['Type.OpenRecord']=t=>({type:'record',shape:needType(t,'record').shape??[],open:true})
+ periods['Type.ClosedRecord']=t=>({type:'record',shape:needType(t,'record').shape??[],open:false})
+ periods['Type.TableRow']=t=>({type:'record',open:false,shape:typeColumns(t).map(c=>({name:c.name,type:{type:c.spec.name},optional:false}))})
+ periods['Type.TableColumn']=(t,name)=>{const found=typeColumns(t).find(c=>c.name===name);valid(found,'Column not found: '+name);return found.spec.name}
+ periods['Lines.ToBinary']=(lines,separator='\r\n')=>{valid(Array.isArray(lines)&&lines.every(line=>typeof line==='string')&&typeof separator==='string','Text lines required');return new TextEncoder().encode(lines.map(line=>line+separator).join(''))}
+ periods['BinaryFormat.Null']=layout(0,()=>null)
+ periods['BinaryFormat.Transform']=(format,change)=>{const inner=shape(format);valid(typeof change==='function','Transform function required');return layout(inner.size,(all,cursor,little)=>change(inner.read(all,cursor,little)))}
  Object.assign(out,periods,{
   'DateTime.LocalNow':now,'DateTime.FixedLocalNow':now,
   'QuoteStyle.None':0,'QuoteStyle.Csv':1,

@@ -19,3 +19,57 @@ test('List.Modes, Table.SplitAt and Record.TransformFields',()=>{
  assert.equal(value('Record.TransformFields([a=1], {"b", each _}, MissingField.UseNull)[b]'),null)
  assert.throws(()=>value('Record.TransformFields([a=1], {"b", each _})'),/Field not found/)
 })
+
+test('binary, GUID, random and URI functions',()=>{
+ assert.equal(value('Text.Combine(List.Transform(Binary.ToList(Binary.Range(Binary.FromList({1,2,3,4}),1,2)), Text.From), ",")'),'2,3')
+ assert.equal(value('List.Count(Binary.Split(Binary.FromList({1,2,3}),2))'),2)
+ assert.throws(()=>value('Binary.Range(Binary.FromList({1}),0,2)'),/out of bounds/)
+ assert.equal(value('Guid.From("{05FE1DADC8C24F3BA4C2D194116B4967}")'),'05fe1dad-c8c2-4f3b-a4c2-d194116b4967')
+ assert.throws(()=>value('Guid.From("abc")'),/Invalid GUID/)
+ assert.equal(value('Text.Length(Text.NewGuid())'),36)
+ assert.equal(value('Number.RandomBetween(5,5)'),5)
+ assert.equal(value('Uri.Combine("https://a.example/x/", "y?z=1")'),'https://a.example/x/y?z=1')
+})
+
+test('datetimezone functions',()=>{
+ const base='#datetimezone(2026,12,31,23,30,0,2,0)'
+ assert.equal(value('DateTimeZone.ToRecord(DateTimeZone.ToUtc('+base+'))[Hour]'),21)
+ assert.equal(value('DateTimeZone.ToRecord(DateTimeZone.SwitchZone('+base+', 5, 30))[Day]'),1)
+ assert.equal(value('DateTimeZone.ZoneMinutes(DateTimeZone.SwitchZone('+base+', 5, 30))'),30)
+ assert.equal(value('DateTimeZone.ZoneHours(DateTimeZone.UtcNow())'),0)
+ assert.equal(value('DateTimeZone.ToRecord(DateTimeZone.ToUtc(DateTimeZone.ToLocal('+base+')))[Hour]'),21)
+})
+
+test('fixed-size binary formats',()=>{
+ const bytes='Binary.FromList({1,0,0,2,65,66})'
+ assert.equal(value('BinaryFormat.UnsignedInteger16('+bytes+')'),256)
+ assert.equal(value('BinaryFormat.ByteOrder(BinaryFormat.UnsignedInteger16, ByteOrder.LittleEndian)('+bytes+')'),1)
+ assert.equal(value('BinaryFormat.Record([a=BinaryFormat.UnsignedInteger32, b=BinaryFormat.Text(2)])('+bytes+')[b]'),'AB')
+ assert.equal(value('List.Sum(BinaryFormat.List(BinaryFormat.Byte, 4)('+bytes+'))'),3)
+ assert.throws(()=>value('BinaryFormat.Double(Binary.FromList({1}))'),/too short/)
+})
+
+test('list, record and table types',()=>{
+ assert.equal(value('Type.ListItem(type {number})'),'number')
+ assert.equal(value('Type.ListItem(Type.ListItem(type {{text}}))'),'text')
+ assert.equal(value('Type.ListItem(type list)'),'any')
+ assert.equal(value('Type.RecordFields(type [a=number, optional b=text])[b][Optional]'),true)
+ assert.equal(value('Type.IsOpenRecord(type [a=number])'),false)
+ assert.equal(value('Type.IsOpenRecord(Type.OpenRecord(type [a=number]))'),true)
+ assert.equal(value('Type.RecordFields(Type.TableRow(type table [a=text]))[a][Type]'),'text')
+ assert.equal(value('Type.TableColumn(type table [a=date], "a")'),'date')
+ assert.throws(()=>value('Type.ListItem(type number)'),/list type/)
+})
+
+test('lines, format transforms and row positions',()=>{
+ assert.equal(value('Binary.Length(Lines.ToBinary({"a","b"}))'),6)
+ assert.equal(value('BinaryFormat.Transform(BinaryFormat.Byte, each _ * 2)(Binary.FromList({4}))'),8)
+ assert.equal(value('BinaryFormat.Null(Binary.FromList({}))'),null)
+ assert.equal(value('Table.PositionOfAny(#table({"a"},{{1},{2},{3}}), {[a=3],[a=2]})'),1)
+ assert.equal(value('Table.PositionOfAny(#table({"a"},{{1}}), {[a=9]})'),-1)
+})
+
+test('variable formats refuse truncated or empty items',()=>{
+ assert.throws(()=>value('BinaryFormat.List(BinaryFormat.UnsignedInteger16)(#binary({1,2,3}))'),/too short/)
+ assert.throws(()=>value('BinaryFormat.List(BinaryFormat.Null)(#binary({1}))'),/reads no data/)
+})
