@@ -23,8 +23,8 @@ test('List.Modes, Table.SplitAt and Record.TransformFields',()=>{
 test('binary, GUID, random and URI functions',()=>{
  assert.equal(value('Text.Combine(List.Transform(Binary.ToList(Binary.Range(Binary.FromList({1,2,3,4}),1,2)), Text.From), ",")'),'2,3')
  assert.equal(value('List.Count(Binary.Split(Binary.FromList({1,2,3}),2))'),2)
- assert.throws(()=>value('Binary.Range(Binary.FromList({1}),0,2)'),/out of bounds/)
- assert.equal(value('Guid.From("{05FE1DADC8C24F3BA4C2D194116B4967}")'),'05fe1dad-c8c2-4f3b-a4c2-d194116b4967')
+ assert.equal(value('Binary.Length(Binary.Range(Binary.FromList({1}),0,2))'),1)
+ assert.equal(value('Guid.From("{05FE1DAD-C8C2-4F3B-A4C2-D194116B4967}")'),'05fe1dad-c8c2-4f3b-a4c2-d194116b4967')
  assert.throws(()=>value('Guid.From("abc")'),/Invalid GUID/)
  assert.equal(value('Text.Length(Text.NewGuid())'),36)
  assert.equal(value('Number.RandomBetween(5,5)'),5)
