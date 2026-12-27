@@ -103,8 +103,8 @@ function inspectWorkbook(){
 }
 function delimitedParser(delimiter,onRow){
  let field='',row=[],rows=[],quotes=false,afterQuote=false,cr=false,cells=0,present=false
- function push(){if(field.length>4194304)fail('Field exceeds 4 Mi characters');if(++cells>(onRow?50000000:2000000)||row.length>=500)fail('Delimited data exceeds the cell or column limit');row.push(field);field=''}
- function flush(){if(row.length||field||present){present=false;push();if(onRow)onRow(row);else rows.push(row);if(rows.length>100001)fail('Delimited data exceeds 100,000 rows')}row=[]}
+ function push(){if(field.length>4194304)fail('Field exceeds 4 Mi characters');if(++cells>(onRow?50000000:20000000)||row.length>=500)fail('Delimited data exceeds the cell or column limit');row.push(field);field=''}
+ function flush(){if(row.length||field||present){present=false;push();if(onRow)onRow(row);else rows.push(row);if(rows.length>1000001)fail('Delimited data exceeds 1,000,000 rows')}row=[]}
  return {write(chunk){for(const ch of chunk){
   if(field.length>4194304)fail('Field exceeds 4 Mi characters')
   if(cr){cr=false;if(ch==='\n')continue}
@@ -133,7 +133,7 @@ async function sniffDelimited(file){
  return {encoding,delimiter}
 }
 async function readDelimited(file){
- if(file.size>33554432)fail('Delimited file exceeds 32 MiB')
+ if(file.size>134217728)fail('Delimited file exceeds 128 MiB')
  const {encoding,delimiter}=await sniffDelimited(file)
  const reader=file.stream().pipeThrough(new TextDecoderStream(encoding,{fatal:true})).getReader(),parser=delimitedParser(delimiter)
  try{for(;;){const {value,done}=await reader.read();if(done)break;parser.write(value)}const rows=parser.finish();if(encoding.startsWith('windows'))notify(file.name+' read as '+encoding);return rows}finally{await reader.cancel().catch(()=>{})}
@@ -152,31 +152,30 @@ function missingSources(){
  }).join('')
 }
 async function workbookSnapshots(file){
- if(file.size>8388608)fail('Workbook exceeds 8 MiB')
- const book=XLSX.read(await file.arrayBuffer(),{cellDates:true}),grid=(sheet,range)=>snapDates(XLSX.utils.sheet_to_json(book.Sheets[sheet],{header:1,defval:null,blankrows:true,...range?{range}:{}}))
- const entries=[]
- for(const sheet of book.SheetNames){const rows=grid(sheet);if(rows.length)entries.push({kind:'Sheet',name:sheet,sheet,rows})}
- for(const item of book.Workbook?.Names||[]){
-  const found=/^(?:'((?:[^']|'')+)'|([^'!,]+))!(\$?[A-Z]+\$?\d+(?::\$?[A-Z]+\$?\d+)?)$/.exec(item.Ref||''),sheet=found&&(found[1]?.replaceAll("''","'")??found[2])
-  if(found&&book.Sheets[sheet]&&!item.Hidden&&!item.Name.startsWith('_xlnm'))entries.push({kind:'Range',name:item.Name,sheet,rows:grid(sheet,found[3].replaceAll('$',''))})
- }
- if(!/\.xls[xm]$/i.test(file.name))return entries
+ if(file.size>33554432)fail('Workbook exceeds 32 MiB')
+ const wanted=[]
+ if(/\.xls[xm]$/i.test(file.name)){
  const {traverse}=await import('./packages/kit-io/container.js'),files=await traverse(file)
  const xml=part=>files.has(part)?new DOMParser().parseFromString(decodeText(files.get(part)),'application/xml'):null
  const relations=part=>{const slash=part.lastIndexOf('/'),doc=xml(part.slice(0,slash+1)+'_rels/'+part.slice(slash+1)+'.rels'),map=new Map;for(const r of doc?doc.getElementsByTagNameNS('*','Relationship'):[])if(r.getAttribute('TargetMode')!=='External')map.set(r.getAttribute('Id'),decodeURIComponent(new URL(r.getAttribute('Target'),'https://local.invalid/'+part).pathname.slice(1)));return map}
  const workbook=xml('xl/workbook.xml'),links=relations('xl/workbook.xml')
  for(const node of workbook?workbook.getElementsByTagNameNS('*','sheet'):[]){
   const sheet=node.getAttribute('name'),part=links.get(node.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships','id'))
-  if(!part||!book.Sheets[sheet])continue
+  if(!part)continue
   for(const target of relations(part).values()){
    if(!/\/tables\/[^/]+\.xml$/i.test(target))continue
    const table=xml(target)?.documentElement;if(!table)continue
    const name=table.getAttribute('displayName')||table.getAttribute('name'),range=XLSX.utils.decode_range(table.getAttribute('ref')),headed=table.getAttribute('headerRowCount')!=='0'
    range.e.r-=Number(table.getAttribute('totalsRowCount')||0)
-   const rows=grid(sheet,range),width=range.e.c-range.s.c+1,header=headed?rows.shift():Array.from({length:width},(_,i)=>'Column'+(i+1))
-   entries.push({kind:'Table',name,sheet,rows:[header,...rows]})
+   wanted.push({name,sheet,range:XLSX.utils.encode_range(range),headed,width:range.e.c-range.s.c+1})
   }
  }
+ }
+ const read=await sheetJob({op:'read',bytes:await file.arrayBuffer(),blanks:true,tables:wanted})
+ const entries=[]
+ for(const {name,rows} of read.sheets)if(rows.length)entries.push({kind:'Sheet',name,sheet:name,rows})
+ for(const item of read.ranges)entries.push({kind:'Range',name:item.name,sheet:item.sheet,rows:item.rows})
+ for(const {name,sheet,rows,headed,width} of read.tables){const header=headed?rows.shift():Array.from({length:width},(_,i)=>'Column'+(i+1));entries.push({kind:'Table',name,sheet,rows:[header,...rows]})}
  return entries
 }
 function addSnapshot(entry,file,path){

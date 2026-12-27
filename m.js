@@ -1,7 +1,11 @@
 const fail=m=>{throw Object.assign(Error(m),{hard:false})}, own=(o,k)=>o!=null&&Object.hasOwn(o,k), arr=x=>Array.isArray(x)?x:[x], unique=a=>[...new Set(a)], rec=p=>Object.fromEntries(p), mapObj=(c,f)=>rec(c.map((k,i)=>[k,f(k,i)])), iso=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')
 const str=x=>'"'+String(x).replaceAll('#(','#(#)(').replaceAll('"','""').replaceAll('\n','#(lf)').replaceAll('\r','#(cr)')+'"', id=x=>/^[a-zA-Z_]\w*$/.test(x)&&!['let','in','if','each','true','false','null','type','try','error','not','and','or'].includes(x)?x:'#'+str(x), field=x=>'['+id(x)+']'
 const lit=x=>x==null?'null':x instanceof Date?`#datetime(${[x.getFullYear(),x.getMonth()+1,x.getDate(),x.getHours(),x.getMinutes(),x.getSeconds()].join(', ')})`:Array.isArray(x)?'{'+x.map(lit).join(', ')+'}':typeof x==='object'?'['+Object.keys(x).map(k=>id(k)+' = '+lit(x[k])).join(', ')+']':typeof x==='string'?str(x):String(x)
-const copyRow=x=>Object.defineProperties({},Object.getOwnPropertyDescriptors(x))
+function copyRow(x){
+ const row={}
+ for(const k of Object.keys(x)){const d=Object.getOwnPropertyDescriptor(x,k);if(d.get||k==='__proto__')Object.defineProperty(row,k,d);else row[k]=d.value}
+ return row
+}
 function pickRow(x,names){const row={};for(const name of names)Object.defineProperty(row,name,Object.getOwnPropertyDescriptor(x,name)??{value:null,enumerable:true,writable:true,configurable:true});return row}
 function deferred(row,key,compute){
  let state=0,value
@@ -49,7 +53,7 @@ class Tbl{
   return new Tbl([...this.c,k],rows,{...this.t,[k]:t})
  }
 }
-const fromRows=(c,r)=>new Tbl(c,r.map(a=>mapObj(c,(_,i)=>a[i]??null))), records=r=>new Tbl(unique(r.flatMap(Object.keys)),r), isRecord=x=>x!==null&&typeof x==='object'&&[null,Object.prototype].includes(Object.getPrototypeOf(x)),table=v=>v instanceof Tbl?v:Array.isArray(v)?v.length&&v.every(isRecord)?records(v):fromRows(['Value'],v.map(x=>[x])):isRecord(v)?records([v]):fromRows(['Value'],[[v]])
+const fromRows=(c,r)=>new Tbl(c,r.map(a=>{const row={};for(let i=0;i<c.length;i++){const k=c[i];if(k==='__proto__')Object.defineProperty(row,k,{value:a[i]??null,enumerable:true,writable:true,configurable:true});else row[k]=a[i]??null}return row})), records=r=>new Tbl(unique(r.flatMap(Object.keys)),r), isRecord=x=>x!==null&&typeof x==='object'&&[null,Object.prototype].includes(Object.getPrototypeOf(x)),table=v=>v instanceof Tbl?v:Array.isArray(v)?v.length&&v.every(isRecord)?records(v):fromRows(['Value'],v.map(x=>[x])):isRecord(v)?records([v]):fromRows(['Value'],[[v]])
 const cultures={'en-US':['mdy','/'],'en-GB':['dmy','/'],'ar-EG':['dmy','/'],'fr-FR':['dmy','/'],'de-DE':['dmy','.'],'es-ES':['dmy','/'],'it-IT':['dmy','/'],'pt-BR':['dmy','/'],'nl-NL':['dmy','-'],'tr-TR':['dmy','.']}
 let activeCulture='en-US'
 const latinDigits=s=>s.replace(/[\u0660-\u0669\u06f0-\u06f9]/g,c=>c.charCodeAt(0)&15).replace(/\u066b/g,'.').replace(/\u066c/g,',').replace(/[\u200e\u200f\u061c]/g,'')
@@ -123,7 +127,7 @@ function inflate(input,gzip){
  return out.slice(0,size)
 }
 function shiftMonth(d,n){const day=d.getDate();d.setDate(1);d.setMonth(d.getMonth()+n);d.setDate(Math.min(day,new Date(d.getFullYear(),d.getMonth()+1,0).getDate()));return d}
-function change(a,ops){if(typeof ops[0]==='string')ops=[ops];let t={...a.t};for(let [k,,type] of ops){a.check(k);t[k]=type||'any'}return new Tbl(a.c,a.r.map(x=>{const y=copyRow(x);for(const [k,f] of ops)deferred(y,k,()=>f(x[k]??null));return y}),t)}
+function change(a,ops){if(typeof ops[0]==='string')ops=[ops];let t={...a.t};for(let [k,,type] of ops){a.check(k);t[k]=type||'any'}return new Tbl(a.c,a.r.map(x=>{const y=copyRow(x);for(const [k,f] of ops){let v,failure;try{v=f(x[k]??null)}catch(e){if(e.hard!==false)throw e;failure=e}if(failure)deferred(y,k,()=>{throw failure});else if(Object.getOwnPropertyDescriptor(y,k)?.writable)y[k]=v;else Object.defineProperty(y,k,{value:v,enumerable:true,writable:true,configurable:true})}return y}),t)}
 function join(a,ak,b,bk,kind=0,nested){ak=arr(ak);bk=arr(bk);if(![0,1,2,3,4,5].includes(kind))throw Error('Unsupported join kind');if(ak.length!==bk.length||!ak.length)fail('Join key count mismatch');a.check(ak);let g=groups(b,bk),used=new Set,r=[],left=[1,3,4].includes(kind),right=[2,3,5].includes(kind);if(!nested){let size=0,seen=new Set;for(let x of a.r){let k=key(x,ak),n=g.get(k)?.length||0;seen.add(k);size+=n?(kind>=4?0:n):left?1:0}if(right)for(let [k,m] of g)if(!seen.has(k))size+=m.length;if(size>2000000)refuseLimit('Join row limit reached')}for(let x of a.r){let k=key(x,ak),m=g.get(k)||[];used.add(k);if(m.length?kind>=4:!left)continue;if(nested)r.push({...x,[nested]:b.rows(m)});else for(let y of m.length?m:[{}])r.push({...x,...y})}if(right)for(let [k,m] of g)if(!used.has(k))for(let y of m)r.push(nested?{[nested]:b.rows([y])}:y);return new Tbl(nested?[...a.c,nested]:unique([...a.c,...b.c]),r)}
 function refuseLimit(message){throw Object.assign(Error(message),{hard:true})}
 const clean=a=>a.filter(x=>x!=null),sum=a=>clean(a).reduce((s,v)=>typeof v==='number'?(s??0)+v:fail('Expected numeric list'),null),range=(n,i=0,d=1)=>Array.from({length:n>1000000?refuseLimit('Range limit reached'):Number.isInteger(n)&&n>=0?n:fail('Range out of bounds')},(_,j)=>i+j*d),cols=n=>range(n,1).map(i=>'Column'+i)
