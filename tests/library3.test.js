@@ -68,3 +68,23 @@ for(const [culture,code,expected] of [
  ['ar-EG','Culture.Current','ar-EG']
 ])test(culture+' '+code,()=>assert.equal(inLocale(culture,code),expected))
 for(const code of ['Date.From("31/12/2024")','Date.From("2024-02-30")','Date.From("soon")'])test('en-US refuses '+code,()=>assert.throws(()=>inLocale('en-US',code),/Invalid date/))
+
+test('warm runtime sends each source once and resends after a cancelled run',async()=>{
+ const {Runtime}=await import('../packages/kit-runtime/index.js')
+ const made=[]
+ globalThis.Worker=class{constructor(){this.sent=[];made.push(this)}postMessage(m){this.sent.push(m)}terminate(){this.terminated=true}}
+ try{
+  const rt=new Runtime('test',{warm:true}),a={r:[[1]]},b={r:[[2]]},reply=(result='ok')=>{const w=made.at(-1);w.onmessage({data:{...w.sent.at(-1),result}})}
+  let p=rt.request('p',1,{sources:[a]});reply();await p
+  p=rt.request('p',2,{sources:[a,b]});reply();await p
+  assert.equal(made.length,1)
+  assert.deepEqual(made[0].sent.map(m=>m.payload.sourceData.length),[1,1])
+  const stale=rt.request('p',3,{sources:[a,b]});rt.cancel();await assert.rejects(stale,/Cancelled/)
+  assert.ok(made[0].terminated)
+  p=rt.request('p',4,{sources:[a,b]});reply();await p
+  assert.equal(made.length,2)
+  assert.equal(made[1].sent[0].payload.sourceData.length,2)
+ }finally{delete globalThis.Worker}
+})
+
+test('row filters work past the old 500,000 step cap',()=>assert.equal(run('Table.RowCount(Table.SelectRows(Table.FromColumns({{1..300000}},{"a"}),each [a]>150000))'),150000))

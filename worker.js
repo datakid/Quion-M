@@ -1,8 +1,16 @@
 import './m.js'
 import {evaluate} from './engines/m/index.js'
 const {hostFor,table,Tbl,settle}=globalThis.quionModel
+const cache=new Map
 self.onmessage=({data})=>{
- const {payload,protocol,requestId,projectId,revision}=data
+ const {protocol,requestId,projectId,revision}=data
+ let {payload}=data
+ if(payload.sourceRefs){
+  for(const [ref,source] of payload.sourceData)cache.set(ref,source)
+  const used=new Set(payload.sourceRefs)
+  for(const ref of cache.keys())if(!used.has(ref))cache.delete(ref)
+  payload={...payload,sources:payload.sourceRefs.map(ref=>cache.get(ref))}
+ }
  const reply={protocol,requestId,projectId,revision}
  try{
   const value=evaluate({...payload,items:data.budget?.items??payload.items,limit:data.budget?.steps??payload.limit,inspect:data.operation==='preflight'||payload.inspect},hostFor(payload.sources,payload.culture))

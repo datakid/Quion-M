@@ -56,6 +56,6 @@ async function openArchive(file){
 async function boot(){
  engine=await import('./engines/m/index.js');({unpack}=await import('./packages/kit-io/index.js'))
  const {Runtime}=await import('./packages/kit-runtime/index.js')
- runtime=new Runtime('worker.js')
+ runtime=new Runtime('worker.js',{warm:true})
  try{start()}catch(e){starter();openQuery(0);notify('Storage unavailable. Use Download Project.')}
 }
