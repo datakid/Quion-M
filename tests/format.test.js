@@ -30,3 +30,12 @@ test('format keeps every token and is stable on long code',()=>{
  for(const code of bodies){const out=format(code,40);assert.deepEqual(meaning(out),meaning(code),code);assert.equal(format(out,40),out,code)}
 })
 test('format rejects unbalanced code',()=>{for(const code of ['(1','let a=1','[a}'])assert.throws(()=>format(code))})
+test('very long and hostile input stays fast and controlled',async()=>{
+ const {parse}=await import('../engines/m/index.js')
+ assert.throws(()=>parse('1 /* open'),/Unterminated comment/)
+ assert.throws(()=>parse('type '+'{'.repeat(20000)),/nesting/)
+ const started=Date.now()
+ format('1'+'+1'.repeat(100000))
+ format('/*'.repeat(100000))
+ assert.ok(Date.now()-started<5000,'formatter is no longer linear')
+})

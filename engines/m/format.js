@@ -82,15 +82,18 @@ function flat(parts){
  }
  return out
 }
-export function format(source,width=100){
+export function format(source,limit=100){
  const items=scan(source),root=tree(items)
- let out='',column=0
- const write=text=>{out+=text;const line=text.lastIndexOf('\n');column=line<0?column+text.length:text.length-line-1}
- const newline=indent=>{const empty=/\n[ \t]*$/.test(out);out=out.replace(/[ \t]+$/,'');write((empty?'':'\n')+' '.repeat(indent))}
- const blank=()=>/(?:^|\n)[ \t]*$/.test(out)
+ const lines=[]
+ let line=[],width=0,empty=true
+ const add=text=>{if(!text)return;line.push(text);width+=text.length;if(empty&&/[^ \t]/.test(text))empty=false}
+ const flush=()=>{lines.push(line.join(''));line=[];width=0;empty=true}
+ const write=text=>{const pieces=text.split('\n');add(pieces[0]);for(let i=1;i<pieces.length;i++){flush();add(pieces[i])}}
+ const blank=()=>empty
+ const newline=indent=>{if(!empty)flush();line=[];width=0;add(' '.repeat(indent))}
  function sequence(parts,indent){
   const text=flat(parts)
-  if(text!==null&&column+text.length<=width){write(text);return}
+  if(text!==null&&width+text.length<=limit){write(text);return}
   const conditional=parts.some(p=>p.v==='if'),arrow=parts.findIndex(p=>p.v==='=>')
   for(let i=0;i<parts.length;i++){
    const node=parts[i],previous=parts[i-1]??null
@@ -119,7 +122,7 @@ export function format(source,width=100){
  }
  function group(node,indent){
   const text=flat([node])
-  if(text!==null&&column+text.length<=width){write(text);return}
+  if(text!==null&&width+text.length<=limit){write(text);return}
   write(node.open)
   if(node.entries.length===1&&node.entries[0].parts.length===0){write(node.close);return}
   entries(node.entries,indent+4)
@@ -132,7 +135,7 @@ export function format(source,width=100){
   newline(indent+4);sequence(node.body,indent+4)
  }
  sequence(root,0)
- const result=out.replace(/[ \t]+$/gm,'').trim()
+ const result=[...lines,line.join('')].join('\n').replace(/[ \t]+$/gm,'').trim()
  const meaning=text=>JSON.stringify(scan(text).map(t=>t.v))
  if(meaning(result)!==meaning(source))throw Error('Formatting would change the code, so nothing was changed')
  return result

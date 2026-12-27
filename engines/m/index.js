@@ -1,4 +1,4 @@
-const lex = /\s+|\/\/[^\r\n]*|\/\*[\s\S]*?\*\/|#?"(?:[^"]|"")*"|0[xX][\da-fA-F]+|\d+(?![Ee][+-]?\d)[\p{L}_][\p{L}\p{N}_]*|(?:\d+(?:\.\d+)?|\.\d+)(?:[Ee][+-]?\d+)?|#?[\p{L}_][\p{L}\p{N}\p{M}_]*(?:\.[\p{L}_][\p{L}\p{N}\p{M}_]*)*|\?\?|=>|<>|<=|>=|\.\.\.|\.\.|[^]/gu
+const lex = /\s+|\/\/[^\r\n]*|\/\*[\s\S]*?(?:\*\/|$)|#?"(?:[^"]|"")*"|0[xX][\da-fA-F]+|\d+(?![Ee][+-]?\d)[\p{L}_][\p{L}\p{N}_]*|(?:\d+(?:\.\d+)?|\.\d+)(?:[Ee][+-]?\d+)?|#?[\p{L}_][\p{L}\p{N}\p{M}_]*(?:\.[\p{L}_][\p{L}\p{N}\p{M}_]*)*|\?\?|=>|<>|<=|>=|\.\.\.|\.\.|[^]/gu
 export function tokens(text){
   return Array.from(text.matchAll(lex),m=>({v:m[0],at:m.index,end:m.index+m[0].length}))
 }
@@ -20,14 +20,16 @@ function check(ok,msg='Type mismatch'){if(!ok)fail(msg,null,false)}
 const identifier=/^#?(?:[\p{L}_]|")/u
 class Scope extends Map{constructor(parent,entries){super(entries);this.parent=parent}get(key){return super.has(key)?super.get(key):this.parent.get(key)}has(key){return super.has(key)||this.parent.has(key)}}
 export function parse(src){
- const ts=tokens(src).filter(t=>!/^\s|^\/[/\*]/.test(t.v));let i=0
+ const all=tokens(src),open=all.find(t=>t.v.startsWith('/*')&&(t.v.length<4||!t.v.endsWith('*/')));if(open)fail('Unterminated comment',open);const ts=all.filter(t=>!/^\s|^\/[/\*]/.test(t.v));let i=0
  const peek=()=>ts[i]||{v:'',at:src.length,end:src.length},is=v=>peek().v===v
  function take(v){const t=peek();if(!t.v||v&&v!==t.v)fail('Expected '+(v||'an expression'),t);i++;return t}
  function id(){const t=take();if(!identifier.test(t.v)||t.v.startsWith('"'))fail('Expected a name',t);return t.v.startsWith('#"')?unquote(t.v.slice(1),t):t.v}
  const digitName=v=>/^(?!0x)\d+[\p{L}_]/iu.test(v),named=v=>identifier.test(v)||digitName(v)
  function namePart(){return digitName(peek().v)?take().v:id()}
  function fieldName(){let name=namePart();while(named(peek().v))name+=' '+namePart();return name}
- function typeValue(){
+ let typeDepth=0
+ function typeValue(){if(++typeDepth>64)fail('Type nesting limit reached',peek());try{return typeBody()}finally{typeDepth--}}
+ function typeBody(){
   const nullable=is('nullable');if(nullable)take()
   if(is('{')){take();const item=typeValue();take('}');return Object.defineProperty({type:'list',nullable,item},'toJSON',{value:()=>'list'})}
   if(is('[')){take();let open=false;const shape=[];sequence(']',()=>{if(is('...')){take();open=true;return}const optional=is('optional');if(optional)take();const name=fieldName();let type={type:'any'};if(is('=')){take();type=typeValue()}shape.push({name,type,optional})});return Object.defineProperty({type:'record',nullable,shape,open},'toJSON',{value:()=>'record'})}
