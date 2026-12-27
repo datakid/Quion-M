@@ -11,6 +11,7 @@ $('#grid').addEventListener('keydown',e=>{
  const r=mod&&e.key==='Home'?0:mod&&e.key==='End'?grid.r.length-1:Math.max(0,Math.min(grid.r.length-1,cellRow+(dy[e.key]||0)))
  if(r*30<el.scrollTop)el.scrollTop=r*30
  if((r+1)*30>el.scrollTop+page*30)el.scrollTop=(r+1-page)*30
+ if(columnLeft[i]<el.scrollLeft||columnLeft[i+1]>el.scrollLeft+el.clientWidth-47)el.scrollLeft=Math.max(0,columnLeft[i+1]-el.clientWidth+47)
  rows();const cell=$(`tr[data-r="${r}"] td[data-col="${i}"]`)
  if(cell){selectGrid(cell,{shiftKey:e.shiftKey});cell.scrollIntoView({block:'nearest',inline:'nearest'})}
 })

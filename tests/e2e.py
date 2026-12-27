@@ -226,6 +226,27 @@ def locale(page, base):
     assert "ar-EG" in page.inner_text("footer")
 
 
+def wide(page, base):
+    page.goto(f"{base}/index.html")
+    page.wait_for_selector("#grid table")
+    code = 'Table.FromRows({{1..400}, {1..400}, {1..400}}, List.Transform({1..400}, each "col" & Text.From(_)))'
+    page.evaluate("code => { checkpoint(); query('Wide', steps(code)); openQuery(project.index) }", code)
+    page.wait_for_function("() => q.name === 'Wide' && grid.c.length === 400 && document.querySelector('#grid td[data-col=\"0\"]')")
+    assert page.locator("#grid th[data-col]").count() < 80
+    assert page.locator("#grid tbody tr[data-r='0'] td[data-col]").count() < 80
+    total = page.evaluate("document.querySelector('#grid').scrollWidth")
+    assert total > 40000, total
+    page.evaluate("() => { const g = document.querySelector('#grid'); g.scrollLeft = g.scrollWidth }")
+    page.wait_for_selector("#grid th[data-col='399']")
+    assert page.locator("#grid tbody tr[data-r='0'] td[data-col='399']").inner_text() == "400"
+    page.evaluate("() => { document.querySelector('#grid').scrollLeft = 0 }")
+    page.wait_for_selector("#grid td[data-col='0']")
+    page.locator("#grid td[data-col='0']").first.click()
+    page.locator("#grid").focus()
+    page.keyboard.press("End")
+    page.wait_for_function("() => grid.c[active] === 'col400' && !!document.querySelector('#grid td.focus[data-col=\"399\"]')")
+
+
 def run(checks):
     failures = []
     with serve(ROOT) as base, sync_playwright() as p:
@@ -248,4 +269,4 @@ def run(checks):
 
 
 if __name__ == "__main__":
-    run((regression, workbench, imports, workbook, editor, folder, exports, cell_errors, locale, desktop, source_zip))
+    run((regression, workbench, imports, workbook, editor, folder, exports, cell_errors, locale, wide, desktop, source_zip))
