@@ -132,7 +132,7 @@ export function references(tree){const refs=[];visit(tree,new Set,n=>refs.push({
 const tagged=Symbol('metadata')
 function plain(x){return x?.[tagged]?x.value:x}
 export function evaluate({queries,active,step,inspect,limit,items},host){
- let remaining=Number.isSafeInteger(items)?Math.max(0,Math.min(items,2000000)):2000000
+ let remaining=Number.isSafeInteger(items)?Math.max(0,Math.min(items,50000000)):50000000
  function reserve(size,t){if((remaining-=size)<0)fail('Enumeration limit reached',t)}
  const trees=new Map,env=new Map(Object.entries(host?.bindings||lib).map(([key,x])=>[key,()=>x])),refs=new Set
  const metadata=Object.assign(x=>x?.[tagged]?x.metadata:{},{preserveMetadata:true})
@@ -141,7 +141,7 @@ export function evaluate({queries,active,step,inspect,limit,items},host){
  env.set('Value.ReplaceMetadata',()=>replace)
  const valueIs=()=>fail('Unsupported dynamic Value.Is')
  env.set('Value.Is',()=>valueIs)
- const byName=new Map(queries.map(q=>[q.name,q]));let budget=Number.isSafeInteger(limit)?Math.max(0,Math.min(limit,500000)):500000
+ const byName=new Map(queries.map(q=>[q.name,q]));let budget=Number.isSafeInteger(limit)?Math.max(0,Math.min(limit,2000000000)):200000000
  const owner=new WeakMap,inputs=new Set
  const validate=(name,count,t)=>{
   const range=host?.arity?.get(name)
@@ -199,6 +199,6 @@ export function evaluate({queries,active,step,inspect,limit,items},host){
  const raw=plain(env.get(active)()),value=raw&&Object.hasOwn(raw,'toJSON')&&!Object.keys(raw).includes('toJSON')?raw.type:raw;if(host)return value;if(typeof value==='function')fail('Function values cannot be previewed')
  const kind=value?.columns&&value.rows?'Table':Array.isArray(value)?'List':value===null?'Null':typeof value==='object'?'Record':typeof value==='boolean'?'Logical':typeof value==='string'?'Text':'Number'
  const result=kind==='Table'?table(value.columns,value.rows):table(['Value'],(Array.isArray(value)?value:[value]).map(x=>[x]))
- if(result.columns.length>500||result.rows.length>100000||result.columns.length*result.rows.length>2000000)fail('Preview exceeds the result budget')
+ if(result.columns.length>500||result.rows.length>1000000||result.columns.length*result.rows.length>20000000)fail('Preview exceeds the result budget')
  return {...meta,...result,kind}
 }

@@ -9,7 +9,7 @@ self.onmessage=({data})=>{
   if(data.operation==='preflight'||payload.inspect){self.postMessage({...reply,result:value});return}
   if(typeof value==='function')throw Error('Function defined. Invoke it from another query to preview a value.')
   const input=table(value),nested=[]
-  if(input.c.length>500||input.r.length>100000||input.r.length*input.c.length>2000000)throw Error('Preview exceeds the result budget')
+  if(input.c.length>500||input.r.length>1000000||input.r.length*input.c.length>20000000)throw Error('Preview exceeds the result budget')
   const {value:result,errors}=settle(input)
   for(const [i,row] of result.r.entries())for(const key of result.c)if(row[key] instanceof Tbl)nested.push([i,key])
   self.postMessage({...reply,result:{grid:result,nested,errors}})

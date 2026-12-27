@@ -103,8 +103,8 @@ function inspectWorkbook(){
 }
 function delimitedParser(delimiter,onRow){
  let field='',row=[],rows=[],quotes=false,afterQuote=false,cr=false,cells=0,present=false
- function push(){if(field.length>4194304)fail('Field exceeds 4 Mi characters');if(++cells>(onRow?50000000:2000000)||row.length>=500)fail('Delimited data exceeds the cell or column limit');row.push(field);field=''}
- function flush(){if(row.length||field||present){present=false;push();if(onRow)onRow(row);else rows.push(row);if(rows.length>100001)fail('Delimited data exceeds 100,000 rows')}row=[]}
+ function push(){if(field.length>4194304)fail('Field exceeds 4 Mi characters');if(++cells>(onRow?50000000:20000000)||row.length>=500)fail('Delimited data exceeds the cell or column limit');row.push(field);field=''}
+ function flush(){if(row.length||field||present){present=false;push();if(onRow)onRow(row);else rows.push(row);if(rows.length>1000001)fail('Delimited data exceeds 1,000,000 rows')}row=[]}
  return {write(chunk){for(const ch of chunk){
   if(field.length>4194304)fail('Field exceeds 4 Mi characters')
   if(cr){cr=false;if(ch==='\n')continue}
@@ -133,7 +133,7 @@ async function sniffDelimited(file){
  return {encoding,delimiter}
 }
 async function readDelimited(file){
- if(file.size>33554432)fail('Delimited file exceeds 32 MiB')
+ if(file.size>134217728)fail('Delimited file exceeds 128 MiB')
  const {encoding,delimiter}=await sniffDelimited(file)
  const reader=file.stream().pipeThrough(new TextDecoderStream(encoding,{fatal:true})).getReader(),parser=delimitedParser(delimiter)
  try{for(;;){const {value,done}=await reader.read();if(done)break;parser.write(value)}const rows=parser.finish();if(encoding.startsWith('windows'))notify(file.name+' read as '+encoding);return rows}finally{await reader.cancel().catch(()=>{})}
@@ -152,7 +152,7 @@ function missingSources(){
  }).join('')
 }
 async function workbookSnapshots(file){
- if(file.size>8388608)fail('Workbook exceeds 8 MiB')
+ if(file.size>33554432)fail('Workbook exceeds 32 MiB')
  const book=XLSX.read(await file.arrayBuffer(),{cellDates:true}),grid=(sheet,range)=>snapDates(XLSX.utils.sheet_to_json(book.Sheets[sheet],{header:1,defval:null,blankrows:true,...range?{range}:{}}))
  const entries=[]
  for(const sheet of book.SheetNames){const rows=grid(sheet);if(rows.length)entries.push({kind:'Sheet',name:sheet,sheet,rows})}
