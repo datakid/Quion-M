@@ -53,7 +53,9 @@ let
   {"research M14-list-sum-empty", "quion", "{List.Sum({}), List.Count({}), List.Max({})}", "{null,0,null}"},
   {"research M15-null-arithmetic", "quion", "let r = {null + 1, null & ""a"", 1 / 0, -1 / 0, 0 / 0} in {r{0}, r{1}, r{2} = #infinity, r{3} = -#infinity, Number.IsNaN(r{4})}", "{null,null,true,true,true}"},
   {"research M16-subtraction-grouping", "quion", "{10 - 3 - 2, 100 / 10 / 5, 2 - 3 + 4}", "{5,2,3}"},
-  {"research M17-equality-chain", "quion", "try 1 = 2 = 3 otherwise ""error""", "false"}
+  {"research M17-equality-chain", "quion", "try 1 = 2 = 3 otherwise ""error""", "false"},
+  {"csv from text", "quion", "Table.ToRows(Csv.Document(""x;""""a;b"""""", [Delimiter="";""]))", "{{""x"",""a;b""}}"},
+  {"records with missing fields", "quion", "Table.ToRows(Table.FromRecords({[a=1],[a=2,b=3]}, null, MissingField.UseNull))", "{{1,null},{2,3}}"}
  },
  show = (v) => try Text.FromBinary(Json.FromValue(v)) otherwise "(cannot display)",
  check = (c) => let got = try Expression.Evaluate(c{2}, #shared), pass = try got[Value] = Expression.Evaluate(c{3}, #shared) otherwise false in [Case = c{0}, Source = c{1}, Pass = pass, Actual = if got[HasError] then got[Error][Message] else show(got[Value])],

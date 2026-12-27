@@ -337,5 +337,17 @@
   "source": "quion",
   "code": "try 1 = 2 = 3 otherwise \"error\"",
   "expected": "false"
+ },
+ {
+  "id": "csv from text",
+  "source": "quion",
+  "code": "Table.ToRows(Csv.Document(\"x;\"\"a;b\"\"\", [Delimiter=\";\"]))",
+  "expected": "{{\"x\",\"a;b\"}}"
+ },
+ {
+  "id": "records with missing fields",
+  "source": "quion",
+  "code": "Table.ToRows(Table.FromRecords({[a=1],[a=2,b=3]}, null, MissingField.UseNull))",
+  "expected": "{{1,null},{2,3}}"
  }
 ]
