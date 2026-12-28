@@ -102,4 +102,4 @@ for(const [code,expected] of [
  ['List.Count(Table.Keys(#table({"a"}, {})))',0]
 ])test(code,()=>assert.equal(run(code),expected))
 test('Expression.Evaluate cannot recurse without end',()=>assert.throws(()=>run('let t = "Expression.Evaluate(t, [t = t, Expression.Evaluate = Expression.Evaluate])" in Expression.Evaluate(t, [t = t, Expression.Evaluate = Expression.Evaluate])'),/nesting|engine limits|Circular|recognized/))
-test('#shared exposes other queries to evaluated text',()=>assert.equal(evaluate({queries:[{name:'main',code:'Expression.Evaluate("other + 1", #shared)'},{name:'other',code:'41'}],active:'main'},globalThis.quionModel.hostFor([])),42))
+test('#shared exposes other queries to evaluated text',()=>assert.equal(evaluate({queries:[{name:'main',code:'Expression.Evaluate("other + 1", #shared)'},{name:'other',code:'41'}],active:'main'},globalThis.quoinModel.hostFor([])),42))
