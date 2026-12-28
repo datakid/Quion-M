@@ -59,6 +59,39 @@ jobs:
           $setup = Get-ChildItem desktop/target/release/bundle/nsis/*.exe | Select-Object -First 1
           Start-Process $setup.FullName -ArgumentList '/S' -Wait
           python tests/windows/run.py
+      - if: runner.os == 'Windows'
+        name: Upgrade from a machine that has both old installers
+        shell: pwsh
+        working-directory: ${{ github.workspace }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          function Folders { "$env:LOCALAPPDATA\Quoin M", "$env:ProgramFiles\Quoin M" }
+          function NewApp { Get-ChildItem (Folders | ForEach-Object { "$_\quoin-m.exe" }) -ErrorAction SilentlyContinue | Select-Object -First 1 }
+          function Check($label) {
+            $exe = NewApp
+            if (-not $exe) { throw "$label`: the new app is missing" }
+            $links = Get-ChildItem "$env:APPDATA\Microsoft\Windows\Start Menu", "$env:ProgramData\Microsoft\Windows\Start Menu" -Recurse -Filter 'Quoin M.lnk' -ErrorAction SilentlyContinue
+            if (-not $links) { throw "$label`: no start menu shortcut" }
+            $process = Start-Process $exe.FullName -PassThru
+            Start-Sleep 10
+            if ($process.HasExited) { throw "$label`: the app exited on start" }
+            Stop-Process -Id $process.Id -Force
+            Write-Host "::notice title=Upgrade::OK $label"
+          }
+          foreach ($folder in Folders) { if (Test-Path "$folder\uninstall.exe") { Start-Process "$folder\uninstall.exe" -ArgumentList '/S' -Wait; Start-Sleep 8 } }
+          gh release download v0.1.0-alpha --repo $env:GITHUB_REPOSITORY --pattern '*setup.exe' --pattern '*.msi' --dir old
+          $oldExe = (Get-ChildItem old/*setup.exe).FullName
+          $oldMsi = (Get-ChildItem old/*.msi).FullName
+          Start-Process $oldExe -ArgumentList '/S' -Wait
+          Start-Process msiexec -ArgumentList '/i', "`"$oldMsi`"", '/qn' -Wait
+          $new = (Get-ChildItem desktop/target/release/bundle/nsis/*.exe | Select-Object -First 1).FullName
+          Start-Process $new -ArgumentList '/S' -Wait
+          Check 'new app installed beside both old ones'
+          Start-Process msiexec -ArgumentList '/x', "`"$oldMsi`"", '/qn' -Wait
+          Check 'after removing the old msi entry'
+          Get-ChildItem "$env:LOCALAPPDATA\Quion M\uninstall.exe", "$env:ProgramFiles\Quion M\uninstall.exe" -ErrorAction SilentlyContinue | ForEach-Object { Start-Process $_.FullName -ArgumentList '/S' -Wait; Start-Sleep 8 }
+          Check 'after removing the old exe entry'
       - if: always() && runner.os == 'Windows'
         uses: actions/upload-artifact@v7
         with:
