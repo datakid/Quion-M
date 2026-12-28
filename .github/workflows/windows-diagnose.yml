@@ -16,7 +16,7 @@ jobs:
       - shell: pwsh
         run: |
           $log = [System.Collections.Generic.List[string]]::new()
-          function Note($text) { $log.Add($text); Write-Host $text }
+          function Note($text) { $line = ($text -replace "[\r\n]+", " ").Trim(); $log.Add($line); Write-Host $line }
           gh release download v0.1.0-alpha --repo $env:GITHUB_REPOSITORY --pattern '*setup.exe' --pattern '*.msi' --dir pkg
           $setup = (Get-ChildItem pkg/*setup.exe).FullName
           $msi = (Get-ChildItem pkg/*.msi).FullName
