@@ -4,3 +4,11 @@
 
 - `Binary.Range` with a count past the end returns the bytes there are; no error.
 - `Guid.From` rejects braces around 32 digits without dashes.
+
+2026-12-28, `check.pq` run by the owner: 56 cases, 52 matched.
+
+- `Binary.Range` with an offset past the end returns empty binary. Changed.
+- `Number.FromText("1,5", "en-US")` returns 15. Changed.
+- `Table.FromRecords` with null columns and `MissingField.UseNull` takes the first record's fields. Changed.
+- `BinaryFormat.List(BinaryFormat.UnsignedInteger16)` on three bytes does not raise at the top level; the value could not be turned into JSON. Not changed.
+- Excel gives `2.0` and `3.0` for `Text.From(Number.Round(2.5))` and `Text.From(Number.Round(2.5, 0, RoundingMode.Up))`. Quoin gives `2` and `3`. Not changed.

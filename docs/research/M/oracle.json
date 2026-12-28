@@ -222,13 +222,7 @@
   "id": "probe range offset past end",
   "source": "quoin",
   "code": "let r = try Binary.ToList(Binary.Range(Binary.FromList({1}),2,1)) in if r[HasError] then \"error\" else r[Value]",
-  "expected": "\"error\""
- },
- {
-  "id": "probe partial last item",
-  "source": "quoin",
-  "code": "let r = try BinaryFormat.List(BinaryFormat.UnsignedInteger16)(#binary({1,2,3})) in if r[HasError] then \"error\" else r[Value]",
-  "expected": "\"error\""
+  "expected": "{}"
  },
  {
   "id": "probe GUID with spaces",
@@ -276,7 +270,7 @@
   "id": "research M07-number-culture-en",
   "source": "quoin",
   "code": "let r = try (Number.FromText(\"1,5\", \"en-US\")) in if r[HasError] then \"error\" else r[Value]",
-  "expected": "\"error\""
+  "expected": "15"
  },
  {
   "id": "research M08-date-month-end",
@@ -348,6 +342,12 @@
   "id": "records with missing fields",
   "source": "quoin",
   "code": "Table.ToRows(Table.FromRecords({[a=1],[a=2,b=3]}, null, MissingField.UseNull))",
-  "expected": "{{1,null},{2,3}}"
+  "expected": "{{1},{2}}"
+ },
+ {
+  "id": "loose digit grouping",
+  "source": "quoin",
+  "code": "Number.FromText(\"1,2,3\", \"en-US\")",
+  "expected": "123"
  }
 ]

@@ -311,7 +311,7 @@ function extended(){
   let v=s.trim()
   if(group&&v.includes(group)){
    const integer=v.split(decimal)[0].replace(/^[+-]/,''),chunks=integer.split(group)
-   valid(chunks.length>1&&/^\d{1,3}$/.test(chunks[0])&&chunks.slice(1).every(c=>/^\d{3}$/.test(c))&&!v.slice(v.indexOf(integer)+integer.length).includes(group),'Invalid number grouping')
+   valid(/^\d+$/.test(chunks[0])&&chunks.every(c=>/^\d*$/.test(c))&&!v.slice(v.indexOf(integer)+integer.length).includes(group),'Invalid number grouping')
    v=v.replaceAll(group,'')
   }
   v=v.replace(decimal,'.')
@@ -497,7 +497,7 @@ function extended(){
   if(missing===2)for(const name of absent)next[name]=null
   return next
  }
- periods['Binary.Range']=nil((data,offset,count)=>{const all=binary(data),size=Math.min(count??Infinity,all.length-offset);valid(Number.isInteger(offset)&&offset>=0&&Number.isInteger(size)&&size>=0,'Binary range out of bounds');return all.slice(offset,offset+size)})
+ periods['Binary.Range']=nil((data,offset,count)=>{const all=binary(data),size=Math.max(0,Math.min(count??Infinity,all.length-offset));valid(Number.isInteger(offset)&&offset>=0&&(count==null||Number.isInteger(count)&&count>=0),'Binary range out of bounds');return all.slice(offset,offset+size)})
  periods['Binary.Split']=(data,size)=>{valid(Number.isInteger(size)&&size>0,'Positive page size required');const all=binary(data);return Array.from({length:Math.ceil(all.length/size)},(_,i)=>all.slice(i*size,(i+1)*size))}
  periods['Binary.ApproximateLength']=nil(data=>binary(data).length)
  periods['Binary.Buffer']=nil(data=>binary(data).slice())
@@ -560,7 +560,7 @@ function extended(){
  const typed=(t,c)=>{if(c?.fields)t.t=rec(c.fields.map(f=>[f.name,f.spec.name]));return t}
  Object.assign(out,{
   'Table.FromRows':(r,c)=>typed(fromRows(shaped(c,r[0]?.length||0),r),c),
-  'Table.FromRecords':(r,c,missing=0)=>{valid([0,1,2].includes(missing),'Invalid MissingField');if(missing===2){const names=c==null?unique(r.flatMap(Object.keys)):shaped(c);r=r.map(x=>Object.fromEntries(names.map(k=>[k,Object.hasOwn(x,k)?x[k]:null])))}return c==null?records(r):typed(records(r).select(shaped(c)),c)},
+  'Table.FromRecords':(r,c,missing=0)=>{valid([0,1,2].includes(missing),'Invalid MissingField');if(missing===2){const names=c==null?Object.keys(r[0]??{}):shaped(c);r=r.map(x=>Object.fromEntries(names.map(k=>[k,Object.hasOwn(x,k)?x[k]:null])))}return c==null?records(r):typed(records(r).select(shaped(c)),c)},
   'Table.FromColumns':(columns,c)=>{const names=shaped(c,columns.length);valid(names.length===columns.length,'Column count mismatch');const height=Math.max(0,...columns.map(x=>x.length));return typed(fromRows(names,Array.from({length:height},(_,i)=>columns.map(x=>x[i]??null))),c)},
   'Table.FromList':(list,split,c,missing=null,extra=null)=>{if(extra!==null&&extra!==0)throw Error('Unsupported extra values option');const rows=list.map(x=>split?split(x):[x]),names=shaped(c,rows.reduce((n,x)=>Math.max(n,x.length),1));return typed(fromRows(names,rows.map(x=>names.map((_,i)=>x[i]??missing))),c)}
  })

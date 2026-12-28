@@ -36,7 +36,7 @@ for(const [code,expected] of [
  ['let t=Table.AddColumn(#table({"A"},{{1},{2}}),"B",each if [A]=1 then error "bad" else 9) in (try t{0}[B] otherwise 0)+t{1}[B]',9],
  ['Table.RowCount(Table.Group(#table({"K"},{{#date(2025,1,1)},{"2025-01-01T00:00:00.000Z"}}),{"K"},{{"N",each Table.RowCount(_)}}))',2],
  ['Table.RowCount(Table.Join(#table({"K"},{{1},{1}}),"K",#table({"V"},{{1},{1}}),"V"))',4],
- ['try Number.FromText("1,2,3","en-US") otherwise 9',9],
+ ['try Number.FromText("1,2,3","en-US") otherwise 9',123],
  ['Excel.CurrentWorkbook(){0}?',null],
  ['Number.Round(2.5)',2],['Number.Round(-3.5)',-4],['Number.RoundDown(-1.23,1)',-1.3],['Number.RoundUp(124,-1)',130],
  ['Number.FromText("1.234,50","de-DE")',1234.5],['Table.RowCount(Table.SelectRows(#table({"a"},{{1},{2}}), each [a]>1))',1],
