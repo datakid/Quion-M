@@ -1,5 +1,5 @@
 {
-  "name": "quion-m-web",
+  "name": "quoin-m-web",
   "private": true,
   "type": "module",
   "scripts": {"test": "node --test tests/*.test.js", "coverage":"node tests/coverage.js", "benchmark":"node --max-old-space-size=4096 tests/benchmark.js"},

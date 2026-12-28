@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import '../m.js'
 import {evaluate} from '../engines/m/index.js'
-const run=code=>evaluate({queries:[{name:'q',code}],active:'q'},globalThis.quionModel.hostFor([]))
+const run=code=>evaluate({queries:[{name:'q',code}],active:'q'},globalThis.quoinModel.hostFor([]))
 const plain=value=>JSON.parse(JSON.stringify(value))
 const errors='Table.AddColumn(#table({"A"},{{1},{2}}),"B",each if [A]=1 then error "bad" else 9)'
 for(const [code,expected] of [
@@ -48,8 +48,8 @@ for(const code of ['Text.Length(5)','Text.Upper(5)','Text.Contains(123,"2")','Te
 const monthly=[{id:'a',path:'C:\\In\\jan.csv',c:['Region','Amount'],r:[['N','1']],headers:true},{id:'b',path:'C:\\In\\feb.csv',c:['Region','Amount'],r:[['S','2']],headers:true},{id:'c',path:'C:\\In\\old\\x.csv',c:['Region','Amount'],r:[['X','9']],headers:true}]
 test('combine files from a mapped folder like Excel generated code',()=>{
  const code='let Source=Folder.Files("C:\\In"), Visible=Table.SelectRows(Source, each [Attributes]?[Hidden]? <> true), TransformFile=(content)=>Table.PromoteHeaders(Csv.Document(content,[Delimiter=",",Encoding=65001]),[PromoteAllScalars=true]), Added=Table.AddColumn(Visible,"Data",each TransformFile([Content])), Kept=Table.SelectColumns(Added,{"Name","Data"}), Out=Table.ExpandTableColumn(Kept,"Data",Table.ColumnNames(TransformFile(Visible{0}[Content]))) in Out'
- const out=evaluate({queries:[{name:'q',code}],active:'q'},globalThis.quionModel.hostFor(monthly))
+ const out=evaluate({queries:[{name:'q',code}],active:'q'},globalThis.quoinModel.hostFor(monthly))
  assert.deepEqual(out.r.map(x=>out.c.map(k=>x[k])),[['feb.csv','S','2'],['jan.csv','N','1']])
- assert.throws(()=>evaluate({queries:[{name:'q',code:'Folder.Files("C:\\Nowhere")'}],active:'q'},globalThis.quionModel.hostFor(monthly)),/Map this folder/)
+ assert.throws(()=>evaluate({queries:[{name:'q',code:'Folder.Files("C:\\Nowhere")'}],active:'q'},globalThis.quoinModel.hostFor(monthly)),/Map this folder/)
 })
 test('Record.TransformFields keeps other fields lazy',()=>assert.equal(run('Record.TransformFields([a=error "unused",b=2],{"b",each _*3})[b]'),6))

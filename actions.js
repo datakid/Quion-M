@@ -49,7 +49,7 @@ function act(a,el){let k=col(),p=id(q.steps[step].k),c=grid.c,f=field(k),v=grid.
  case 'Inspect Workbook Queries':return inspectWorkbook()
  case 'Commands':return commands()
  case 'Cancel Run':return runtime.cancel()
- case 'Theme':document.body.classList.toggle('ink');topbar();try{localStorage.setItem('quion-m-theme',document.body.className)}catch{}return
+ case 'Theme':document.body.classList.toggle('ink');topbar();try{localStorage.setItem('quoin-m-theme',document.body.className)}catch{}return
  case 'Browse Large CSV':return browseLarge()
  case 'Query Inventory':return inventory()
  case 'Source Map':return sourceMap()
@@ -95,7 +95,7 @@ function act(a,el){let k=col(),p=id(q.steps[step].k),c=grid.c,f=field(k),v=grid.
  case 'Keep Range of Rows':return modal(a,input('First row',1,'start','number')+input('Number of rows',10,'n','number'),d=>t(a,'Range',`${count(d.get('start')-1)}, ${count(d.get('n'))}`))
  case 'Remove Duplicates':return t('Removed Duplicates','Distinct',lit(sel))
  case 'Remove Blank Rows':return t('Removed Blank Rows','SelectRows','each List.NonNullCount(List.Select(Record.FieldValues(_), each _ <> "")) > 0')
- case 'Locale':return choose('Locale for dates and numbers',globalThis.quionModel.cultures,culture=>{checkpoint();project.culture=culture;render(true)},project.culture??'en-US')
+ case 'Locale':return choose('Locale for dates and numbers',globalThis.quoinModel.cultures,culture=>{checkpoint();project.culture=culture;render(true)},project.culture??'en-US')
  case 'Remove Errors':return t('Removed Errors','RemoveRowsWithErrors',lit(sel))
  case 'Keep Errors':return t('Kept Errors','SelectRowsWithErrors',lit(sel))
  case 'Replace Errors':return modal(a,input('Replace errors with','','v'),d=>t('Replaced Errors','ReplaceErrorValues',`{${sel.map(x=>`{${str(x)}, ${literal(x,d.get('v')===''?'null':d.get('v'))}}`).join(', ')}}`))
@@ -117,9 +117,9 @@ function act(a,el){let k=col(),p=id(q.steps[step].k),c=grid.c,f=field(k),v=grid.
  case 'Run Checks':return runChecks()
  case 'Diagnose Step':if(runtime.pending)return notify('Wait for preview to finish');return modal(a,`${esc(q.name)} → ${esc(q.steps[step].k)}<p>${elapsed} ms · ${grid.r.length} rows · ${grid.c.length} columns</p><pre>${esc(error||script(ss.slice(0,step+1)))}</pre>`)
  case 'Query Dependencies':return dependencies()
- case 'M Functions':return modal(a,'Built-in functions and constants in this version:<pre>'+Object.keys(lib).concat('Excel.CurrentWorkbook','Excel.Workbook','File.Contents','Csv.Document','Quion.Source').sort().join('\n')+'</pre>')
+ case 'M Functions':return modal(a,'Built-in functions and constants in this version:<pre>'+Object.keys(lib).concat('Excel.CurrentWorkbook','Excel.Workbook','File.Contents','Csv.Document','Quoin.Source').sort().join('\n')+'</pre>')
  case 'Shortcuts':return modal(a,'Ctrl / ⌘ + S · Download project<br>Ctrl / ⌘ + Z · Undo<br>Ctrl / ⌘ + Y · Redo<br>Ctrl / ⌘ + click · Select multiple columns<br>Enter · Apply formula<br>Shift + Enter · New line<br>Right-click queries, steps, headers and cells for more actions.')
- case 'Documentation':return modal(a,'Use New Source to import local data. Select a column, then apply a command. Click a step to preview its output. The formula bar changes that step; Advanced Editor replaces the entire query.<p>Quion runs a subset of M. Use Help → M Functions for supported names. Excel.CurrentWorkbook and Quion.Source read project snapshots. File.Contents matches an already imported filename and never accesses the filesystem. Export uses the final step. Download Project includes source data and scripts.</p><a href="https://learn.microsoft.com/powerquery-m/" rel="noopener" target="_blank">M language reference ↗</a>')
- case 'About Quion':return modal(a,'Quion · Local query editor<br>Independent browser implementation using SheetJS and Lucide. Not the Microsoft Power Query runtime. Your projects stay in this browser unless you export them.')
+ case 'Documentation':return modal(a,'Use New Source to import local data. Select a column, then apply a command. Click a step to preview its output. The formula bar changes that step; Advanced Editor replaces the entire query.<p>Quoin runs a subset of M. Use Help → M Functions for supported names. Excel.CurrentWorkbook and Quoin.Source read project snapshots. File.Contents matches an already imported filename and never accesses the filesystem. Export uses the final step. Download Project includes source data and scripts.</p><a href="https://learn.microsoft.com/powerquery-m/" rel="noopener" target="_blank">M language reference ↗</a>')
+ case 'About Quoin':return modal(a,'Quoin · Local query editor<br>Independent browser implementation using SheetJS and Lucide. Not the Microsoft Power Query runtime. Your projects stay in this browser unless you export them.')
  }
 }

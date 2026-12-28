@@ -67,8 +67,8 @@ def source_zip(page, base):
         page.evaluate("async () => (await import('./source.js')).bundle(() => {})")
     with tempfile.TemporaryDirectory() as tmp:
         zipfile.ZipFile(info.value.path()).extractall(tmp)
-        subprocess.run("node --test tests/*.test.js", shell=True, cwd=pathlib.Path(tmp) / "Quion-M", check=True, stdout=subprocess.DEVNULL)
-        with serve(pathlib.Path(tmp) / "Quion-M") as other:
+        subprocess.run("node --test tests/*.test.js", shell=True, cwd=pathlib.Path(tmp) / "Quoin-M", check=True, stdout=subprocess.DEVNULL)
+        with serve(pathlib.Path(tmp) / "Quoin-M") as other:
             regression(page, other)
             page.goto(f"{other}/index.html")
             page.wait_for_selector("#grid table")

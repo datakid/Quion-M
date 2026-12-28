@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {evaluate} from '../engines/m/index.js'
 import '../m.js'
 
-const value=code=>evaluate({active:'Q',queries:[{name:'Q',code}]},globalThis.quionModel.hostFor([]))
+const value=code=>evaluate({active:'Q',queries:[{name:'Q',code}]},globalThis.quoinModel.hostFor([]))
 
 test('datetime clock windows',()=>{
  assert.equal(value('DateTime.IsInPreviousHour(DateTime.LocalNow() - #duration(0,1,0,0))'),true)

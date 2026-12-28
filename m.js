@@ -159,7 +159,7 @@ function transformList(xs,f){
 const mArity=new Map()
 for(const [lo,hi,names] of [
  [0,0,'Excel.CurrentWorkbook Splitter.SplitByNothing'],
- [1,1,'Logical.FromText Logical.ToText Duration.From Duration.TotalSeconds Duration.TotalMinutes Duration.TotalHours Duration.TotalDays Duration.Days Duration.Hours Duration.Minutes Duration.Seconds DateTimeZone.RemoveZone DateTimeZone.ZoneHours DateTimeZone.ZoneMinutes Value.Metadata Quion.Source File.Contents Json.Document List.Sum List.Product List.Count List.Average List.Distinct List.NonNullCount List.RemoveNulls List.Positions List.Reverse List.IsEmpty List.Single List.Zip List.Combine List.Median List.AllTrue List.AnyTrue Table.RowCount Table.ColumnCount Table.ColumnNames Table.ToRows Table.ToRecords Table.ToColumns Table.Combine Table.Buffer Table.IsEmpty Table.ReverseRows Table.DemoteHeaders Record.FieldNames Record.FieldValues Record.FieldCount Record.Combine Record.ToTable Splitter.SplitTextByAnyDelimiter Combiner.CombineTextByEachDelimiter Text.Length Text.Upper Text.Lower Text.From Text.Clean Text.Reverse Text.Proper Text.ToList Number.Abs Number.Sqrt Number.Sign Number.IsEven Number.IsOdd Number.Log Date.From Date.FromText Date.Day Date.Month Date.Year Date.QuarterOfYear Date.MonthName Date.DayOfWeekName Date.DaysInMonth Date.StartOfMonth Date.EndOfMonth Date.StartOfYear Date.EndOfYear Time.Hour Time.Minute Time.Second Time.From Binary.Length Binary.FromList Binary.ToList Binary.Combine #binary'],
+ [1,1,'Logical.FromText Logical.ToText Duration.From Duration.TotalSeconds Duration.TotalMinutes Duration.TotalHours Duration.TotalDays Duration.Days Duration.Hours Duration.Minutes Duration.Seconds DateTimeZone.RemoveZone DateTimeZone.ZoneHours DateTimeZone.ZoneMinutes Value.Metadata Quoin.Source File.Contents Json.Document List.Sum List.Product List.Count List.Average List.Distinct List.NonNullCount List.RemoveNulls List.Positions List.Reverse List.IsEmpty List.Single List.Zip List.Combine List.Median List.AllTrue List.AnyTrue Table.RowCount Table.ColumnCount Table.ColumnNames Table.ToRows Table.ToRecords Table.ToColumns Table.Combine Table.Buffer Table.IsEmpty Table.ReverseRows Table.DemoteHeaders Record.FieldNames Record.FieldValues Record.FieldCount Record.Combine Record.ToTable Splitter.SplitTextByAnyDelimiter Combiner.CombineTextByEachDelimiter Text.Length Text.Upper Text.Lower Text.From Text.Clean Text.Reverse Text.Proper Text.ToList Number.Abs Number.Sqrt Number.Sign Number.IsEven Number.IsOdd Number.Log Date.From Date.FromText Date.Day Date.Month Date.Year Date.QuarterOfYear Date.MonthName Date.DayOfWeekName Date.DaysInMonth Date.StartOfMonth Date.EndOfMonth Date.StartOfYear Date.EndOfYear Time.Hour Time.Minute Time.Second Time.From Binary.Length Binary.FromList Binary.ToList Binary.Combine #binary'],
  [1,1,'List.Intersect List.Union List.Mode Date.StartOfQuarter Date.EndOfQuarter Date.DayOfYear'],
  [2,2,'Number.IntegerDivide List.Difference List.Split Text.At Text.PositionOfAny Record.RenameFields Record.ReorderFields Table.TransformColumnNames Table.ReplaceErrorValues'],
  [1,2,'List.RemoveFirstN List.RemoveLastN Table.RemoveFirstN Table.RemoveRowsWithErrors Table.SelectRowsWithErrors'],
@@ -232,7 +232,8 @@ function hostFor(sources=[],culture){
  if(culture!=null&&!cultures[culture])throw Error('Unsupported locale: '+culture)
  activeCulture=culture??'en-US'
  const bindings={...lib,...extended()}
- bindings['Quion.Source']=key=>{const s=sources.find(x=>x.id===key);if(!s)throw Object.assign(Error('Missing source: '+key),{hard:true});const t=fromRows(s.c,s.r);t.t=s.types||{};return t}
+ bindings['Quoin.Source']=key=>{const s=sources.find(x=>x.id===key);if(!s)throw Object.assign(Error('Missing source: '+key),{hard:true});const t=fromRows(s.c,s.r);t.t=s.types||{};return t}
+ bindings['Quion.Source']=bindings['Quoin.Source']
  bindings['Excel.CurrentWorkbook']=()=>new Tbl(['Name','Content'],sources.map(s=>({Name:s.id,get Content(){return fromRows(s.c,s.r)}})))
  const handles=new WeakSet
  bindings['File.Contents']=path=>{if(typeof path!=='string'||!path)fail('Expected a nonempty file path');const list=sources.filter(x=>x.path===path);if(!list.length)throw Object.assign(Error('Map this path in Sources: '+path),{hard:true});handles.add(list);return list}
@@ -283,7 +284,7 @@ function hostFor(sources=[],culture){
  }
  return {bindings,arity:mArity,Tbl,eq,index(a,i,optional){const rows=a instanceof Tbl?a.r:a;if(!Array.isArray(rows))fail('Table or list required');if(i&&typeof i==='object'){const hits=rows.filter(x=>Object.keys(i).every(k=>eq(x[k],i[k])));return optional&&!hits.length?null:hits.length===1?hits[0]:fail('Expected one matching row; found '+hits.length)}if(!Number.isInteger(i)||i<0||i>=rows.length)fail('Index out of bounds');return rows[i]}}
 }
-globalThis.quionModel={hostFor,table,Tbl,settle,cultures:Object.keys(cultures)}
+globalThis.quoinModel={hostFor,table,Tbl,settle,cultures:Object.keys(cultures)}
 function extended(){
  const valid=(ok,msg)=>{if(!ok)fail(msg)}
  const stamp=(kind,parts)=>Object.freeze({$kind:kind,...parts})

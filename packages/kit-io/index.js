@@ -7,7 +7,7 @@ export function pack(project){
  validate(project)
  const files=new Map
  const queries=project.queries.map(({code,data,...q})=>{const path='queries/'+q.id+(data?'.json':'.m');files.set(path,data?JSON.stringify(data):code);return {...q,path}})
- files.set('manifest.json',JSON.stringify({...project,queries,format:'quion-preview',app:'m',schemaVersion:1,engineVersion:'0.1'},null,2))
+ files.set('manifest.json',JSON.stringify({...project,queries,format:'quoin-preview',app:'m',schemaVersion:1,engineVersion:'0.1'},null,2))
  return zipFiles(files)
 }
 export function zipFiles(files,limit=cap){
@@ -17,7 +17,7 @@ export function zipFiles(files,limit=cap){
 }
 export async function entries(file){
  requireValid(file.size<=cap,'File exceeds 8 MiB');const b=new Uint8Array(await file.arrayBuffer()),v=new DataView(b.buffer),short=i=>v.getUint16(i,true),long=i=>v.getUint32(i,true),end=b.length-22
- requireValid(end>0&&long(end)===0x06054b50,'Only Quion M preview archives can be opened here')
+ requireValid(end>0&&long(end)===0x06054b50,'Only Quoin M preview archives can be opened here')
  const files=new Map;let p=0,d=long(end+16)
  requireValid(long(end+4)===0&&short(end+8)===short(end+10)&&short(end+20)===0&&d+long(end+12)===end)
  for(let i=0;i<short(end+10);i++){
@@ -31,7 +31,7 @@ export async function entries(file){
 }
 export async function unpack(file){
  const files=await entries(file)
- const m=JSON.parse(files.get('manifest.json'));requireValid(m.format==='quion-preview'&&m.schemaVersion===1&&m.app==='m'&&m.engineVersion==='0.1'&&m.queries.length+1===files.size)
+ const m=JSON.parse(files.get('manifest.json'));requireValid(m.format==='quoin-preview'&&m.schemaVersion===1&&m.app==='m'&&m.engineVersion==='0.1'&&m.queries.length+1===files.size)
  m.queries=m.queries.map(({path,...q})=>{requireValid(files.has(path)&&['.m','.json'].some(ext=>path==='queries/'+q.id+ext));return path.endsWith('.m')?{...q,code:files.get(path)}:{...q,data:JSON.parse(files.get(path))}})
  validate(m);return m
 }

@@ -1,4 +1,4 @@
-# Quion · planning handoff
+# Quoin · planning handoff
 
 Draft for review. This is not Fable's original ZIP and does not contain three implemented apps. In the project preview, `index.html` opens the local document library; `#TRACE.md` opens the register, with equivalent hashes for each listed document. Download all produces a planning ZIP of Markdown, source text and observed GitHub tree inventories, not a runnable website. Read extracted Markdown with relative paths intact. No backend, telemetry, uploads, database or persistent settings. No public deployment or URL. Local reader uses Marked, fflate, Bricolage Grotesque and IBM Plex (licences in lib and fonts).
 

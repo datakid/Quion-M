@@ -2,7 +2,7 @@ import '../m.js'
 import {evaluate,parse,references} from '../engines/m/index.js'
 import {readFile,writeFile} from 'node:fs/promises'
 import {isDeepStrictEqual} from 'node:util'
-const {hostFor,table}=globalThis.quionModel
+const {hostFor,table}=globalThis.quoinModel
 const cases=process.argv[2]?JSON.parse(await readFile(process.argv[2],'utf8')):[]
 if(!Array.isArray(cases))throw Error('Expected an array of cases')
 const bindings=hostFor([]).bindings,inventory=new Set([...Object.keys(bindings),'Value.Metadata','Value.ReplaceMetadata']),counts=new Map,results=[]

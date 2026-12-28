@@ -839,7 +839,7 @@
   "nullBlankErrorRules": "not in source; needs native capture",
   "contextEffects": "not in source",
   "culture": "not in source",
-  "sideEffects": "data source access; unsupported in Quion web",
+  "sideEffects": "data source access; unsupported in Quoin web",
   "unsupportedConditions": "no network or connectors (M boundary)",
   "citationIds": [
    "MSFT-vscode-powerquery-standard-enUs.json"
@@ -883,7 +883,7 @@
   "nullBlankErrorRules": "not in source; needs native capture",
   "contextEffects": "not in source",
   "culture": "not in source",
-  "sideEffects": "data source access; unsupported in Quion web",
+  "sideEffects": "data source access; unsupported in Quoin web",
   "unsupportedConditions": "no network or connectors (M boundary)",
   "citationIds": [
    "MSFT-vscode-powerquery-standard-enUs.json"
@@ -932,7 +932,7 @@
   "nullBlankErrorRules": "not in source; needs native capture",
   "contextEffects": "not in source",
   "culture": "not in source",
-  "sideEffects": "data source access; unsupported in Quion web",
+  "sideEffects": "data source access; unsupported in Quoin web",
   "unsupportedConditions": "no network or connectors (M boundary)",
   "citationIds": [
    "MSFT-vscode-powerquery-standard-enUs.json"
@@ -966,7 +966,7 @@
   "nullBlankErrorRules": "not in source; needs native capture",
   "contextEffects": "not in source",
   "culture": "not in source",
-  "sideEffects": "data source access; unsupported in Quion web",
+  "sideEffects": "data source access; unsupported in Quoin web",
   "unsupportedConditions": "no network or connectors (M boundary)",
   "citationIds": [
    "MSFT-vscode-powerquery-standard-enUs.json"
@@ -1010,7 +1010,7 @@
   "nullBlankErrorRules": "not in source; needs native capture",
   "contextEffects": "not in source",
   "culture": "not in source",
-  "sideEffects": "data source access; unsupported in Quion web",
+  "sideEffects": "data source access; unsupported in Quoin web",
   "unsupportedConditions": "no network or connectors (M boundary)",
   "citationIds": [
    "MSFT-vscode-powerquery-standard-enUs.json"
@@ -1049,7 +1049,7 @@
   "nullBlankErrorRules": "not in source; needs native capture",
   "contextEffects": "not in source",
   "culture": "not in source",
-  "sideEffects": "data source access; unsupported in Quion web",
+  "sideEffects": "data source access; unsupported in Quoin web",
   "unsupportedConditions": "no network or connectors (M boundary)",
   "citationIds": [
    "MSFT-vscode-powerquery-standard-enUs.json"
@@ -1231,7 +1231,7 @@
   "nullBlankErrorRules": "not in source; needs native capture",
   "contextEffects": "not in source",
   "culture": "not in source",
-  "sideEffects": "data source access; unsupported in Quion web",
+  "sideEffects": "data source access; unsupported in Quoin web",
   "unsupportedConditions": "no network or connectors (M boundary)",
   "citationIds": [
    "MSFT-vscode-powerquery-standard-enUs.json"
@@ -1270,7 +1270,7 @@
   "nullBlankErrorRules": "not in source; needs native capture",
   "contextEffects": "not in source",
   "culture": "not in source",
-  "sideEffects": "data source access; unsupported in Quion web",
+  "sideEffects": "data source access; unsupported in Quoin web",
   "unsupportedConditions": "no network or connectors (M boundary)",
   "citationIds": [
    "MSFT-vscode-powerquery-standard-enUs.json"
@@ -1309,7 +1309,7 @@
   "nullBlankErrorRules": "not in source; needs native capture",
   "contextEffects": "not in source",
   "culture": "not in source",
-  "sideEffects": "data source access; unsupported in Quion web",
+  "sideEffects": "data source access; unsupported in Quoin web",
   "unsupportedConditions": "no network or connectors (M boundary)",
   "citationIds": [
    "MSFT-vscode-powerquery-standard-enUs.json"
@@ -1348,7 +1348,7 @@
   "nullBlankErrorRules": "not in source; needs native capture",
   "contextEffects": "not in source",
   "culture": "not in source",
-  "sideEffects": "data source access; unsupported in Quion web",
+  "sideEffects": "data source access; unsupported in Quoin web",
   "unsupportedConditions": "no network or connectors (M boundary)",
   "citationIds": [
    "MSFT-vscode-powerquery-standard-enUs.json"
@@ -1387,7 +1387,7 @@
   "nullBlankErrorRules": "not in source; needs native capture",
   "contextEffects": "not in source",
   "culture": "not in source",
-  "sideEffects": "data source access; unsupported in Quion web",
+  "sideEffects": "data source access; unsupported in Quoin web",
   "unsupportedConditions": "no network or connectors (M boundary)",
   "citationIds": [
    "MSFT-vscode-powerquery-standard-enUs.json"
@@ -3286,7 +3286,7 @@
   "nullBlankErrorRules": "not in source; needs native capture",
   "contextEffects": "not in source",
   "culture": "not in source",
-  "sideEffects": "data source access; unsupported in Quion web",
+  "sideEffects": "data source access; unsupported in Quoin web",
   "unsupportedConditions": "no network or connectors (M boundary)",
   "citationIds": [
    "MSFT-vscode-powerquery-standard-enUs.json"
@@ -4812,7 +4812,7 @@
   "nullBlankErrorRules": "not in source; needs native capture",
   "contextEffects": "not in source",
   "culture": "not in source",
-  "sideEffects": "data source access; unsupported in Quion web",
+  "sideEffects": "data source access; unsupported in Quoin web",
   "unsupportedConditions": "no network or connectors (M boundary)",
   "citationIds": [
    "MSFT-vscode-powerquery-standard-enUs.json"
@@ -9309,7 +9309,7 @@
   "nullBlankErrorRules": "not in source; needs native capture",
   "contextEffects": "not in source",
   "culture": "not in source",
-  "sideEffects": "data source access; unsupported in Quion web",
+  "sideEffects": "data source access; unsupported in Quoin web",
   "unsupportedConditions": "no network or connectors (M boundary)",
   "citationIds": [
    "MSFT-vscode-powerquery-standard-enUs.json"
@@ -9453,7 +9453,7 @@
   "nullBlankErrorRules": "not in source; needs native capture",
   "contextEffects": "not in source",
   "culture": "not in source",
-  "sideEffects": "data source access; unsupported in Quion web",
+  "sideEffects": "data source access; unsupported in Quoin web",
   "unsupportedConditions": "no network or connectors (M boundary)",
   "citationIds": [
    "MSFT-vscode-powerquery-standard-enUs.json"
@@ -9699,7 +9699,7 @@
   "nullBlankErrorRules": "not in source; needs native capture",
   "contextEffects": "not in source",
   "culture": "not in source",
-  "sideEffects": "data source access; unsupported in Quion web",
+  "sideEffects": "data source access; unsupported in Quoin web",
   "unsupportedConditions": "no network or connectors (M boundary)",
   "citationIds": [
    "MSFT-vscode-powerquery-standard-enUs.json"
@@ -9738,7 +9738,7 @@
   "nullBlankErrorRules": "not in source; needs native capture",
   "contextEffects": "not in source",
   "culture": "not in source",
-  "sideEffects": "data source access; unsupported in Quion web",
+  "sideEffects": "data source access; unsupported in Quoin web",
   "unsupportedConditions": "no network or connectors (M boundary)",
   "citationIds": [
    "MSFT-vscode-powerquery-standard-enUs.json"
@@ -9777,7 +9777,7 @@
   "nullBlankErrorRules": "not in source; needs native capture",
   "contextEffects": "not in source",
   "culture": "not in source",
-  "sideEffects": "data source access; unsupported in Quion web",
+  "sideEffects": "data source access; unsupported in Quoin web",
   "unsupportedConditions": "no network or connectors (M boundary)",
   "citationIds": [
    "MSFT-vscode-powerquery-standard-enUs.json"
@@ -10308,7 +10308,7 @@
   "nullBlankErrorRules": "not in source; needs native capture",
   "contextEffects": "not in source",
   "culture": "not in source",
-  "sideEffects": "data source access; unsupported in Quion web",
+  "sideEffects": "data source access; unsupported in Quoin web",
   "unsupportedConditions": "no network or connectors (M boundary)",
   "citationIds": [
    "MSFT-vscode-powerquery-standard-enUs.json"
@@ -10508,7 +10508,7 @@
   "nullBlankErrorRules": "not in source; needs native capture",
   "contextEffects": "not in source",
   "culture": "not in source",
-  "sideEffects": "data source access; unsupported in Quion web",
+  "sideEffects": "data source access; unsupported in Quoin web",
   "unsupportedConditions": "no network or connectors (M boundary)",
   "citationIds": [
    "MSFT-vscode-powerquery-standard-enUs.json"
@@ -10540,7 +10540,7 @@
   "nullBlankErrorRules": "not in source; needs native capture",
   "contextEffects": "not in source",
   "culture": "not in source",
-  "sideEffects": "data source access; unsupported in Quion web",
+  "sideEffects": "data source access; unsupported in Quoin web",
   "unsupportedConditions": "no network or connectors (M boundary)",
   "citationIds": [
    "MSFT-vscode-powerquery-standard-enUs.json"
@@ -10577,7 +10577,7 @@
   "nullBlankErrorRules": "not in source; needs native capture",
   "contextEffects": "not in source",
   "culture": "not in source",
-  "sideEffects": "data source access; unsupported in Quion web",
+  "sideEffects": "data source access; unsupported in Quoin web",
   "unsupportedConditions": "no network or connectors (M boundary)",
   "citationIds": [
    "MSFT-vscode-powerquery-standard-enUs.json"
@@ -10609,7 +10609,7 @@
   "nullBlankErrorRules": "not in source; needs native capture",
   "contextEffects": "not in source",
   "culture": "not in source",
-  "sideEffects": "data source access; unsupported in Quion web",
+  "sideEffects": "data source access; unsupported in Quoin web",
   "unsupportedConditions": "no network or connectors (M boundary)",
   "citationIds": [
    "MSFT-vscode-powerquery-standard-enUs.json"
@@ -10641,7 +10641,7 @@
   "nullBlankErrorRules": "not in source; needs native capture",
   "contextEffects": "not in source",
   "culture": "not in source",
-  "sideEffects": "data source access; unsupported in Quion web",
+  "sideEffects": "data source access; unsupported in Quoin web",
   "unsupportedConditions": "no network or connectors (M boundary)",
   "citationIds": [
    "MSFT-vscode-powerquery-standard-enUs.json"
@@ -10881,7 +10881,7 @@
   "nullBlankErrorRules": "not in source; needs native capture",
   "contextEffects": "not in source",
   "culture": "not in source",
-  "sideEffects": "data source access; unsupported in Quion web",
+  "sideEffects": "data source access; unsupported in Quoin web",
   "unsupportedConditions": "no network or connectors (M boundary)",
   "citationIds": [
    "MSFT-vscode-powerquery-standard-enUs.json"
@@ -15280,7 +15280,7 @@
   "nullBlankErrorRules": "not in source; needs native capture",
   "contextEffects": "not in source",
   "culture": "not in source",
-  "sideEffects": "data source access; unsupported in Quion web",
+  "sideEffects": "data source access; unsupported in Quoin web",
   "unsupportedConditions": "no network or connectors (M boundary)",
   "citationIds": [
    "MSFT-vscode-powerquery-standard-enUs.json"
@@ -15454,7 +15454,7 @@
   "nullBlankErrorRules": "not in source; needs native capture",
   "contextEffects": "not in source",
   "culture": "not in source",
-  "sideEffects": "data source access; unsupported in Quion web",
+  "sideEffects": "data source access; unsupported in Quoin web",
   "unsupportedConditions": "no network or connectors (M boundary)",
   "citationIds": [
    "MSFT-vscode-powerquery-standard-enUs.json"
@@ -17220,7 +17220,7 @@
   "nullBlankErrorRules": "not in source; needs native capture",
   "contextEffects": "not in source",
   "culture": "not in source",
-  "sideEffects": "data source access; unsupported in Quion web",
+  "sideEffects": "data source access; unsupported in Quoin web",
   "unsupportedConditions": "no network or connectors (M boundary)",
   "citationIds": [
    "MSFT-vscode-powerquery-standard-enUs.json"
@@ -17493,7 +17493,7 @@
   "nullBlankErrorRules": "not in source; needs native capture",
   "contextEffects": "not in source",
   "culture": "not in source",
-  "sideEffects": "data source access; unsupported in Quion web",
+  "sideEffects": "data source access; unsupported in Quoin web",
   "unsupportedConditions": "no network or connectors (M boundary)",
   "citationIds": [
    "MSFT-vscode-powerquery-standard-enUs.json"
@@ -17525,7 +17525,7 @@
   "nullBlankErrorRules": "not in source; needs native capture",
   "contextEffects": "not in source",
   "culture": "not in source",
-  "sideEffects": "data source access; unsupported in Quion web",
+  "sideEffects": "data source access; unsupported in Quoin web",
   "unsupportedConditions": "no network or connectors (M boundary)",
   "citationIds": [
    "MSFT-vscode-powerquery-standard-enUs.json"
@@ -17569,7 +17569,7 @@
   "nullBlankErrorRules": "not in source; needs native capture",
   "contextEffects": "not in source",
   "culture": "not in source",
-  "sideEffects": "data source access; unsupported in Quion web",
+  "sideEffects": "data source access; unsupported in Quoin web",
   "unsupportedConditions": "no network or connectors (M boundary)",
   "citationIds": [
    "MSFT-vscode-powerquery-standard-enUs.json"
@@ -17634,7 +17634,7 @@
   "nullBlankErrorRules": "not in source; needs native capture",
   "contextEffects": "not in source",
   "culture": "not in source",
-  "sideEffects": "data source access; unsupported in Quion web",
+  "sideEffects": "data source access; unsupported in Quoin web",
   "unsupportedConditions": "no network or connectors (M boundary)",
   "citationIds": [
    "MSFT-vscode-powerquery-standard-enUs.json"
@@ -17678,7 +17678,7 @@
   "nullBlankErrorRules": "not in source; needs native capture",
   "contextEffects": "not in source",
   "culture": "not in source",
-  "sideEffects": "data source access; unsupported in Quion web",
+  "sideEffects": "data source access; unsupported in Quoin web",
   "unsupportedConditions": "no network or connectors (M boundary)",
   "citationIds": [
    "MSFT-vscode-powerquery-standard-enUs.json"
@@ -17717,7 +17717,7 @@
   "nullBlankErrorRules": "not in source; needs native capture",
   "contextEffects": "not in source",
   "culture": "not in source",
-  "sideEffects": "data source access; unsupported in Quion web",
+  "sideEffects": "data source access; unsupported in Quoin web",
   "unsupportedConditions": "no network or connectors (M boundary)",
   "citationIds": [
    "MSFT-vscode-powerquery-standard-enUs.json"
@@ -18170,7 +18170,7 @@
   "nullBlankErrorRules": "not in source; needs native capture",
   "contextEffects": "not in source",
   "culture": "not in source",
-  "sideEffects": "data source access; unsupported in Quion web",
+  "sideEffects": "data source access; unsupported in Quoin web",
   "unsupportedConditions": "no network or connectors (M boundary)",
   "citationIds": [
    "MSFT-vscode-powerquery-standard-enUs.json"
@@ -19636,7 +19636,7 @@
   "nullBlankErrorRules": "not in source; needs native capture",
   "contextEffects": "not in source",
   "culture": "not in source",
-  "sideEffects": "data source access; unsupported in Quion web",
+  "sideEffects": "data source access; unsupported in Quoin web",
   "unsupportedConditions": "no network or connectors (M boundary)",
   "citationIds": [
    "MSFT-vscode-powerquery-standard-enUs.json"
@@ -19676,7 +19676,7 @@
   "nullBlankErrorRules": "not in source; needs native capture",
   "contextEffects": "not in source",
   "culture": "not in source",
-  "sideEffects": "data source access; unsupported in Quion web",
+  "sideEffects": "data source access; unsupported in Quoin web",
   "unsupportedConditions": "no network or connectors (M boundary)",
   "citationIds": [
    "MSFT-vscode-powerquery-standard-enUs.json"
@@ -19731,7 +19731,7 @@
   "nullBlankErrorRules": "not in source; needs native capture",
   "contextEffects": "not in source",
   "culture": "not in source",
-  "sideEffects": "data source access; unsupported in Quion web",
+  "sideEffects": "data source access; unsupported in Quoin web",
   "unsupportedConditions": "no network or connectors (M boundary)",
   "citationIds": [
    "MSFT-vscode-powerquery-standard-enUs.json"
@@ -19874,7 +19874,7 @@
   "nullBlankErrorRules": "not in source; needs native capture",
   "contextEffects": "not in source",
   "culture": "not in source",
-  "sideEffects": "data source access; unsupported in Quion web",
+  "sideEffects": "data source access; unsupported in Quoin web",
   "unsupportedConditions": "no network or connectors (M boundary)",
   "citationIds": [
    "MSFT-vscode-powerquery-standard-enUs.json"
@@ -20225,7 +20225,7 @@
   "nullBlankErrorRules": "not in source; needs native capture",
   "contextEffects": "not in source",
   "culture": "not in source",
-  "sideEffects": "data source access; unsupported in Quion web",
+  "sideEffects": "data source access; unsupported in Quoin web",
   "unsupportedConditions": "no network or connectors (M boundary)",
   "citationIds": [
    "MSFT-vscode-powerquery-standard-enUs.json"
@@ -20264,7 +20264,7 @@
   "nullBlankErrorRules": "not in source; needs native capture",
   "contextEffects": "not in source",
   "culture": "not in source",
-  "sideEffects": "data source access; unsupported in Quion web",
+  "sideEffects": "data source access; unsupported in Quoin web",
   "unsupportedConditions": "no network or connectors (M boundary)",
   "citationIds": [
    "MSFT-vscode-powerquery-standard-enUs.json"
@@ -20303,7 +20303,7 @@
   "nullBlankErrorRules": "not in source; needs native capture",
   "contextEffects": "not in source",
   "culture": "not in source",
-  "sideEffects": "data source access; unsupported in Quion web",
+  "sideEffects": "data source access; unsupported in Quoin web",
   "unsupportedConditions": "no network or connectors (M boundary)",
   "citationIds": [
    "MSFT-vscode-powerquery-standard-enUs.json"
@@ -20400,7 +20400,7 @@
   "nullBlankErrorRules": "not in source; needs native capture",
   "contextEffects": "not in source",
   "culture": "not in source",
-  "sideEffects": "data source access; unsupported in Quion web",
+  "sideEffects": "data source access; unsupported in Quoin web",
   "unsupportedConditions": "no network or connectors (M boundary)",
   "citationIds": [
    "MSFT-vscode-powerquery-standard-enUs.json"
@@ -20832,7 +20832,7 @@
   "nullBlankErrorRules": "not in source; needs native capture",
   "contextEffects": "not in source",
   "culture": "not in source",
-  "sideEffects": "data source access; unsupported in Quion web",
+  "sideEffects": "data source access; unsupported in Quoin web",
   "unsupportedConditions": "no network or connectors (M boundary)",
   "citationIds": [
    "MSFT-vscode-powerquery-standard-enUs.json"
@@ -20871,7 +20871,7 @@
   "nullBlankErrorRules": "not in source; needs native capture",
   "contextEffects": "not in source",
   "culture": "not in source",
-  "sideEffects": "data source access; unsupported in Quion web",
+  "sideEffects": "data source access; unsupported in Quoin web",
   "unsupportedConditions": "no network or connectors (M boundary)",
   "citationIds": [
    "MSFT-vscode-powerquery-standard-enUs.json"
@@ -20984,7 +20984,7 @@
   "nullBlankErrorRules": "not in source; needs native capture",
   "contextEffects": "not in source",
   "culture": "not in source",
-  "sideEffects": "data source access; unsupported in Quion web",
+  "sideEffects": "data source access; unsupported in Quoin web",
   "unsupportedConditions": "no network or connectors (M boundary)",
   "citationIds": [
    "MSFT-vscode-powerquery-standard-enUs.json"
@@ -25973,7 +25973,7 @@
   "nullBlankErrorRules": "not in source; needs native capture",
   "contextEffects": "not in source",
   "culture": "not in source",
-  "sideEffects": "data source access; unsupported in Quion web",
+  "sideEffects": "data source access; unsupported in Quoin web",
   "unsupportedConditions": "no network or connectors (M boundary)",
   "citationIds": [
    "MSFT-vscode-powerquery-standard-enUs.json"
@@ -30580,7 +30580,7 @@
   "nullBlankErrorRules": "not in source; needs native capture",
   "contextEffects": "not in source",
   "culture": "not in source",
-  "sideEffects": "data source access; unsupported in Quion web",
+  "sideEffects": "data source access; unsupported in Quoin web",
   "unsupportedConditions": "no network or connectors (M boundary)",
   "citationIds": [
    "MSFT-vscode-powerquery-standard-enUs.json"
@@ -30619,7 +30619,7 @@
   "nullBlankErrorRules": "not in source; needs native capture",
   "contextEffects": "not in source",
   "culture": "not in source",
-  "sideEffects": "data source access; unsupported in Quion web",
+  "sideEffects": "data source access; unsupported in Quoin web",
   "unsupportedConditions": "no network or connectors (M boundary)",
   "citationIds": [
    "MSFT-vscode-powerquery-standard-enUs.json"
@@ -30658,7 +30658,7 @@
   "nullBlankErrorRules": "not in source; needs native capture",
   "contextEffects": "not in source",
   "culture": "not in source",
-  "sideEffects": "data source access; unsupported in Quion web",
+  "sideEffects": "data source access; unsupported in Quoin web",
   "unsupportedConditions": "no network or connectors (M boundary)",
   "citationIds": [
    "MSFT-vscode-powerquery-standard-enUs.json"
@@ -30734,7 +30734,7 @@
   "nullBlankErrorRules": "not in source; needs native capture",
   "contextEffects": "not in source",
   "culture": "not in source",
-  "sideEffects": "data source access; unsupported in Quion web",
+  "sideEffects": "data source access; unsupported in Quoin web",
   "unsupportedConditions": "no network or connectors (M boundary)",
   "citationIds": [
    "MSFT-vscode-powerquery-standard-enUs.json"

@@ -92,7 +92,7 @@
       if (!start) return
       const file = await load(start)
       const lower = start.name.toLowerCase()
-      if (lower.endsWith('.quion')) feed(() => window.pick('Open Project'), file)
+      if (/\.qu(oin|ion)$/.test(lower)) feed(() => window.pick('Open Project'), file)
       else if (lower.endsWith('.pq') || lower.endsWith('.m')) feed(() => window.pick('Import M'), file)
       else feed(() => window.act('Inspect Workbook Queries'), file)
     } catch (error) {

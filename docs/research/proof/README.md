@@ -17,8 +17,8 @@ Each file is one expression. Paste into a blank query in the Advanced Editor and
 ## DAX cases (`dax/`, 15 files)
 Run each in the DAX query view, capture column names, types and rows. D10, D11 and D14 may return errors: capture the error text exactly. D14 settles the NOT precedence conflict between two Microsoft pages; D12 uses START AT; D13 checks forward references in DEFINE. Record whether row order was guaranteed by an ORDER BY.
 
-## VBA cases (`vba/QuionPure.bas`, 34 functions)
-Import the module into a new .xlsm, run `RunAll`, then copy the QuionResults sheet. Set Option Compare as shipped (none). The module writes TypeName, the value as text, Err.Number and Err.Description per case.
+## VBA cases (`vba/QuoinPure.bas`, 34 functions)
+Import the module into a new .xlsm, run `RunAll`, then copy the QuoinResults sheet. Set Option Compare as shipped (none). The module writes TypeName, the value as text, Err.Number and Err.Description per case.
 
 ## Recording
 One result file per case following `result-schema.json`: typed values, never screenshots or CSV alone; M null, DAX BLANK, VBA Empty and Null, and empty text are distinct. Fill `RESULTS-template.csv` with product, build, compatibility, OS, locale, date system and time zone. Record failures as well as successes, and do not edit a result to make it pass.

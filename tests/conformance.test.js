@@ -4,7 +4,7 @@ import '../m.js'
 import {evaluate} from '../engines/m/index.js'
 const table='#table({"a","b"},{{2,"x"},{1,"y"},{null,"z"}})'
 const other='#table({"a","b"},{{2,"x"},{1,"y"},{2,"z"}})'
-const run=code=>evaluate({queries:[{name:'q',code}],active:'q'},globalThis.quionModel.hostFor([]))
+const run=code=>evaluate({queries:[{name:'q',code}],active:'q'},globalThis.quoinModel.hostFor([]))
 const pad=n=>String(n)
 const show=v=>{if(typeof v==='number'&&!Number.isFinite(v))return String(v);if(v?.r&&v?.c)return JSON.stringify([v.c,...v.r.map(x=>v.c.map(k=>x[k]??null))]);if(v instanceof Date)return 'D:'+[v.getFullYear(),v.getMonth()+1,v.getDate(),v.getHours(),v.getMinutes()].map(pad).join('-');return JSON.stringify(v)}
 const cases=String.raw`1/0|Infinity

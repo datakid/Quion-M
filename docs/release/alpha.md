@@ -1,4 +1,4 @@
-First alpha of Quion M, a Power Query M workbench. Expect bugs; keep a copy of your data.
+First alpha of Quoin M, a Power Query M workbench. Expect bugs; keep a copy of your data.
 
 **Install:** Windows `…x64-setup.exe` (or `.msi`), macOS `.dmg` (added once its build finishes), Linux `.AppImage`, `.deb` or `.rpm`. The installers are unsigned: on Windows choose "More info", then "Run anyway".
 

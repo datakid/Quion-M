@@ -6,7 +6,7 @@ import {format} from '../engines/m/format.js'
 import '../m.js'
 
 const codes=JSON.parse(fs.readFileSync(new URL('../docs/research/M/oracle.json',import.meta.url),'utf8')).map(c=>c.code)
-const run=code=>{try{return JSON.stringify(evaluate({active:'Q',queries:[{name:'Q',code}]},globalThis.quionModel.hostFor([])))}catch(e){return e.message.replace(/\d+/g,'#')}}
+const run=code=>{try{return JSON.stringify(evaluate({active:'Q',queries:[{name:'Q',code}]},globalThis.quoinModel.hostFor([])))}catch(e){return e.message.replace(/\d+/g,'#')}}
 const clean=e=>!/TypeError|RangeError|ReferenceError/.test(e.name)&&!/is not a function|Cannot read|call stack/.test(e.message)
 
 test('formatting keeps the result and is stable',()=>{
@@ -22,6 +22,6 @@ test('broken input gives a normal error',()=>{
   try{parse(code.slice(0,i))}catch(e){assert.ok(clean(e),code.slice(0,i)+' -> '+e.message)}
  }
  for(const code of ['('.repeat(20000),'-'.repeat(50000)+'1','let f = (n) => @f(n+1) in f(0)']){
-  try{evaluate({active:'Q',queries:[{name:'Q',code}]},globalThis.quionModel.hostFor([]))}catch(e){assert.ok(clean(e),e.message)}
+  try{evaluate({active:'Q',queries:[{name:'Q',code}]},globalThis.quoinModel.hostFor([]))}catch(e){assert.ok(clean(e),e.message)}
  }
 })

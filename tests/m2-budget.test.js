@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {evaluate} from '../engines/m/index.js'
 import '../m.js'
 
-const value=code=>evaluate({active:'Q',queries:[{name:'Q',code}]},globalThis.quionModel.hostFor([]))
+const value=code=>evaluate({active:'Q',queries:[{name:'Q',code}]},globalThis.quoinModel.hostFor([]))
 
 test('ordinary repeated lists stay inside the item budget',()=>{
  assert.equal(value('List.Count(List.Accumulate({1..3000}, {}, (s,x) => s & {x}))'),3000)

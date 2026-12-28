@@ -6,7 +6,7 @@ const sources=[
  {id:'csv',path:'C:\\Data\\sales.csv',c:['Region','Name','Amount','When'],r:[['North','ann lee','10','2024-03-01'],['South','bo di','5','2025-01-15'],['North','cy','7','2024-07-09']]},
  {id:'Sheet1',sheet:'Sheet1',path:'C:\\Data\\book.xlsx',c:['Region','Amount'],r:[['North',10],['South',5]]},
  {id:'Table1',c:['Region','Amount'],r:[['North',10],['South',5]]}]
-const run=code=>evaluate({queries:[{name:'q',code}],active:'q'},globalThis.quionModel.hostFor(sources))
+const run=code=>evaluate({queries:[{name:'q',code}],active:'q'},globalThis.quoinModel.hostFor(sources))
 const head='Csv=Table.PromoteHeaders(Csv.Document(File.Contents("C:\\Data\\sales.csv"),[Delimiter=",", Columns=4, Encoding=65001, QuoteStyle=QuoteStyle.None]), [PromoteAllScalars=true]), T=Table.TransformColumnTypes(Csv,{{"Region", type text}, {"Name", type text}, {"Amount", Int64.Type}, {"When", type date}})'
 const cases={
  csv:`T`,

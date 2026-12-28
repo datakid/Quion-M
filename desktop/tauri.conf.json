@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Quion M",
+  "productName": "Quoin M",
   "version": "0.1.0",
   "identifier": "dev.datakid.quionm",
   "build": { "frontendDist": "dist" },
@@ -15,7 +15,7 @@
     "targets": "all",
     "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"],
     "fileAssociations": [
-      { "ext": ["quion"], "name": "Quion M project", "role": "Editor" },
+      { "ext": ["quoin", "quion"], "name": "Quoin M project", "role": "Editor" },
       { "ext": ["pq"], "name": "Power Query M", "role": "Editor" }
     ]
   }

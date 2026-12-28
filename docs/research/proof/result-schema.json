@@ -1,5 +1,5 @@
 {
- "schema": "quion-native-result/1",
+ "schema": "quoin-native-result/1",
  "fields": {
   "case_id": "string, matches file stem or V id",
   "native_product": "for example Excel, Power BI Desktop",

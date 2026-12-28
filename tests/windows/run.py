@@ -15,7 +15,7 @@ from playwright.sync_api import sync_playwright
 from pywinauto import Desktop
 from pywinauto.keyboard import send_keys
 
-DATA = pathlib.Path(r"C:\quion-test")
+DATA = pathlib.Path(r"C:\quoin-test")
 SHOTS = pathlib.Path(os.environ.get("SHOTS", "screenshots")).resolve()
 PORT = 9222
 os.environ["WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"] = f"--remote-debugging-port={PORT}"
@@ -46,15 +46,15 @@ def make_data():
 
 def installed():
     for root in (os.environ["LOCALAPPDATA"], os.environ["PROGRAMFILES"]):
-        for found in pathlib.Path(root).glob("Quion M*/quion-m.exe"):
+        for found in pathlib.Path(root).glob("Quoin M*/quoin-m.exe"):
             return found
-    raise AssertionError("the installer did not produce quion-m.exe")
+    raise AssertionError("the installer did not produce quoin-m.exe")
 
 
 def allow_debugging():
     for hive in (winreg.HKEY_CURRENT_USER, winreg.HKEY_LOCAL_MACHINE):
         with winreg.CreateKey(hive, r"Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments") as key:
-            for name in ("quion-m.exe", "*"):
+            for name in ("quoin-m.exe", "*"):
                 winreg.SetValueEx(key, name, 0, winreg.REG_SZ, f"--remote-debugging-port={PORT}")
 
 
@@ -63,7 +63,7 @@ def diagnose(exe):
     process = subprocess.Popen([str(exe)])
     time.sleep(20)
     listing = subprocess.run(
-        ["powershell", "-NoProfile", "-Command", "Get-CimInstance Win32_Process | Where-Object { $_.Name -match 'quion|msedgewebview2' } | ForEach-Object { $_.Name + ' ' + $_.CommandLine }"],
+        ["powershell", "-NoProfile", "-Command", "Get-CimInstance Win32_Process | Where-Object { $_.Name -match 'quoin|msedgewebview2' } | ForEach-Object { $_.Name + ' ' + $_.CommandLine }"],
         capture_output=True, text=True,
     ).stdout.splitlines()
     try:
@@ -77,7 +77,7 @@ def diagnose(exe):
 
 
 def stop():
-    subprocess.run(["taskkill", "/F", "/T", "/IM", "quion-m.exe"], capture_output=True)
+    subprocess.run(["taskkill", "/F", "/T", "/IM", "quoin-m.exe"], capture_output=True)
     time.sleep(2)
 
 

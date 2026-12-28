@@ -1,6 +1,6 @@
 import './m.js'
 import {evaluate} from './engines/m/index.js'
-const {hostFor,table,Tbl,settle}=globalThis.quionModel
+const {hostFor,table,Tbl,settle}=globalThis.quoinModel
 const cache=new Map
 self.onmessage=({data})=>{
  const {protocol,requestId,projectId,revision}=data

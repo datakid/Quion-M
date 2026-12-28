@@ -5,7 +5,7 @@ import {Runtime} from '../packages/kit-runtime/index.js'
 window.engine=engine;window.parse=engine.parse
 const output=document.querySelector('#results'),report=[]
 const request=code=>({active:'Q',queries:[{name:'Q',code}],sources:[]})
-const run=code=>engine.evaluate(request(code),quionModel.hostFor([]))
+const run=code=>engine.evaluate(request(code),quoinModel.hostFor([]))
 function equal(actual,expected){if(!Object.is(actual,expected))throw Error(`Expected ${expected}, received ${actual}`)}
 async function check(name,fn){
  try{await fn();report.push({name,passed:true})}
@@ -64,14 +64,14 @@ await check('CSV at every chunk boundary',()=>{
  for(let i=0;i<=src.length;i++){const p=delimitedParser(',');p.write(src.slice(0,i));p.write(src.slice(i));equal(JSON.stringify(p.finish()),JSON.stringify([['A','B'],['','a"b'],['雪\n🙂','2']]))}
 })
 await check('Mapped snapshot through Csv.Document',()=>{
- const host=quionModel.hostFor([{path:'a.csv',c:['A'],r:[['one']]}]);equal(engine.evaluate(request('Csv.Document(File.Contents("a.csv")){1}[Column1]'),host),'one')
+ const host=quoinModel.hostFor([{path:'a.csv',c:['A'],r:[['one']]}]);equal(engine.evaluate(request('Csv.Document(File.Contents("a.csv")){1}[Column1]'),host),'one')
 })
 await check('Workbook mapped sheet',()=>{
- const host=quionModel.hostFor([{path:'a.xlsx',sheet:'Sheet A',c:['A'],r:[[42]]}]);equal(engine.evaluate(request('Excel.Workbook(File.Contents("a.xlsx"),true){[Item="Sheet A"]}[Data]{0}[A]'),host),42)
+ const host=quoinModel.hostFor([{path:'a.xlsx',sheet:'Sheet A',c:['A'],r:[[42]]}]);equal(engine.evaluate(request('Excel.Workbook(File.Contents("a.xlsx"),true){[Item="Sheet A"]}[Data]{0}[A]'),host),42)
 })
 await check('Transitive input identity and query shadowing',()=>{
  const p=request('List.Sum(2,3)+Up');p.queries.push({name:'List.Sum',code:'(x,y)=>x+y'},{name:'Up',code:'let file=File.Contents in file("data")'})
- const info=engine.evaluate({...p,inspect:true},quionModel.hostFor([]));equal(info.inputs.join(','),'File.Contents');equal(info.dependencies.join(','),'Q,List.Sum,Up')
+ const info=engine.evaluate({...p,inspect:true},quoinModel.hostFor([]));equal(info.inputs.join(','),'File.Contents');equal(info.dependencies.join(','),'Q,List.Sum,Up')
 })
 const runtime=new Runtime('../worker.js'),send=(p,options)=>runtime.request('checks',1,p,options)
 await check('Worker preflight · UTF-16 span in dependency',async()=>{
@@ -97,4 +97,4 @@ await check('Source manifest files',async()=>{
 })
 const summary=`${report.filter(x=>x.passed).length}/${report.length} synthetic checks passed`
 console.log(summary);output.textContent+='\n'+summary;output.dataset.done='true'
-const link=document.createElement('a');link.textContent='Download check results';link.download='quion-m-checks.json';link.href=URL.createObjectURL(new Blob([JSON.stringify({summary,report},null,2)],{type:'application/json'}));output.after(link)
+const link=document.createElement('a');link.textContent='Download check results';link.download='quoin-m-checks.json';link.href=URL.createObjectURL(new Blob([JSON.stringify({summary,report},null,2)],{type:'application/json'}));output.after(link)
