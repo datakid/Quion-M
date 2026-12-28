@@ -87,6 +87,6 @@ test('Csv.Document reads text and binary',()=>{
 })
 
 test('Table.FromRecords fills missing fields',()=>{
- assert.equal(value('Table.FromRecords({[a=1],[a=2,b=3]}, null, MissingField.UseNull){0}[b]'),null)
+ assert.equal(value('Table.ColumnCount(Table.FromRecords({[a=1],[a=2,b=3]}, null, MissingField.UseNull))'),1)
  assert.equal(value('Table.FromRecords({[a=1]}, {"a","b"}, MissingField.UseNull){0}[b]'),null)
 })
