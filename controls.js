@@ -68,7 +68,7 @@ async function editor(){
  dialog.addEventListener('close',dispose,{once:true})
  status.onclick=()=>instance?.jump(source.slice(0,offset).replaceAll('\r\n','\n').length)
  const load=async()=>{
-  try{const {createEditor}=await import('./packages/kit-editor/index.js');if(!dialog.open||!parent.isConnected)return;instance=createEditor(parent,source,update,{functions:hostFor([]).bindings,queries:project.queries.map(x=>id(x.name)),parse})}catch{parent.innerHTML='<textarea spellcheck="false" aria-label="M source"></textarea>';const t=parent.firstChild;t.value=source;t.oninput=()=>update(t.value);instance={focus:()=>t.focus(),destroy:()=>t.remove(),jump:i=>{t.focus();t.setSelectionRange(i,i)},insert:v=>{t.setRangeText(v,t.selectionStart,t.selectionEnd,'end');update(t.value);t.focus()}}}
+  try{const {createEditor}=await import('./packages/kit-editor/index.js');const {default:library}=await import('./packages/kit-editor/library.js');if(!dialog.open||!parent.isConnected)return;instance=createEditor(parent,source,update,{functions:hostFor([]).bindings,queries:project.queries.map(x=>id(x.name)),columns:grid?.c??[],library,parse})}catch{parent.innerHTML='<textarea spellcheck="false" aria-label="M source"></textarea>';const t=parent.firstChild;t.value=source;t.oninput=()=>update(t.value);instance={focus:()=>t.focus(),destroy:()=>t.remove(),jump:i=>{t.focus();t.setSelectionRange(i,i)},insert:v=>{t.setRangeText(v,t.selectionStart,t.selectionEnd,'end');update(t.value);t.focus()}}}
   instance.focus();check()
  }
  $('#formatCode').onclick=async()=>{try{const {format}=await import('./engines/m/format.js'),next=format(source);parse(next);source=next;dispose();load()}catch(e){status.className='bad';status.textContent=e.message}}
