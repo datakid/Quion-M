@@ -287,6 +287,17 @@ def reopen(page, base):
     assert page.evaluate(read) == before, (before, page.evaluate(read))
 
 
+def step_diff(page, base):
+    page.goto(f"{base}/index.html")
+    page.wait_for_selector("#grid table")
+    for code, expected in (("Table.SelectRows(Result, each [a] > 1)", "Rows no longer present: 1"), ("Table.Sort(Result, {{\"a\", Order.Descending}})", "Same rows in a different order.")):
+        page.evaluate("code => { checkpoint(); query('Diff', steps('#table({\"a\"},{{1},{2},{3}})')); openQuery(project.index); window.next = code }", code)
+        page.wait_for_function("() => grid.r.length === 3 && !runtime.pending")
+        page.evaluate("async () => { q.steps.push({ k: 'Changed', code: window.next }); step = 1; await render(true); await act('Step Diff') }")
+        page.wait_for_function("t => dialog.open && dialog.innerText.includes(t)", arg=expected)
+        page.evaluate("dialog.close()")
+
+
 def run(checks):
     failures = []
     with serve(ROOT) as base, sync_playwright() as p:
@@ -309,4 +320,4 @@ def run(checks):
 
 
 if __name__ == "__main__":
-    run((regression, workbench, imports, workbook, editor, folder, exports, cell_errors, locale, wide, completion, reopen, desktop, source_zip))
+    run((regression, workbench, imports, workbook, editor, folder, exports, cell_errors, locale, wide, completion, reopen, step_diff, desktop, source_zip))
