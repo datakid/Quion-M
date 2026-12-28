@@ -20,15 +20,14 @@ in
  Table.FromRecords(if List.IsEmpty(failed) then {[Case = "All " & Text.From(List.Count(rows)) & " passed", Source = "", Pass = true, Actual = ""]} else failed)
 `
 const file=harness(text,x=>`Expression.Evaluate(${x}, #shared)`)
-const local=harness(code=>`() => ${code}`,x=>`${x}()`)
 const run=code=>evaluate({active:'Q',queries:[{name:'Q',code}]},globalThis.quoinModel.hostFor([]))
 
 if(process.env.M2_WRITE)fs.writeFileSync(at('check.pq'),file)
 for(const c of cases)test('oracle '+c.id,()=>assert.equal(run(`(${c.code}) = (${c.expected})`),true))
-test('check.pq matches the cases and passes here',()=>{
+test('the Excel file itself passes here',()=>{
  assert.equal(fs.readFileSync(at('check.pq'),'utf8'),file)
  parse(file)
- const result=run(local),name=result.c.indexOf('Case')
+ const result=run(file),name=result.c.indexOf('Case')
  assert.equal(result.r.length,1)
  assert.equal(result.r[0].Case??result.r[0][name],`All ${cases.length} passed`)
 })
