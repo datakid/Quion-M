@@ -1,12 +1,12 @@
 [package]
-name = "quion-m"
+name = "quoin-m"
 version = "0.1.0"
 edition = "2021"
 rust-version = "1.85"
 publish = false
 
 [lib]
-name = "quion_m"
+name = "quoin_m"
 path = "src/lib.rs"
 
 [dependencies]
@@ -23,7 +23,7 @@ app = ["dep:tauri", "dep:tauri-plugin-dialog", "dep:tauri-build"]
 custom-protocol = ["tauri?/custom-protocol"]
 
 [[bin]]
-name = "quion-m"
+name = "quoin-m"
 path = "src/main.rs"
 required-features = ["app"]
 

@@ -2,7 +2,7 @@ import '../m.js'
 import {evaluate} from '../engines/m/index.js'
 import assert from 'node:assert/strict'
 import {cpus} from 'node:os'
-const {Tbl,hostFor}=globalThis.quionModel,host=hostFor([]),count=500000,groups=1000
+const {Tbl,hostFor}=globalThis.quoinModel,host=hostFor([]),count=500000,groups=1000
 const columns=['Key','Amount',...Array.from({length:18},(_,i)=>'C'+i)]
 const rows=Array.from({length:count},(_,i)=>{const row={Key:i%groups,Amount:i};for(let j=2;j<20;j++)row[columns[j]]=i+j;return row})
 host.bindings.Facts=new Tbl(columns,rows)

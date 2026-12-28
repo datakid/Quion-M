@@ -1,8 +1,8 @@
-# Quion suite: architecture brief and roadmap
+# Quoin suite: architecture brief and roadmap
 
 Handoff document for the implementing agents (one per app). Written by the planning consultant for the owner.
 
-**Basis of this review.** I read both READMEs and the file listings of `quion-M` and `quion-D`. I did not read the source or run either app, so everything below is a judgement on concept and structure, not on code quality. All numeric targets are proposals for the owner to adjust.
+**Basis of this review.** I read both READMEs and the file listings of `quoin-M` and `quoin-D`. I did not read the source or run either app, so everything below is a judgement on concept and structure, not on code quality. All numeric targets are proposals for the owner to adjust.
 
 ---
 
@@ -10,19 +10,19 @@ Handoff document for the implementing agents (one per app). Written by the plann
 
 They are convincing UI prototypes sitting on demo-sized engines.
 
-| | quion-M | quion-D |
+| | quoin-M | quoin-D |
 |---|---|---|
 | Scope | Power Query style workbench: queries, applied steps, transforms, import, export | DAX queries and worksheet VBA in one app |
 | Engine size | `parser.js` 6 KB + `m.js` 10 KB | `engine.js` 12.6 KB for DAX and VBA together |
 | Execution | Synchronous, on the main thread | Worker with a 15 s deadline |
-| Storage | IndexedDB `quion-v1` | localStorage `quion.workspace.1` |
+| Storage | IndexedDB `quion-v1` | localStorage `quoin.workspace.1` |
 | Editor | Not visible in the listing I saw | CodeMirror 5 |
 | Tests | README: checks "have not been executed" | Manual checks listed, none automated |
 
 What this tells me:
 
 - **The engines are the gap.** The vendored icon file (358 KB, identical in both repos) is about 22 times larger than the whole M engine. A faithful M implementation is a language project, not a 16 KB file.
-- **The two apps have already drifted apart**: different storage, different editors, different file layout. Both call themselves "Quion" and both export a `.quion` file with incompatible JSON shapes. With three independent agents this gets worse unless a shared foundation comes first.
+- **The two apps have already drifted apart**: different storage, different editors, different file layout. Both call themselves "Quoin" and both export a `.quoin` file with incompatible JSON shapes. With three independent agents this gets worse unless a shared foundation comes first.
 - **DAX and VBA do not belong in one app.** They share nothing except a worksheet grid. Splitting them into D and V is right.
 - **DAX without a data model has little meaning.** The README itself says context transition and relationship propagation are not equivalent. Those are the core of DAX, so D needs a model before it needs more functions.
 - **VBA limited to one argument-free Sub is a demo.** V needs a different centre of gravity than "run macros in the browser" (see section 6).
@@ -33,9 +33,9 @@ Keep the UI ideas and the README honesty. Rebuild the engines as tested librarie
 
 ## 2. Suite thesis
 
-> **Quion shows its work.** Open the workbook someone else built and understand it.
+> **Quoin shows its work.** Open the workbook someone else built and understand it.
 
-Logic hides in three places in the Excel and Power BI world: queries (M), measures (DAX) and macros (VBA). Each Quion app opens one of them.
+Logic hides in three places in the Excel and Power BI world: queries (M), measures (DAX) and macros (VBA). Each Quoin app opens one of them.
 
 A custom interpreter will never match Microsoft's engines on fidelity. It can do one thing theirs cannot: expose every intermediate step. That is the product.
 
@@ -54,7 +54,7 @@ A custom interpreter will never match Microsoft's engines on fidelity. It can do
 
 ---
 
-## 3. Shared foundation: Quion Kit (build this first)
+## 3. Shared foundation: Quoin Kit (build this first)
 
 One monorepo, three apps, shared packages. The M agent builds the kit while building M. The D and V agents consume it and propose changes rather than forking.
 
@@ -75,13 +75,13 @@ Decisions I recommend:
 - **TypeScript and a build step (Vite, Vitest).** The no-build approach was fine for prototypes. Language engines need a typed value model and tests that run in CI.
 - **CodeMirror 6**, not 5 and not Monaco. It is modular, small enough for Tauri bundles, and one Lezer grammar per language serves highlighting, folding and the outline.
 - **Host abstraction from day one.** A `Host` interface (`openFile`, `saveFile`, `readDir`, `watch`, `recentFiles`) with a web implementation (File System Access API where available, OPFS, download fallback) and later a Tauri one. This turns the Tauri port into a swap instead of a rewrite.
-- **One `.quion` container.** A zip with `manifest.json` (`format`, `app`, `schemaVersion`, `engineVersion`), code as plain text files (`.pq`, `.dax`, `.bas`, `.cls`) and data as separate files. It diffs in git and has no localStorage size ceiling. Provide importers for both existing JSON formats so current projects are not lost.
+- **One `.quoin` container.** A zip with `manifest.json` (`format`, `app`, `schemaVersion`, `engineVersion`), code as plain text files (`.pq`, `.dax`, `.bas`, `.cls`) and data as separate files. It diffs in git and has no localStorage size ceiling. Provide importers for both existing JSON formats so current projects are not lost.
 - **Storage**: IndexedDB for project metadata, OPFS for large source files. Retire localStorage for projects.
 - **One data grid.** Virtualised rows and columns, typed column headers, cell-level error rendering, copy as TSV. All three apps need it.
 - **CI runs the tests** and the README reports the real pass count.
 
 **Kit definition of done**
-- [ ] An empty app shell opens, saves and reopens a `.quion` project through `Host`.
+- [ ] An empty app shell opens, saves and reopens a `.quoin` project through `Host`.
 - [ ] The grid scrolls 1,000,000 × 50 synthetic cells without dropped interaction.
 - [ ] A dummy engine in a worker can be started, reports progress and cancels within 200 ms.
 - [ ] Both legacy project formats import.
@@ -89,7 +89,7 @@ Decisions I recommend:
 
 ---
 
-## 4. Quion M: Power Query workbench (flagship)
+## 4. Quoin M: Power Query workbench (flagship)
 
 **Definition.** The editor Power Query deserves: open a workbook or `.pq` file, see every query, run it step by step on local data, and edit M with real code tooling.
 
@@ -141,7 +141,7 @@ Database and authenticated web connectors, query folding, privacy levels, fuzzy 
 
 ---
 
-## 5. Quion D: DAX lab
+## 5. Quoin D: DAX lab
 
 **Definition.** A small tabular model you can see through: build or import a model, write measures, and see exactly why a number is what it is.
 
@@ -169,7 +169,7 @@ Live connection to Power BI or Analysis Services, reading data out of `.pbix`, r
 **D2: workbench**
 - Model diagram, measure editor, query runner.
 - **Matrix visual** with rows, columns and slicers, because measures only make sense when evaluated under changing filters.
-- **Context Inspector**: click any cell and see the filter context, each `CALCULATE` step, each context transition and the intermediate tables as a trace tree. This is the reason to choose Quion D over anything else.
+- **Context Inspector**: click any cell and see the filter context, each `CALCULATE` step, each context transition and the intermediate tables as a trace tree. This is the reason to choose Quoin D over anything else.
 - Done when: every cell in the matrix can be explained by the inspector, and the trace matches the engine's actual evaluation path.
 
 **D3: files and review tools**
@@ -181,7 +181,7 @@ Live connection to Power BI or Analysis Services, reading data out of `.pbix`, r
 
 ---
 
-## 6. Quion V: VBA inspector and sandbox
+## 6. Quoin V: VBA inspector and sandbox
 
 **Definition.** Read, audit, clean up and step through macros without opening Excel.
 
@@ -240,7 +240,7 @@ The agents cannot run Excel or Power BI. Fidelity needs an oracle.
 ## 8. Tauri phase (only after each web DoD is met)
 
 - Same web build, `Host` swapped for the Tauri implementation. No engine rewrite in Rust at this stage; port hot paths to Rust or WASM later only if profiling demands it.
-- Adds: real folder access, file associations for `.quion`, `.pq`, `.bas`, native menus, recent files, file watching, multi-window.
+- Adds: real folder access, file associations for `.quoin`, `.pq`, `.bas`, native menus, recent files, file watching, multi-window.
 - Security: minimal capability allowlist, file scope limited to user-chosen paths, no remote content, strict CSP.
 - Test on both webviews (WebView2 on Windows, WKWebView on macOS). They differ in worker, storage and regex support.
 - Budget for code signing on Windows and notarisation on macOS before promising installers.
@@ -256,7 +256,7 @@ Ship three separate apps until each one is good alone. Then one shell with an ap
 
 **M shapes → D models → V automates.** An M query result loads into a D model table. A D or M result becomes the V sandbox workbook. Dropping one `.xlsm` or `.pbit` on the suite opens its queries, measures and macros in the right app.
 
-The shared `.quion` container and the kit make this cheap. Without them it is a rewrite.
+The shared `.quoin` container and the kit make this cheap. Without them it is a rewrite.
 
 ---
 
@@ -282,7 +282,7 @@ If the three agents must run in parallel, freeze the kit interfaces first and le
 - No partial implementations that return plausible values. Throw `Unsupported` with the name and span.
 - UI code never imports engine internals.
 - One milestone per change set, each with a short demo script the owner can follow.
-- Do not copy Microsoft's icons, layouts or names. Describe the apps as "for Power Query M", "for DAX", "for VBA" and state that Quion is not affiliated.
+- Do not copy Microsoft's icons, layouts or names. Describe the apps as "for Power Query M", "for DAX", "for VBA" and state that Quoin is not affiliated.
 
 ---
 

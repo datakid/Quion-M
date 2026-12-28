@@ -8,7 +8,7 @@ use std::{
 pub const FILE_LIMIT: u64 = 32 * 1024 * 1024;
 pub const FOLDER_LIMIT: usize = 100;
 const DATA: [&str; 7] = ["xlsx", "xlsm", "xls", "csv", "tsv", "txt", "json"];
-const DOCUMENTS: [&str; 5] = ["quion", "pq", "m", "xlsx", "xlsm"];
+const DOCUMENTS: [&str; 6] = ["quoin", "quion", "pq", "m", "xlsx", "xlsm"];
 
 fn has_extension(path: &Path, allowed: &[&str]) -> bool {
     path.extension()
@@ -95,7 +95,7 @@ pub fn safe_name(name: &str) -> String {
         .collect();
     let trimmed = cleaned.trim_matches(|c| c == ' ' || c == '.');
     if trimmed.is_empty() {
-        "quion-export".into()
+        "quoin-export".into()
     } else {
         trimmed.chars().take(120).collect()
     }
@@ -129,7 +129,7 @@ mod tests {
     use super::*;
 
     fn folder(tag: &str) -> PathBuf {
-        let path = std::env::temp_dir().join(format!("quion-{tag}-{}", std::process::id()));
+        let path = std::env::temp_dir().join(format!("quoin-{tag}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&path);
         fs::create_dir_all(&path).unwrap();
         path
@@ -191,7 +191,7 @@ mod tests {
     #[test]
     fn export_names_cannot_leave_the_chosen_folder() {
         assert_eq!(safe_name("../../etc/passwd"), "_.._etc_passwd");
-        assert_eq!(safe_name("..."), "quion-export");
+        assert_eq!(safe_name("..."), "quoin-export");
         assert_eq!(decode_name("%D8%A7%D9%84.csv"), "ال.csv");
         assert_eq!(decode_name("100%.csv"), "100%.csv");
     }

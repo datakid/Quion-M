@@ -1,4 +1,4 @@
-try{document.body.classList.toggle('ink',localStorage.getItem('quion-m-theme')==='ink')}catch{}
+try{document.body.classList.toggle('ink',localStorage.getItem('quoin-m-theme')==='ink')}catch{}
 Object.assign(symbols,{'New Project':'file-plus','Open Project':'folder-open','Download Project':'save','Rename Project':'pencil','Import Workbook':'file-spreadsheet','Inspect Workbook Queries':'file-search','Text / CSV':'file-text','JSON File':'braces','Blank Query':'file-plus','Combine Files':'files','Export':'download','Export Section':'files','Download Source ZIP':'file-archive','Excel Workbook':'file-spreadsheet','All Queries':'sheets','CSV':'file-text','Query Properties':'settings-2','Rename Query':'pencil','Duplicate':'copy','Reference':'link','Delete Query':'trash-2','New Group':'folder-plus','Move to Group':'folder-input','Edit Step':'settings','Rename Step':'pencil','Insert Step':'plus','Move Up':'arrow-up','Move Down':'arrow-down','Delete Step':'trash-2','Delete Until End':'trash-2','Copy Cell':'copy','Copy Column':'copy','Copy Table':'copy','Source Map':'database','Step Diff':'diff','Theme':'moon','Keep Value':'check','Exclude Value':'x','Drill Down':'arrow-down-right'})
 function commandIcon(name){return icon(own(symbols,name)?symbols[name]:/^Remove/.test(name)?'minus-circle':/^Keep/.test(name)?'list-filter':'chevron-right',16)}
 function navigateOptions(e,box,close){
@@ -91,7 +91,7 @@ async function previewResult(rev){
  try{
   const {dependencies:paths,inputs}=engine.evaluate({...request,inspect:true},hostFor(sources))
   const code=request.queries.filter(x=>paths.includes(x.name))
-  const snapshots=inputs.some(name=>['Quion.Source','File.Contents','Excel.CurrentWorkbook'].includes(name))?sources:[]
+  const snapshots=inputs.some(name=>['Quoin.Source','Quion.Source','File.Contents','Excel.CurrentWorkbook'].includes(name))?sources:[]
   if(!inputs.includes('DateTime.LocalNow'))key=JSON.stringify([request.active,request.step,request.culture,code,snapshots.map(x=>{if(!sourceIds.has(x))sourceIds.set(x,++sourceCounter);return sourceIds.get(x)})])
  }catch{}
  if(key&&previewCache.has(key)){cacheHit=true;return previewCache.get(key)}

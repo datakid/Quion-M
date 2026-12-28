@@ -6,7 +6,7 @@ Status: research findings, not approvals. Each item gives evidence, options, imp
 
 | ID | Research evidence | State |
 |---|---|---|
-| U1 archive | `quion_plan.zip` holds all 11 Fable files; the three text files equal `fable/` in the handoff byte for byte (SHA-256 in `fixtures/manifest.json`) | evidence ready; owner confirms it is the final archive |
+| U1 archive | `quoin_plan.zip` holds all 11 Fable files; the three text files equal `fable/` in the handoff byte for byte (SHA-256 in `fixtures/manifest.json`) | evidence ready; owner confirms it is the final archive |
 | A1 TypeScript/Vite | no research evidence either way | open |
 | A2 audience | none | open |
 | A3 licence | neither legacy repo has a LICENSE file (see R-02) | open, blocks redistribution |
@@ -19,14 +19,14 @@ Status: research findings, not approvals. Each item gives evidence, options, imp
 ## B. New items
 
 ### R-01 Archive baseline
-Evidence: `quion_plan.zip` (11 files, 44,674 bytes) matches the Fable copies in `quion_plan_fall.zip/fable/` for PLAN.md, README.md, index.html(.txt). It also contains `brand/tokens.css`, five SVGs, `css/board.css`, `js/board.js`, which TRACE.md lists as unavailable.
+Evidence: `quoin_plan.zip` (11 files, 44,674 bytes) matches the Fable copies in `quoin_plan_fall.zip/fable/` for PLAN.md, README.md, index.html(.txt). It also contains `brand/tokens.css`, five SVGs, `css/board.css`, `js/board.js`, which TRACE.md lists as unavailable.
 Options: accept it as the baseline; or supply a later archive.
 Impact: unblocks U1, K06 checks and C7 comparison.
 Recommendation: accept; record hashes.
 Decision needed: is there any later addendum?
 
 ### R-02 Licence of the legacy code
-Evidence: no LICENSE in quion-M at 389a72c or quion-D at 7472bc5. Bundled: Lucide v0.468.0 header says ISC; CodeMirror 5.65.16 header says MIT; SheetJS bundle contains the string 0.20.3 and no licence text, while the README says Apache-2.0. `xlsx.js` and the Lucide file are byte-identical across both repos.
+Evidence: no LICENSE in quoin-M at 389a72c or quoin-D at 7472bc5. Bundled: Lucide v0.468.0 header says ISC; CodeMirror 5.65.16 header says MIT; SheetJS bundle contains the string 0.20.3 and no licence text, while the README says Apache-2.0. `xlsx.js` and the Lucide file are byte-identical across both repos.
 Options: (a) owner adds LICENSE files and third-party notices; (b) treat legacy code as reference only and copy nothing (AUDIT already says no source copied).
 Impact: A3 and any open-source release.
 Recommendation: (a) plus keep (b) for engines.
@@ -91,10 +91,10 @@ Recommendation: run `tools/check_links.py` from a machine with open network acce
 Decision needed: who runs it.
 
 ### R-12 Plan consistency checks (informational)
-All 29 TRACE line anchors into Fable PLAN.md land on the cited section. Fable's numbers hold (parser.js 6,121 B + m.js 10,068 B vs 357,796 B icons = 22.1x; engine.js 12,572 B; IndexedDB quion-v1; localStorage quion.workspace.1; 15 s worker). AUDIT line ranges exist at the pinned commits; CALCULATE one-filter-at-a-time, evaluate-before-checkpoint and the 15 s timer were confirmed in code. Other AUDIT behaviour claims were not independently tested.
+All 29 TRACE line anchors into Fable PLAN.md land on the cited section. Fable's numbers hold (parser.js 6,121 B + m.js 10,068 B vs 357,796 B icons = 22.1x; engine.js 12,572 B; IndexedDB quion-v1; localStorage quoin.workspace.1; 15 s worker). AUDIT line ranges exist at the pinned commits; CALCULATE one-filter-at-a-time, evaluate-before-checkpoint and the 15 s timer were confirmed in code. Other AUDIT behaviour claims were not independently tested.
 
 ### R-13 Still required from the owner (nothing received)
-Final archive confirmation, licence (R-02), target builds and locales (A4), redacted exports of both `.quion` shapes including a mixed one, and the fixture folders listed in `fixtures/manifest.json`. No native result has been run or claimed.
+Final archive confirmation, licence (R-02), target builds and locales (A4), redacted exports of both `.quoin` shapes including a mixed one, and the fixture folders listed in `fixtures/manifest.json`. No native result has been run or claimed.
 
 ### R-14 What the second pass produced and what it cannot prove
 Evidence: `M/cases.jsonl` runs 56 cases through @microsoft/powerquery-parser 6.1.0 (47 accepted, 9 rejected). `M/catalogue.json` has 880 symbols from Microsoft's vscode-powerquery library file. These are syntax and signature evidence only; the parser does not evaluate, and the library file comes from tooling, not the Learn function reference.

@@ -1,6 +1,6 @@
 # Research agent · assignment and evidence protocol
 
-**Copy this brief to a dedicated research agent with the entire handoff folder.** This is an assignment, not completed language research or authorization to implement. Your goal is to give implementers reproducible rules, import fixtures and tests, not a long tutorial. Read [brief](fable/PLAN.md), [audit](AUDIT.md), [Kit](SHARED.md), [M](M.md), [D](DAX.md), [V](VBA.md), [trace](TRACE.md), [M repo](https://github.com/datakid/quion-M), [D/V repo](https://github.com/datakid/quion-D). Never change scope, invent native results or promote a coverage status.
+**Copy this brief to a dedicated research agent with the entire handoff folder.** This is an assignment, not completed language research or authorization to implement. Your goal is to give implementers reproducible rules, import fixtures and tests, not a long tutorial. Read [brief](fable/PLAN.md), [audit](AUDIT.md), [Kit](SHARED.md), [M](M.md), [D](DAX.md), [V](VBA.md), [trace](TRACE.md), [M repo](https://github.com/datakid/quoin-M), [D/V repo](https://github.com/datakid/quoin-D). Never change scope, invent native results or promote a coverage status.
 
 ## Ask first
 
@@ -9,7 +9,7 @@ Please provide original Fable ZIP and revisions, target software builds, referen
 - `M/`: workbook/query inventory from Excel, XLSX/XLSM including ≥5 queries, standalone sections and expressions, PBIT, matching local inputs, 30 real queries, step and result captures, culture/time-zone cases.
 - `D/`: equivalent BIM/TMDL/PBIT, ≥100-measure template, diagram, typed star data including date dimension and alternate keys, DAX definitions, native query outputs and matrix scenarios with slicers and totals.
 - `V/`: 20 varied authorized macro workbooks, direct modules and editor-visible captures, encoding/bitness/reference lists, trusted pure-function results and cleanup sheet pairs. Never request unlocking credentials. Do not execute inherited macros.
-- `legacy/`: both `.quion` JSON formats, a mixed D/V backup, expected inventory including settings, dates and unused sources. Label provenance and permitted use.
+- `legacy/`: both `.quoin` JSON formats, a mixed D/V backup, expected inventory including settings, dates and unused sources. Label provenance and permitted use.
 
 ## Delivery order
 
@@ -36,7 +36,7 @@ Derive full grammar and evaluation rules for lexical scope, recursive identifier
 
 [Reference](https://learn.microsoft.com/en-us/dax/) · [functions](https://learn.microsoft.com/en-us/dax/dax-function-reference) · [queries](https://learn.microsoft.com/en-us/dax/dax-queries) · [CALCULATE](https://learn.microsoft.com/en-us/dax/calculate-function-dax) · [relationships](https://learn.microsoft.com/en-us/power-bi/transform-model/desktop-relationships-understand) · [TMSL](https://learn.microsoft.com/en-us/analysis-services/tmsl/tabular-model-scripting-language-tmsl-reference) · [TMDL](https://learn.microsoft.com/en-us/analysis-services/tmdl/tmdl-overview) · [templates](https://learn.microsoft.com/en-us/power-bi/create-reports/desktop-templates) · [DAX query view](https://learn.microsoft.com/en-us/power-bi/transform-model/dax-query-view) · secondary [SQLBI](https://www.sqlbi.com/articles/) and [DAX Guide](https://dax.guide/).
 
-Do not assume a complete public formal DAX grammar. Grade documented vs inferred behavior. Build paired tests for implicit/explicit transition, expanded tables, lineage, auto-exist, replacement vs intersection, inactive paths, blank row, empty inputs, strict equality, totals, ties, time intelligence and model versions. Rank ~120 tier-one functions. Compare identical measure expressions under two filter sets and record independent native results. Verify metadata without data and document unknown template variants. A native number does not validate Quion's trace; propose internal trace invariants too.
+Do not assume a complete public formal DAX grammar. Grade documented vs inferred behavior. Build paired tests for implicit/explicit transition, expanded tables, lineage, auto-exist, replacement vs intersection, inactive paths, blank row, empty inputs, strict equality, totals, ties, time intelligence and model versions. Rank ~120 tier-one functions. Compare identical measure expressions under two filter sets and record independent native results. Verify metadata without data and document unknown template variants. A native number does not validate Quoin's trace; propose internal trace invariants too.
 
 ### VBA
 

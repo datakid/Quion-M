@@ -5,7 +5,7 @@ import {Script,createContext} from 'node:vm'
 import '../m.js'
 import {evaluate} from '../engines/m/index.js'
 import {entries,zipFiles} from '../packages/kit-io/index.js'
-const host=globalThis.quionModel.hostFor([])
+const host=globalThis.quoinModel.hostFor([])
 const run=(code,step)=>evaluate({queries:[{name:'Check',code}],active:'Check',step},host)
 const cases=[
  ['let x = 2, f = (y) => x * y in f(5)',10],

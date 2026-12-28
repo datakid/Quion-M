@@ -1,6 +1,6 @@
-# Quion suite: plan and identity
+# Quoin suite: plan and identity
 
-Planning deliverables for the Quion suite (Quion M, Quion D, Quion V). This project contains no application code; the apps live in `datakid/quion-M` and `datakid/quion-D`.
+Planning deliverables for the Quoin suite (Quoin M, Quoin D, Quoin V). This project contains no application code; the apps live in `datakid/quoin-M` and `datakid/quoin-D`.
 
 ## Contents
 
@@ -9,8 +9,8 @@ Planning deliverables for the Quion suite (Quion M, Quion D, Quion V). This proj
 | `PLAN.md` | Architecture brief for the implementing agents: verdict on the prototypes, suite thesis, shared kit, per-app roadmap with definitions of done, Tauri and suite phases, owner decisions |
 | `index.html` | Identity board: marks, colour, type, UI specimen with app and theme toggles, usage rules |
 | `brand/tokens.css` | Design tokens (colours, fonts, density, cut-corner utility) for all three apps |
-| `brand/quion.svg`, `brand/quion-ink.svg` | Suite mark for dark and light surfaces |
-| `brand/quion-m.svg`, `quion-d.svg`, `quion-v.svg` | App marks |
+| `brand/quoin.svg`, `brand/quoin-ink.svg` | Suite mark for dark and light surfaces |
+| `brand/quoin-m.svg`, `quoin-d.svg`, `quoin-v.svg` | App marks |
 | `css/board.css`, `js/board.js` | Layout and toggle script for the identity board only |
 
 ## Status

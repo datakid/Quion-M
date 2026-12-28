@@ -42,13 +42,13 @@
  },
  {
   "id": "UInt16 byte order",
-  "source": "quion",
+  "source": "quoin",
   "code": "BinaryFormat.UnsignedInteger16(Binary.FromList({1,0}))",
   "expected": "256"
  },
  {
   "id": "little endian",
-  "source": "quion",
+  "source": "quoin",
   "code": "BinaryFormat.ByteOrder(BinaryFormat.UnsignedInteger16, ByteOrder.LittleEndian)(Binary.FromList({1,0}))",
   "expected": "1"
  },
@@ -60,49 +60,49 @@
  },
  {
   "id": "Uri.Combine",
-  "source": "quion",
+  "source": "quoin",
   "code": "Uri.Combine(\"https://a.example/x/\", \"y?z=1\")",
   "expected": "\"https://a.example/x/y?z=1\""
  },
  {
   "id": "SwitchZone day",
-  "source": "quion",
+  "source": "quoin",
   "code": "DateTimeZone.ToRecord(DateTimeZone.SwitchZone(#datetimezone(2026,12,31,23,30,0,2,0),5,30))[Day]",
   "expected": "1"
  },
  {
   "id": "Lines.ToBinary length",
-  "source": "quion",
+  "source": "quoin",
   "code": "Binary.Length(Lines.ToBinary({\"a\",\"b\"}))",
   "expected": "6"
  },
  {
   "id": "ListItem of type list",
-  "source": "quion",
+  "source": "quoin",
   "code": "Type.ListItem(type {number}) = type number",
   "expected": "true"
  },
  {
   "id": "record type openness",
-  "source": "quion",
+  "source": "quoin",
   "code": "Type.IsOpenRecord(type [a=number])",
   "expected": "false"
  },
  {
   "id": "missing field",
-  "source": "quion",
+  "source": "quoin",
   "code": "(try Record.TransformFields([a=1], {\"b\", each _}))[HasError]",
   "expected": "true"
  },
  {
   "id": "Modes order",
-  "source": "quion",
+  "source": "quoin",
   "code": "List.Modes({5,5,3,3})",
   "expected": "{5,3}"
  },
  {
   "id": "PositionOfAny none",
-  "source": "quion",
+  "source": "quoin",
   "code": "Table.PositionOfAny(#table({\"a\"},{{1}}), {[a=9]})",
   "expected": "-1"
  },
@@ -129,7 +129,7 @@
  },
  {
   "id": "record echoes plain values",
-  "source": "quion",
+  "source": "quoin",
   "code": "BinaryFormat.Record([A=BinaryFormat.Byte, B=\"x\"])(#binary({1}))",
   "expected": "[A=1,B=\"x\"]"
  },
@@ -156,25 +156,25 @@
  },
  {
   "id": "list with count prefix",
-  "source": "quion",
+  "source": "quoin",
   "code": "BinaryFormat.List(BinaryFormat.Byte, BinaryFormat.Byte)(#binary({2,7,8,9}))",
   "expected": "{7,8}"
  },
  {
   "id": "open list inside record",
-  "source": "quion",
+  "source": "quoin",
   "code": "BinaryFormat.Record([a=BinaryFormat.List(BinaryFormat.Byte)])(#binary({1}))",
   "expected": "[a={1}]"
  },
  {
   "id": "counted lists inside a list",
-  "source": "quion",
+  "source": "quoin",
   "code": "BinaryFormat.List(BinaryFormat.List(BinaryFormat.Byte, BinaryFormat.Byte))(#binary({1,5,2,6,7}))",
   "expected": "{{5},{6,7}}"
  },
  {
   "id": "field after a variable list",
-  "source": "quion",
+  "source": "quoin",
   "code": "BinaryFormat.Record([a=BinaryFormat.List(BinaryFormat.Byte, BinaryFormat.Byte), b=BinaryFormat.Byte])(#binary({1,5,9}))[b]",
   "expected": "9"
  },
@@ -208,14 +208,146 @@
  },
  {
   "id": "binary with prefixed length",
-  "source": "quion",
+  "source": "quoin",
   "code": "Binary.ToList(BinaryFormat.Binary(BinaryFormat.Byte)(#binary({2,7,8,9})))",
   "expected": "{7,8}"
  },
  {
   "id": "binary reads the rest",
-  "source": "quion",
+  "source": "quoin",
   "code": "Binary.ToList(BinaryFormat.Record([a=BinaryFormat.Byte, b=BinaryFormat.Binary()])(#binary({1,2,3}))[b])",
   "expected": "{2,3}"
+ },
+ {
+  "id": "probe range offset past end",
+  "source": "quoin",
+  "code": "let r = try Binary.ToList(Binary.Range(Binary.FromList({1}),2,1)) in if r[HasError] then \"error\" else r[Value]",
+  "expected": "\"error\""
+ },
+ {
+  "id": "probe partial last item",
+  "source": "quoin",
+  "code": "let r = try BinaryFormat.List(BinaryFormat.UnsignedInteger16)(#binary({1,2,3})) in if r[HasError] then \"error\" else r[Value]",
+  "expected": "\"error\""
+ },
+ {
+  "id": "probe GUID with spaces",
+  "source": "quoin",
+  "code": "let r = try Guid.From(\" 05FE1DAD-C8C2-4F3B-A4C2-D194116B4967 \") in if r[HasError] then \"error\" else r[Value]",
+  "expected": "\"05fe1dad-c8c2-4f3b-a4c2-d194116b4967\""
+ },
+ {
+  "id": "research M01-deferred-field-not-demanded",
+  "source": "quoin",
+  "code": "let r = [a = 1, b = error \"boom\"] in r[a]",
+  "expected": "1"
+ },
+ {
+  "id": "research M02-deferred-field-demanded",
+  "source": "quoin",
+  "code": "let r = try (let r = [a = 1, b = error \"boom\"] in r[b]) in if r[HasError] then \"error\" else r[Value]",
+  "expected": "\"error\""
+ },
+ {
+  "id": "research M03-unused-failing-step",
+  "source": "quoin",
+  "code": "let a = error \"x\", b = 2 in b",
+  "expected": "2"
+ },
+ {
+  "id": "research M04-try-otherwise",
+  "source": "quoin",
+  "code": "try error \"x\" otherwise 5",
+  "expected": "5"
+ },
+ {
+  "id": "research M05-try-record",
+  "source": "quoin",
+  "code": "let t = (try error [Reason = \"R\", Message = \"m\", Detail = \"d\"]) in {t[HasError], t[Error][Reason], t[Error][Message], t[Error][Detail]}",
+  "expected": "{true,\"R\",\"m\",\"d\"}"
+ },
+ {
+  "id": "research M06-number-culture-de",
+  "source": "quoin",
+  "code": "Number.FromText(\"1,5\", \"de-DE\")",
+  "expected": "1.5"
+ },
+ {
+  "id": "research M07-number-culture-en",
+  "source": "quoin",
+  "code": "let r = try (Number.FromText(\"1,5\", \"en-US\")) in if r[HasError] then \"error\" else r[Value]",
+  "expected": "\"error\""
+ },
+ {
+  "id": "research M08-date-month-end",
+  "source": "quoin",
+  "code": "Date.AddMonths(#date(2024, 1, 31), 1)",
+  "expected": "#date(2024,2,29)"
+ },
+ {
+  "id": "research M09-leap-day-year",
+  "source": "quoin",
+  "code": "Date.AddYears(#date(2024, 2, 29), 1)",
+  "expected": "#date(2025,2,28)"
+ },
+ {
+  "id": "research M10-sort-ties",
+  "source": "quoin",
+  "code": "Table.ToRows(Table.Sort(#table(type table [k = number, v = text], {{1, \"a\"}, {1, \"b\"}, {0, \"c\"}, {1, \"d\"}}), {{\"k\", Order.Ascending}}))",
+  "expected": "{{0,\"c\"},{1,\"a\"},{1,\"b\"},{1,\"d\"}}"
+ },
+ {
+  "id": "research M11-group-null-key",
+  "source": "quoin",
+  "code": "Table.ToRows(Table.Group(#table(type table [k = nullable text, v = number], {{null, 1}, {\"a\", 2}, {null, 3}}), {\"k\"}, {{\"s\", each List.Sum([v]), type number}}))",
+  "expected": "{{null,4},{\"a\",2}}"
+ },
+ {
+  "id": "research M12-join-null-keys",
+  "source": "quoin",
+  "code": "Table.ToRows(Table.Join(#table(type table [k = nullable text, x = number], {{null, 1}, {\"a\", 2}}), {\"k\"}, #table(type table [k = nullable text, y = number], {{null, 10}, {\"a\", 20}}), {\"k\"}, JoinKind.Inner))",
+  "expected": "{{null,1,10},{\"a\",2,20}}"
+ },
+ {
+  "id": "research M13-text-compare-case",
+  "source": "quoin",
+  "code": "{\"a\" = \"A\", Text.Lower(\"A\") = \"a\", Comparer.OrdinalIgnoreCase(\"a\", \"A\")}",
+  "expected": "{false,true,0}"
+ },
+ {
+  "id": "research M14-list-sum-empty",
+  "source": "quoin",
+  "code": "{List.Sum({}), List.Count({}), List.Max({})}",
+  "expected": "{null,0,null}"
+ },
+ {
+  "id": "research M15-null-arithmetic",
+  "source": "quoin",
+  "code": "let r = {null + 1, null & \"a\", 1 / 0, -1 / 0, 0 / 0} in {r{0}, r{1}, r{2} = #infinity, r{3} = -#infinity, Number.IsNaN(r{4})}",
+  "expected": "{null,null,true,true,true}"
+ },
+ {
+  "id": "research M16-subtraction-grouping",
+  "source": "quoin",
+  "code": "{10 - 3 - 2, 100 / 10 / 5, 2 - 3 + 4}",
+  "expected": "{5,2,3}"
+ },
+ {
+  "id": "research M17-equality-chain",
+  "source": "quoin",
+  "code": "try 1 = 2 = 3 otherwise \"error\"",
+  "expected": "false"
+ },
+ {
+  "id": "csv from text",
+  "source": "quoin",
+  "code": "Table.ToRows(Csv.Document(\"x;\"\"a;b\"\"\", [Delimiter=\";\"]))",
+  "expected": "{{\"x\",\"a;b\"}}"
+ },
+ {
+  "id": "records with missing fields",
+  "source": "quoin",
+  "code": "Table.ToRows(Table.FromRecords({[a=1],[a=2,b=3]}, null, MissingField.UseNull))",
+  "expected": "{{1,null},{2,3}}"
  }
 ]

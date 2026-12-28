@@ -4,7 +4,7 @@ import {readFile} from 'node:fs/promises'
 import {createContext,Script} from 'node:vm'
 import '../m.js'
 import {tokens,parse,references,evaluate} from '../engines/m/index.js'
-const run=code=>evaluate({queries:[{name:'q',code}],active:'q'},globalThis.quionModel.hostFor([]))
+const run=code=>evaluate({queries:[{name:'q',code}],active:'q'},globalThis.quoinModel.hostFor([]))
 for(const [src,value] of [
  ['Value.Metadata(4 meta [Source="sales"])[Source]','sales'],
  ['let x=1 meta [A=7] in Value.Metadata(x)[A]',7],

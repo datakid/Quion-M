@@ -2164,7 +2164,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "quion-m"
+name = "quoin-m"
 version = "0.1.0"
 dependencies = [
  "serde",

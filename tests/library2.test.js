@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import '../m.js'
 import {evaluate} from '../engines/m/index.js'
-const run=code=>evaluate({queries:[{name:'q',code}],active:'q'},globalThis.quionModel.hostFor([]))
+const run=code=>evaluate({queries:[{name:'q',code}],active:'q'},globalThis.quoinModel.hostFor([]))
 const show=v=>v?.r&&v?.c?v.r.map(x=>v.c.map(k=>show(x[k]??null))):Array.isArray(v)?v.map(show):v
 const T='#table({"a","b"},{{1,"x"},{2,"y"},{3,"z"}})'
 for(const [code,expected] of [

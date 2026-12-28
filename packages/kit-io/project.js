@@ -4,10 +4,10 @@ export const languages={m:'Power Query M'},ext={m:'pq'}
 const ok=(test,reason='Invalid project structure')=>{if(!test)throw Error(reason)},uid=()=>crypto.randomUUID(),text=x=>typeof x==='string',id=x=>text(x)&&/^[a-zA-Z0-9_-]{1,80}$/.test(x),app=x=>Object.hasOwn(languages,x),decoder=new TextDecoder('utf-8',{fatal:true})
 export const part=(lang,name,code,extension=ext[lang])=>({id:uid(),lang,name,code,extension})
 export function blank(lang,name='Untitled'){
- const doc=part(lang,'Main','');return {format:'quion-kit',app:lang,schemaVersion:1,engineVersion:'kit-1',id:uid(),revision:0,name,docs:[doc],active:doc.id,book:{},sheet:null,settings:{},lineage:[]}
+ const doc=part(lang,'Main','');return {format:'quoin-kit',app:lang,schemaVersion:1,engineVersion:'kit-1',id:uid(),revision:0,name,docs:[doc],active:doc.id,book:{},sheet:null,settings:{},lineage:[]}
 }
 export function validateProject(p){
- ok(p.format==='quion-kit'&&p.schemaVersion===1&&p.engineVersion==='kit-1'&&app(p.app),'Unsupported project or version')
+ ok(['quoin-kit','quion-kit'].includes(p.format)&&p.schemaVersion===1&&p.engineVersion==='kit-1'&&app(p.app),'Unsupported project or version')
  ok(id(p.id)&&Number.isSafeInteger(p.revision)&&p.revision>=0&&text(p.name)&&Array.isArray(p.docs)&&p.docs.length&&p.docs.length<=96)
  const ids=new Set
  for(const d of p.docs){ok(id(d.id)&&!ids.has(d.id)&&app(d.lang)&&text(d.code)&&text(d.name)&&d.name.trim()&&d.extension===ext[d.lang]);ids.add(d.id)}
@@ -53,12 +53,12 @@ export async function inspect(file,signal){
  if(await file.slice(0,2).text()==='PK'){
   const files=await traverse(file,signal),manifest=files.get('manifest.json')
   if(!manifest)return {container:[...files].filter(([k])=>!k.endsWith('/')).map(([path,b])=>({path,bytes:b.length,status:/vbaProject.bin$/i.test(path)?'blocked':'unsupported'}))}
-  const m=JSON.parse(decoder.decode(manifest));if(m.format!=='quion-preview')return {project:await decode(file)}
-  const a=await unpack(file),p=blank('m',a.name);p.docs=a.queries.map(q=>{if(q.data)Object.defineProperty(p.book,q.name,{value:[q.data.columns,...q.data.rows],enumerable:true,configurable:true,writable:true});return {...part('m',q.name,q.code??`Quion.Source(${ident(q.name).slice(1)})`),id:q.id,group:q.group}});p.sheet=Object.keys(p.book)[0]??null;p.active=a.active;return {project:validateProject(p)}
+  const m=JSON.parse(decoder.decode(manifest));if(m.format!=='quoin-preview')return {project:await decode(file)}
+  const a=await unpack(file),p=blank('m',a.name);p.docs=a.queries.map(q=>{if(q.data)Object.defineProperty(p.book,q.name,{value:[q.data.columns,...q.data.rows],enumerable:true,configurable:true,writable:true});return {...part('m',q.name,q.code??`Quoin.Source(${ident(q.name).slice(1)})`),id:q.id,group:q.group}});p.sheet=Object.keys(p.book)[0]??null;p.active=a.active;return {project:validateProject(p)}
  }
  if(['csv','tsv'].includes(suffix))return {table:(await readSource(file)).data,name:base}
  const raw=decoder.decode(await file.arrayBuffer());ok(!raw.includes('\u0000'),'Expected UTF-8 source')
- if(['quion','json'].includes(suffix)||/^\s*\{\s*"(?:queries|name|title)"\s*:/.test(raw)){
+ if(['quoin','quion','json'].includes(suffix)||/^\s*\{\s*"(?:queries|name|title)"\s*:/.test(raw)){
   if(Array.isArray(JSON.parse(raw)))return {table:(await readSource(file)).data,name:base}
   return {project:migrate(raw)}
  }

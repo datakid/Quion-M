@@ -38,18 +38,18 @@ function evaluate(x,n){const v=engine.evaluate(requestFor(x,n),hostFor(project.s
 function convertArchive(p){
  const sources=[],queries=p.queries.map(x=>{
   let code=x.code
-  if(x.data){sources.push({id:x.name,c:x.data.columns,r:x.data.rows,file:'Preview archive',headers:true});code=`Quion.Source(${str(x.name)})`}
+  if(x.data){sources.push({id:x.name,c:x.data.columns,r:x.data.rows,file:'Preview archive',headers:true});code=`Quoin.Source(${str(x.name)})`}
   return {name:x.name,group:x.group,parameter:x.group==='Parameters',steps:steps(code)}
  })
  return {name:p.name,sources,queries,groups:unique(queries.map(x=>x.group)),index:p.queries.findIndex(x=>x.id===p.active)}
 }
 async function openArchive(file){
  const {entries}=await import('./packages/kit-io/index.js'),manifest=JSON.parse((await entries(file)).get('manifest.json'))
- if(manifest.format!=='quion-kit')return convertArchive(await unpack(file))
+ if(!['quoin-kit','quion-kit'].includes(manifest.format))return convertArchive(await unpack(file))
  const {decode}=await import('./packages/kit-io/project.js'),p=await decode(file)
  if(p.docs.some(d=>d.lang!=='m'))fail('Only M archives are supported.')
  if(new Set(p.docs.map(d=>d.name)).size!==p.docs.length)fail('Duplicate M query names. Rename in Kit first.')
- const prev=p.original?JSON.parse(p.original):null,groups=Array.isArray(prev?.groups)?prev.groups.slice():[],sources=Object.entries(p.book).map(([id,[c,...r]])=>{const old=prev?.sources?.find(s=>s.id===id);return {file:'Kit',sheet:id,headers:true,...old,id,c,r:r.map(row=>row.map(v=>v&&typeof v==='object'&&Object.keys(v).length===1&&typeof v.$quionDate==='string'?date(v.$quionDate):v))}})
+ const prev=p.original?JSON.parse(p.original):null,groups=Array.isArray(prev?.groups)?prev.groups.slice():[],sources=Object.entries(p.book).map(([id,[c,...r]])=>{const old=prev?.sources?.find(s=>s.id===id);return {file:'Kit',sheet:id,headers:true,...old,id,c,r:r.map(row=>row.map(v=>v&&typeof v==='object'&&Object.keys(v).length===1&&typeof(v.$quoinDate??v.$quionDate)==='string'?date(v.$quoinDate??v.$quionDate):v))}})
  const queries=p.docs.map((d,i)=>{const old=prev?.queries?.[i],group=d.group||'';if(group&&!groups.includes(group))groups.push(group);return {...old,name:d.name,group,steps:old?.steps&&script(old.steps)===d.code?old.steps:steps(d.code)}})
  return {name:p.name,groups,sources,queries,index:p.docs.findIndex(d=>d.id===p.active)}
 }

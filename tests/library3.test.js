@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import '../m.js'
 import {evaluate} from '../engines/m/index.js'
-const run=code=>evaluate({queries:[{name:'q',code}],active:'q'},globalThis.quionModel.hostFor([]))
+const run=code=>evaluate({queries:[{name:'q',code}],active:'q'},globalThis.quoinModel.hostFor([]))
 const show=v=>v?.r&&v?.c?v.r.map(x=>v.c.map(k=>show(x[k]??null))):Array.isArray(v)?v.map(show):v
 for(const [code,expected] of [
  ['Number.Round(2.5,0,RoundingMode.Up)',3],['Number.Round(2.5,0,RoundingMode.Down)',2],['Number.Round(-2.5,0,RoundingMode.AwayFromZero)',-3],['Number.Round(2.5,0,RoundingMode.TowardZero)',2],['Number.Round(2.5)',2],['Number.Round(2.4,0,RoundingMode.Up)',2],
@@ -30,7 +30,7 @@ for(const [code,expected] of [
  ['Value.Is(1,Int64.Type) or true',true]
 ].filter(c=>!c[0].startsWith('Value.Is(')))test(code,()=>assert.deepEqual(JSON.parse(JSON.stringify(show(run(code)))),expected))
 for(const code of ['Table.FromList({"a,b,c"},Splitter.SplitTextByDelimiter(","),{"x"},null,ExtraValues.Error)','Number.Round(1,0,9)','Table.TransformColumnTypes(#table({"t"},{{"yes"}}),{{"t",type logical}}){0}[t]'])test('refuses '+code.slice(0,50),()=>assert.throws(()=>run(code)))
-const {settle}=globalThis.quionModel
+const {settle}=globalThis.quoinModel
 const bad='Table.TransformColumnTypes(#table({"a","b"},{{"1","x"},{"oops","y"},{"3","z"}}),{{"a",Int64.Type}})'
 test('a bad value marks one cell and keeps the table, as Excel does',()=>{
  const {value,errors}=settle(run(bad))
@@ -50,7 +50,7 @@ for(const [code,expected] of [
  [`Table.AddColumn(${bad},"c",each [b]&"!")[c]`,['x!','y!','z!']],
  [`try List.Sum(${bad}[a]) otherwise "failed"`,'failed']
 ])test(code.slice(0,40)+' with an error cell',()=>assert.deepEqual(JSON.parse(JSON.stringify(run(code))),expected))
-const inLocale=(culture,code)=>evaluate({queries:[{name:'q',code}],active:'q'},globalThis.quionModel.hostFor([],culture))
+const inLocale=(culture,code)=>evaluate({queries:[{name:'q',code}],active:'q'},globalThis.quoinModel.hostFor([],culture))
 for(const [culture,code,expected] of [
  ['en-US','Date.Month(Date.From("05/03/2024"))',5],
  ['ar-EG','Date.Month(Date.From("05/03/2024"))',3],

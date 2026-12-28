@@ -1,4 +1,4 @@
-# Quion M — web workbench
+# Quoin M — web workbench
 
 This is an independent browser implementation of a subset of Power Query M. No native wrapper, service, deployment or Microsoft affiliation. This project does not update the upstream repository.
 
@@ -14,12 +14,12 @@ Serve this directory on localhost or HTTPS, for example `python -m http.server 8
 
 - On first use, the Sales Analysis example opens Orders. Select a step to see its preview. Right-click a column, cell, query or step for actions. Use Ctrl/Cmd+K or the search button for commands. Escape stops the main preview. Arrow keys move through a focused preview; Ctrl/Cmd+C copies the active cell. Use the header menu for an entire column.
 - Enter applies the current formula. Apply before navigating. Home → Advanced Editor opens the bundled CodeMirror editor. Insert function searches runtime registrations. Format reindents any expression and keeps comments; it changes only whitespace. The diagnostic button jumps within the current source. Done commits drafts even when preview fails. Undo keeps up to 20 checkpoints in memory.
-- File → Download Project or Ctrl/Cmd+S saves the workbook as JSON `.quion`, including local snapshots. Opening a different workbook replaces the current project after confirmation. Reopen a downloaded copy to check it before relying on it. Existing preview v1 and M-only Kit v1 archives can be converted; metadata is not guaranteed to round-trip.
+- File → Download Project or Ctrl/Cmd+S saves the workbook as JSON `.quoin`, including local snapshots. Opening a different workbook replaces the current project after confirmation. Reopen a downloaded copy to check it before relying on it. Existing preview v1 and M-only Kit v1 archives can be converted; metadata is not guaranteed to round-trip.
 - File → Download Source ZIP fetches all application files, tests, notices and docs listed in `source.js`. No open workbook is archived. If a host blocks static file downloads, export this project from the site editor instead.
 
 ## Desktop app
 
-`desktop/` is a Rust (Tauri 2) shell around the same workbench. It reads `File.Contents` and `Folder.Files` paths straight from disk after you allow each one, "Refresh Preview" re-reads them, exports use the native Save dialog, and `.pq` and `.quion` files open with it.
+`desktop/` is a Rust (Tauri 2) shell around the same workbench. It reads `File.Contents` and `Folder.Files` paths straight from disk after you allow each one, "Refresh Preview" re-reads them, exports use the native Save dialog, and `.pq` and `.quoin` files open with it.
 
 Installers for Windows, macOS and Linux are attached to each "Desktop" run under Actions. They are unsigned, so Windows SmartScreen and macOS Gatekeeper will warn. To build locally: `cd desktop && npx @tauri-apps/cli@2.13.0 build`.
 
@@ -31,7 +31,7 @@ Dates and numbers in text are read with the project locale shown in the status b
 
 To run an existing workbook: File → Inspect Workbook Queries, keep "Load named tables and ranges" checked so `Excel.CurrentWorkbook` resolves, then use "Choose file" on any query that reports an unmapped path. A mapped Excel file supplies every sheet, table and named range under that path to `Excel.Workbook`. `Folder.Files` offers a multi-file picker and works with the Excel "combine files" pattern.
 
-Use trusted, modest files. File → Import M reviews a standalone expression or named section members before importing. UTF-8 and BOM-marked UTF-16 are supported. Duplicate names are skipped, not rebound. Export M writes the selected query; Export Section writes all query expressions into one Section1 `.pq`. Section attributes, group metadata and comments outside expressions are not preserved in regenerated code. Opt in at import to keep a separate original in origin-private storage (OPFS quion-originals). File → Query Inventory shows references, unresolved symbols, path bindings and locally retained originals. These bytes are not in a .quion or source ZIP, and may remain after a query is removed. Keep independent originals.
+Use trusted, modest files. File → Import M reviews a standalone expression or named section members before importing. UTF-8 and BOM-marked UTF-16 are supported. Duplicate names are skipped, not rebound. Export M writes the selected query; Export Section writes all query expressions into one Section1 `.pq`. Section attributes, group metadata and comments outside expressions are not preserved in regenerated code. Opt in at import to keep a separate original in origin-private storage (OPFS quion-originals). File → Query Inventory shows references, unresolved symbols, path bindings and locally retained originals. These bytes are not in a .quoin or source ZIP, and may remain after a query is removed. Keep independent originals.
 
 Import Workbook reads cached worksheet values separately from File → Inspect Workbook Queries. The latter is experimental: it looks for version-zero DataMashup payloads in relationship-linked or numbered custom XML parts of XLSX/XLSM and M expressions in PBIT DataModelSchema. ZIP limit 8 MiB compressed, 16 MiB expanded, 512 entries. Not a general container reader, no macro or Excel formula execution. Encryption, some package variants, associations and metadata are not supported. Test on copies.
 
@@ -41,7 +41,7 @@ New Source supports local JSON, CSV/TSV, worksheets and entered data. Delimited 
 
 `index.html` loads the existing classic JavaScript controllers, `ui.js`, `viewer.js`, `controls.js` and `imports.js`. `parser.js` adapts the query model to `engines/m/index.js`; the page and `worker.js` use the same `m.js` host bindings. Local supporting modules are in `packages/`. Styles load in order: `style.css`, `workbench.css`, `controls.css`. No framework change. See [dependencies](docs/research/THIRD_PARTY.md).
 
-IndexedDB `quion-v1` → `workspace` → `current` stores the project name, groups, selection index, queries with ordered steps and templates, and source snapshots with column names, row arrays and provenance. Storage belongs to the browser profile and origin. It is not shared across domains. Theme uses localStorage `quion-m-theme`. Data, including unused snapshots, may be sensitive. No uploads. The preview cache is in memory, up to eight eligible results keyed by selected step, transitive query code and source identities. Refresh Preview clears it. The worker stays running between previews and keeps source data, with a two-minute default timeout, a Cancel button and a preview ceiling of 1,000,000 rows, 500 columns or twenty million cells. These are not hard memory guarantees.
+IndexedDB `quion-v1` → `workspace` → `current` stores the project name, groups, selection index, queries with ordered steps and templates, and source snapshots with column names, row arrays and provenance. Storage belongs to the browser profile and origin. It is not shared across domains. Theme uses localStorage `quoin-m-theme`. Data, including unused snapshots, may be sensitive. No uploads. The preview cache is in memory, up to eight eligible results keyed by selected step, transitive query code and source identities. Refresh Preview clears it. The worker stays running between previews and keeps source data, with a two-minute default timeout, a Cancel button and a preview ceiling of 1,000,000 rows, 500 columns or twenty million cells. These are not hard memory guarantees.
 
 ## M review and evaluation changes
 

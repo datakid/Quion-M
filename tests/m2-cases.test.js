@@ -7,7 +7,7 @@ import '../m.js'
 
 const stricter=new Set(['M-let-duplicate-name'])
 const cases=fs.readFileSync(new URL('../docs/research/M/cases.jsonl',import.meta.url),'utf8').trim().split('\n').map(JSON.parse)
-const value=code=>evaluate({active:'Q',queries:[{name:'Q',code}]},globalThis.quionModel.hostFor([]))
+const value=code=>evaluate({active:'Q',queries:[{name:'Q',code}]},globalThis.quoinModel.hostFor([]))
 
 for(const c of cases){
  const code=c.inputRef?.text

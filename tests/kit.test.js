@@ -11,7 +11,7 @@ for(const app of ['m'])test('blank and draft round trip '+app,async()=>{
  const p=blank(app);assert.deepEqual(await decode(encode(p)),p);p.docs[0].code='😀\r\ninvalid(';p.docs.push(part('m','Second','1'));assert.deepEqual((await inspect(encode(p))).project,p)
 })
 test('M unused dates and groups survive',async()=>{
- const raw=JSON.stringify({name:'M',index:0,groups:['empty'],queries:[{name:'A',steps:[{k:'X',code:'5'}]}],sources:[{id:'unused',c:['D'],r:[[{$quionDate:'2025-02-10'}]]}]});const p=await decode(encode(migrate(raw)));assert.equal(p.original,raw);assert.deepEqual(p.settings.groups,['empty']);assert.equal(p.book.unused[1][0].$quionDate,'2025-02-10')
+ const raw=JSON.stringify({name:'M',index:0,groups:['empty'],queries:[{name:'A',steps:[{k:'X',code:'5'}]}],sources:[{id:'unused',c:['D'],r:[[{$quoinDate:'2025-02-10'}]]}]});const p=await decode(encode(migrate(raw)));assert.equal(p.original,raw);assert.deepEqual(p.settings.groups,['empty']);assert.equal(p.book.unused[1][0].$quoinDate,'2025-02-10')
 })
 test('preview v1 is still readable',async()=>{const file=pack({id:'p',name:'P',active:'a',queries:[{id:'a',name:'Q',code:'1',group:'Queries'}]});assert.equal((await inspect(file)).project.docs[0].code,'1')})
 test('unknown versions, duplicate ID, corrupt data and paths refused',async()=>{
@@ -20,7 +20,7 @@ test('unknown versions, duplicate ID, corrupt data and paths refused',async()=>{
 test('CSV quoting and rectangularity',()=>{assert.deepEqual(delimited('A,B\r\n"a,b",2').rows,[['a,b','2']]);assert.throws(()=>delimited('A,B\n1'))})
 test('M typed grouping',()=>{
  const code='let Source = #table({"Region", "Amount"}, {{"N", "5"}, {"N", "7"}, {"S", "1"}}), Typed = Table.TransformColumnTypes(Source, {{"Amount", type number}}), Summary = Table.Group(Typed, {"Region"}, {{"Total", each List.Sum([Amount])}}) in Summary'
- const result=evaluate({active:'Q',queries:[{name:'Q',code}]},globalThis.quionModel.hostFor([]));assert.deepEqual(result.col('Total'),[12,1])
+ const result=evaluate({active:'Q',queries:[{name:'Q',code}]},globalThis.quoinModel.hostFor([]));assert.deepEqual(result.col('Total'),[12,1])
 })
 test('virtual extent',()=>assert.equal(million.get(999999,49),50000000))
 test('runtime rejects replaced work and ignores stale replies',async()=>{

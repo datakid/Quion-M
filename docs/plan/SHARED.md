@@ -1,10 +1,10 @@
-# Shared architecture · Quion Kit
+# Shared architecture · Quoin Kit
 
-**Proposed implementation, not approved.** Owner: M agent. D and V consume versioned interfaces, request changes via the owner, never fork. Read [Fable §§1–3,7–13](fable/PLAN.md), [board](fable/index.html.txt), [source audit](AUDIT.md), [trace and decisions](TRACE.md), [research](RESEARCH.md), [M](M.md), [D](DAX.md), [V](VBA.md). Baselines: [quion-M](https://github.com/datakid/quion-M) and [quion-D](https://github.com/datakid/quion-D).
+**Proposed implementation, not approved.** Owner: M agent. D and V consume versioned interfaces, request changes via the owner, never fork. Read [Fable §§1–3,7–13](fable/PLAN.md), [board](fable/index.html.txt), [source audit](AUDIT.md), [trace and decisions](TRACE.md), [research](RESEARCH.md), [M](M.md), [D](DAX.md), [V](VBA.md). Baselines: [quoin-M](https://github.com/datakid/quoin-M) and [quoin-D](https://github.com/datakid/quoin-D).
 
 ## Ask before work
 
-Please provide Fable's complete original ZIP including brand/tokens.css, five original SVGs, css/board.css and js/board.js, any later addenda, intended target repository/branch, permission and licence, browser/device baseline, and redacted exports of **both** JSON `.quion` shapes including mixed D/V. Confirm decisions A1–A5 and C1–C8 in TRACE. Request goldens and app fixtures via the three linked plans. Do not send live company data. Reconcile archive inventory and any text differences before freezing scope. No replacement brand assets.
+Please provide Fable's complete original ZIP including brand/tokens.css, five original SVGs, css/board.css and js/board.js, any later addenda, intended target repository/branch, permission and licence, browser/device baseline, and redacted exports of **both** JSON `.quoin` shapes including mixed D/V. Confirm decisions A1–A5 and C1–C8 in TRACE. Request goldens and app fixtures via the three linked plans. Do not send live company data. Reconcile archive inventory and any text differences before freezing scope. No replacement brand assets.
 
 ## K · foundation, before parallel app work
 
@@ -18,8 +18,8 @@ One TypeScript monorepo, Vite web builds, Vitest in Node and CI. Three separate 
 
 ### K.b · persistence and migration
 
-- `.quion` ZIP contains `manifest.json` with `format`, `app`, `schemaVersion`, `engineVersion`; propose a typed part index, separate `.pq/.dax/.bas/.cls` source files, data files, lineage and settings. Preserve `.frm` input separately pending round-trip policy. Keep stable IDs independent of names. Validate unique paths, supported versions, references and lengths before commit. Unknown future version: refuse write, keep original. ZIP itself is not a readable Git diff; confirm unpacked review policy C3.
-- Detect by content. M legacy [data.js](https://github.com/datakid/quion-M/blob/main/data.js#L12-L16): read `quion-v1/workspace/current` only on original origin with consent, otherwise import export. Preserve groups, index, parameters, descriptions, step `k/code`, `sources` including unused snapshots, headers, `$quionDate` vs native Date. Label reconstructed script as reconstructed. D legacy [app.js](https://github.com/datakid/quion-D/blob/main/app.js) and [actions.js](https://github.com/datakid/quion-D/blob/main/actions.js): `quion.workspace.1`, `book`, mixed `docs`, `current`, `active`, `mode`, `size`, `title`. Preserve doc ordering, both selections, types as stored. Never infer lost formulas. Propose paired D/V projects plus retained original, pending C2.
+- `.quoin` ZIP contains `manifest.json` with `format`, `app`, `schemaVersion`, `engineVersion`; propose a typed part index, separate `.pq/.dax/.bas/.cls` source files, data files, lineage and settings. Preserve `.frm` input separately pending round-trip policy. Keep stable IDs independent of names. Validate unique paths, supported versions, references and lengths before commit. Unknown future version: refuse write, keep original. ZIP itself is not a readable Git diff; confirm unpacked review policy C3.
+- Detect by content. M legacy [data.js](https://github.com/datakid/quoin-M/blob/main/data.js#L12-L16): read `quion-v1/workspace/current` only on original origin with consent, otherwise import export. Preserve groups, index, parameters, descriptions, step `k/code`, `sources` including unused snapshots, headers, `$quoinDate` vs native Date. Label reconstructed script as reconstructed. D legacy [app.js](https://github.com/datakid/quoin-D/blob/main/app.js) and [actions.js](https://github.com/datakid/quoin-D/blob/main/actions.js): `quoin.workspace.1`, `book`, mixed `docs`, `current`, `active`, `mode`, `size`, `title`. Preserve doc ordering, both selections, types as stored. Never infer lost formulas. Propose paired D/V projects plus retained original, pending C2.
 - Back up source and destination, stage a fresh revision, compare inventory and typed values, reopen via Host, show reconciliation, confirm commit only if neither revision changed. On collision, ambiguity, cancellation, quota loss or failed verification, keep both originals and report. Never clear legacy storage. Test empty groups, malformed shape, reimport, prior destination, dates, mixed languages, interrupted writes and cross-origin manual export.
 
 ### K.c · execution and proof
@@ -36,7 +36,7 @@ Shared shell, panes, tabs, palette, focus restoration, status readout, virtualiz
 
 ## T · desktop only after each app's web gate
 
-M then V and D. Same web build and engines; swap Host for Tauri, minimal capability allowlist, selected paths only, strict CSP, no remote content. Add folders, native menus, recents, file watching, multi-window, associations `.quion/.pq/.bas` with explicit conflict handling. Test worker, regex, storage and parity offline on Windows WebView2 and macOS WKWebView. Budget signing/notarisation. Demo: installed apps double-click supported files offline and pass same tests. Rust/WASM only after profiling and separate approval; local Excel/Power BI verification bridge research only.
+M then V and D. Same web build and engines; swap Host for Tauri, minimal capability allowlist, selected paths only, strict CSP, no remote content. Add folders, native menus, recents, file watching, multi-window, associations `.quoin/.pq/.bas` with explicit conflict handling. Test worker, regex, storage and parity offline on Windows WebView2 and macOS WKWebView. Budget signing/notarisation. Demo: installed apps double-click supported files offline and pass same tests. Rust/WASM only after profiling and separate approval; local Excel/Power BI verification bridge research only.
 
 ## S · suite last
 

@@ -21,7 +21,7 @@ in
 `
 const file=harness(text,x=>`Expression.Evaluate(${x}, #shared)`)
 const local=harness(code=>`() => ${code}`,x=>`${x}()`)
-const run=code=>evaluate({active:'Q',queries:[{name:'Q',code}]},globalThis.quionModel.hostFor([]))
+const run=code=>evaluate({active:'Q',queries:[{name:'Q',code}]},globalThis.quoinModel.hostFor([]))
 
 if(process.env.M2_WRITE)fs.writeFileSync(at('check.pq'),file)
 for(const c of cases)test('oracle '+c.id,()=>assert.equal(run(`(${c.code}) = (${c.expected})`),true))

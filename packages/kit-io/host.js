@@ -20,13 +20,13 @@ export class WebHost{
  async readDir(){if(!window.showDirectoryPicker)unsupported();const root=await window.showDirectoryPicker(),files=[];for await(const item of root.values()){if(files.length>=512)throw Error('Directory exceeds 512 items');files.push(item)}return files}
  async checkpoint(blob){
   if(!navigator.storage?.getDirectory)unsupported()
-  const root=await navigator.storage.getDirectory(),key='quion-'+crypto.randomUUID()+'.quion',handle=await root.getFileHandle(key,{create:true}),w=await handle.createWritable()
+  const root=await navigator.storage.getDirectory(),key='quoin-'+crypto.randomUUID()+'.quoin',handle=await root.getFileHandle(key,{create:true}),w=await handle.createWritable()
   await w.write(blob);await w.close()
   const db=await this.db(),file=await handle.getFile();if(file.size!==blob.size)throw Error('Snapshot size mismatch')
   await new Promise((resolve,reject)=>{const tx=db.transaction('copies','readwrite');tx.objectStore('copies').add({key,time:Date.now(),size:file.size});tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error)})
   return key
  }
- async db(){return new Promise((resolve,reject)=>{const req=indexedDB.open('quion-kit-1',1);req.onupgradeneeded=()=>req.result.createObjectStore('copies',{keyPath:'key'});req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)})}
+ async db(){return new Promise((resolve,reject)=>{const req=indexedDB.open('quoin-kit-1',1);req.onupgradeneeded=()=>req.result.createObjectStore('copies',{keyPath:'key'});req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)})}
  async snapshots(){const db=await this.db();return new Promise((resolve,reject)=>{const req=db.transaction('copies').objectStore('copies').getAll();req.onsuccess=()=>resolve(req.result.sort((a,b)=>b.time-a.time));req.onerror=()=>reject(req.error)})}
  async restore(key){const root=await navigator.storage.getDirectory();return (await root.getFileHandle(key)).getFile()}
 }

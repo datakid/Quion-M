@@ -1,6 +1,6 @@
 (()=>{
 const make=(tag,props)=>Object.assign(document.createElement(tag),props)
-window.quionAsk=(message,value)=>new Promise(done=>{
+window.quoinAsk=(message,value)=>new Promise(done=>{
  const box=make('dialog',{className:'ask'}),form=make('form',{method:'dialog'}),text=make('p',{textContent:message}),row=make('div',{})
  const input=value===undefined?null:make('input',{value,ariaLabel:message}),no=make('button',{value:'no',textContent:'Cancel'}),yes=make('button',{value:'yes',textContent:'OK'})
  row.append(no,yes);form.append(text,...input?[input]:[],row);box.append(form);document.body.append(box)

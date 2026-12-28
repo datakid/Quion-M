@@ -1,6 +1,6 @@
 # Requirements traceability & approval register
 
-**Status: draft, not signed off.** User requirements U; Fable references F by section and line of [original PLAN](fable/PLAN.md); visual details B from [board](fable/index.html.txt); source evidence P in [audit](AUDIT.md). [Original inventory](fable/README.md) · [M repository](https://github.com/datakid/quion-M) · [D/V repository](https://github.com/datakid/quion-D). Ask for original archive, versioned branches, decisions below, named approver, redacted legacy exports, native fixtures and target builds. All proof below is **required**, not claimed. Quantities are Fable proposals, not approved changes or achieved results.
+**Status: draft, not signed off.** User requirements U; Fable references F by section and line of [original PLAN](fable/PLAN.md); visual details B from [board](fable/index.html.txt); source evidence P in [audit](AUDIT.md). [Original inventory](fable/README.md) · [M repository](https://github.com/datakid/quoin-M) · [D/V repository](https://github.com/datakid/quoin-D). Ask for original archive, versioned branches, decisions below, named approver, redacted legacy exports, native fixtures and target builds. All proof below is **required**, not claimed. Quantities are Fable proposals, not approved changes or achieved results.
 
 ## Intake and decision gates
 

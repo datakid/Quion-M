@@ -1,7 +1,7 @@
 import '../../m.js'
 import {evaluate} from '../../engines/m/index.js'
 import {inspect,validateProject} from '../kit-io/project.js'
-const {hostFor,table,Tbl}=globalThis.quionModel
+const {hostFor,table,Tbl}=globalThis.quoinModel
 function check(d){
  if(!d.code.trim())throw Error('Empty source')
  if(d.code.length>500000)throw Error('Source exceeds 500,000 characters')
@@ -10,7 +10,7 @@ function process(p,run,progress){
  validateProject(p);const doc=p.docs.find(d=>d.id===p.active),book=p.book
  check(doc);let result,notes=['Structural checks only · experimental interpreter']
   const queries=p.docs.filter(x=>x.lang==='m').map(({name,code})=>({name,code}));if(new Set(queries.map(x=>x.name)).size!==queries.length)throw Error('Duplicate query name')
-  const revive=v=>v&&typeof v==='object'&&typeof v.$quionDate==='string'&&Object.keys(v).length===1?new Date(v.$quionDate):v
+  const revive=v=>v&&typeof v==='object'&&typeof(v.$quoinDate??v.$quionDate)==='string'&&Object.keys(v).length===1?new Date((v.$quoinDate??v.$quionDate)):v
   const sources=Object.entries(book).map(([id,[c,...r]])=>({id,c,r:r.map(row=>row.map(revive)),file:id,sheet:id,headers:true})),host=hostFor(sources),req={queries,active:doc.name},meta=evaluate({...req,inspect:true},host)
   notes=[...meta.steps.map(s=>'Step · '+s.name),...meta.refs.map(s=>'Reference · '+s)]
   if(run){progress('Evaluating M');const t=table(evaluate(req,host));if(t.r.length>100000||t.c.length>500||t.r.length*t.c.length>2000000)throw Error('Preview budget exceeded');result={out:[t.c,...t.r.map(r=>t.c.map(k=>r[k] instanceof Tbl?'Table':typeof r[k]==='function'?'Function':r[k]))],logs:[]}}

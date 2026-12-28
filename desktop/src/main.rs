@@ -1,6 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use quion_m::{decode_name, is_network, list, openable, requested, Grants};
+use quoin_m::{decode_name, is_network, list, openable, requested, Grants};
 use serde::Serialize;
 use tauri::{ipc, AppHandle, State, Url, WebviewUrl, WebviewWindowBuilder};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons};
@@ -42,7 +42,7 @@ async fn open_source(
     }
     let files = if folder {
         list(&root)?
-    } else if quion_m::readable(&root) && root.is_file() {
+    } else if quoin_m::readable(&root) && root.is_file() {
         vec![root.clone()]
     } else {
         return Err(format!("File not found or unsupported: {path}"));
@@ -109,7 +109,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![open_source, read_source, save_file, startup_file])
         .setup(|app| {
             WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
-                .title("Quion M")
+                .title("Quoin M")
                 .inner_size(1280.0, 800.0)
                 .min_inner_size(720.0, 520.0)
                 .disable_drag_drop_handler()
@@ -119,5 +119,5 @@ fn main() {
             Ok(())
         })
         .run(tauri::generate_context!())
-        .expect("Quion M could not start");
+        .expect("Quoin M could not start");
 }

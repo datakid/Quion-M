@@ -7,7 +7,7 @@ const signatures={
  'Table.ExpandTableColumn':'table, column, columnNames, optional newColumnNames', 'Text.Combine':'texts, optional separator',
  'Text.Contains':'text, substring, optional comparer','Number.FromText':'text, optional culture','List.Accumulate':'list, seed, accumulator',
  'List.Transform':'list, transform','List.Select':'list, selection','List.Generate':'initial, condition, next, optional selector','List.Sum':'list',
- 'File.Contents':'path','Excel.Workbook':'snapshot, optional useHeaders','Quion.Source':'snapshotName','Value.Metadata':'value','Value.ReplaceMetadata':'value, metadata'
+ 'File.Contents':'path','Excel.Workbook':'snapshot, optional useHeaders','Quoin.Source':'snapshotName','Value.Metadata':'value','Value.ReplaceMetadata':'value, metadata'
 }
 export function outline(code,lang){
  const pattern={m:/^\s*(#".*?"|[\w.]+)\s*=/gm}[lang]

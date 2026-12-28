@@ -159,7 +159,7 @@ function transformList(xs,f){
 const mArity=new Map()
 for(const [lo,hi,names] of [
  [0,0,'Excel.CurrentWorkbook Splitter.SplitByNothing'],
- [1,1,'Logical.FromText Logical.ToText Duration.From Duration.TotalSeconds Duration.TotalMinutes Duration.TotalHours Duration.TotalDays Duration.Days Duration.Hours Duration.Minutes Duration.Seconds DateTimeZone.RemoveZone DateTimeZone.ZoneHours DateTimeZone.ZoneMinutes Value.Metadata Quion.Source File.Contents Json.Document List.Sum List.Product List.Count List.Average List.Distinct List.NonNullCount List.RemoveNulls List.Positions List.Reverse List.IsEmpty List.Single List.Zip List.Combine List.Median List.AllTrue List.AnyTrue Table.RowCount Table.ColumnCount Table.ColumnNames Table.ToRows Table.ToRecords Table.ToColumns Table.Combine Table.Buffer Table.IsEmpty Table.ReverseRows Table.DemoteHeaders Record.FieldNames Record.FieldValues Record.FieldCount Record.Combine Record.ToTable Splitter.SplitTextByAnyDelimiter Combiner.CombineTextByEachDelimiter Text.Length Text.Upper Text.Lower Text.From Text.Clean Text.Reverse Text.Proper Text.ToList Number.Abs Number.Sqrt Number.Sign Number.IsEven Number.IsOdd Number.Log Date.From Date.FromText Date.Day Date.Month Date.Year Date.QuarterOfYear Date.MonthName Date.DayOfWeekName Date.DaysInMonth Date.StartOfMonth Date.EndOfMonth Date.StartOfYear Date.EndOfYear Time.Hour Time.Minute Time.Second Time.From Binary.Length Binary.FromList Binary.ToList Binary.Combine #binary'],
+ [1,1,'Logical.FromText Logical.ToText Duration.From Duration.TotalSeconds Duration.TotalMinutes Duration.TotalHours Duration.TotalDays Duration.Days Duration.Hours Duration.Minutes Duration.Seconds DateTimeZone.RemoveZone DateTimeZone.ZoneHours DateTimeZone.ZoneMinutes Value.Metadata Quoin.Source File.Contents Json.Document List.Sum List.Product List.Count List.Average List.Distinct List.NonNullCount List.RemoveNulls List.Positions List.Reverse List.IsEmpty List.Single List.Zip List.Combine List.Median List.AllTrue List.AnyTrue Table.RowCount Table.ColumnCount Table.ColumnNames Table.ToRows Table.ToRecords Table.ToColumns Table.Combine Table.Buffer Table.IsEmpty Table.ReverseRows Table.DemoteHeaders Record.FieldNames Record.FieldValues Record.FieldCount Record.Combine Record.ToTable Splitter.SplitTextByAnyDelimiter Combiner.CombineTextByEachDelimiter Text.Length Text.Upper Text.Lower Text.From Text.Clean Text.Reverse Text.Proper Text.ToList Number.Abs Number.Sqrt Number.Sign Number.IsEven Number.IsOdd Number.Log Date.From Date.FromText Date.Day Date.Month Date.Year Date.QuarterOfYear Date.MonthName Date.DayOfWeekName Date.DaysInMonth Date.StartOfMonth Date.EndOfMonth Date.StartOfYear Date.EndOfYear Time.Hour Time.Minute Time.Second Time.From Binary.Length Binary.FromList Binary.ToList Binary.Combine #binary'],
  [1,1,'List.Intersect List.Union List.Mode Date.StartOfQuarter Date.EndOfQuarter Date.DayOfYear'],
  [2,2,'Number.IntegerDivide List.Difference List.Split Text.At Text.PositionOfAny Record.RenameFields Record.ReorderFields Table.TransformColumnNames Table.ReplaceErrorValues'],
  [1,2,'List.RemoveFirstN List.RemoveLastN Table.RemoveFirstN Table.RemoveRowsWithErrors Table.SelectRowsWithErrors'],
@@ -199,7 +199,7 @@ for(const [lo,hi,names] of [
  [3,6,'Table.SplitColumn'],
  [3,3,'Table.AddKey'],
  [1,2,'Table.FromRows'],
- [1,2,'Table.FromRecords'],
+ [1,3,'Table.FromRecords'],
  [1,2,'Table.FromColumns'],
  [1,5,''],
  [3,3,'List.DateTimes List.Times List.Durations Comparer.Equals'],
@@ -235,7 +235,8 @@ function hostFor(sources=[],culture){
  if(culture!=null&&!cultures[culture])throw Error('Unsupported locale: '+culture)
  activeCulture=culture??'en-US'
  const bindings={...lib,...extended()}
- bindings['Quion.Source']=key=>{const s=sources.find(x=>x.id===key);if(!s)throw Object.assign(Error('Missing source: '+key),{hard:true});const t=fromRows(s.c,s.r);t.t=s.types||{};return t}
+ bindings['Quoin.Source']=key=>{const s=sources.find(x=>x.id===key);if(!s)throw Object.assign(Error('Missing source: '+key),{hard:true});const t=fromRows(s.c,s.r);t.t=s.types||{};return t}
+ bindings['Quion.Source']=bindings['Quoin.Source']
  bindings['Excel.CurrentWorkbook']=()=>new Tbl(['Name','Content'],sources.map(s=>({Name:s.id,get Content(){return fromRows(s.c,s.r)}})))
  const handles=new WeakSet
  bindings['File.Contents']=path=>{if(typeof path!=='string'||!path)fail('Expected a nonempty file path');const list=sources.filter(x=>x.path===path);if(!list.length)throw Object.assign(Error('Map this path in Sources: '+path),{hard:true});handles.add(list);return list}
@@ -246,6 +247,22 @@ function hostFor(sources=[],culture){
  bindings['Excel.Workbook']=(list,headers=false,delayTypes=null)=>{snapshot(list);if(delayTypes!==null&&typeof delayTypes!=='boolean')throw Error('Unsupported Excel.Workbook delayTypes option');if(headers!==null&&typeof headers!=='boolean')throw Error('Unsupported Excel.Workbook header options');return new Tbl(['Name','Data','Item','Kind','Hidden'],list.map(s=>({Name:(s.kind&&s.kind!=='Sheet'?s.name:s.sheet)||s.id,Item:(s.kind&&s.kind!=='Sheet'?s.name:s.sheet)||s.id,Kind:s.kind==='Table'?'Table':s.kind==='Range'?'DefinedName':'Sheet',Hidden:false,get Data(){if(s.kind==='Table')return fromRows(s.c,s.r);let raw=s.headers===false?s.r:[s.c,...s.r];return headers?fromRows(raw[0].map(String),raw.slice(1)):fromRows(cols(s.c.length),raw)}})))}
  bindings['Json.Document']=x=>{if(x instanceof Uint8Array)x=new TextDecoder('utf-8',{fatal:true}).decode(x);if(Array.isArray(x)){snapshot(x);if(x.length!==1)fail('Expected one JSON snapshot');const s=x[0];return fromRows(s.c,s.r).r}try{return JSON.parse(x)}catch{fail('Invalid JSON text')}}
  bindings['Csv.Document']=(list,options=null,...rest)=>{
+  if(typeof list==='string'||list instanceof Uint8Array){
+   const settings=typeof options==='number'?{Columns:options}:options??{},{Delimiter=',',Columns,Encoding,QuoteStyle=1}=settings
+   if(rest.length||Object.keys(settings).some(k=>!['Delimiter','Columns','Encoding','QuoteStyle'].includes(k))||typeof Delimiter!=='string'||Delimiter.length!==1||'"\r\n'.includes(Delimiter)||Encoding!=null&&Encoding!==65001||![0,1].includes(QuoteStyle))throw Object.assign(Error('Unsupported Csv.Document options'),{hard:true})
+   const text=typeof list==='string'?list:new TextDecoder('utf-8',{fatal:true}).decode(list),rows=[];let row=[],cell='',quoted=false
+   for(let i=0;i<text.length;i++){const ch=text[i]
+    if(quoted){if(ch!=='"')cell+=ch;else if(text[i+1]==='"'){cell+='"';i++}else quoted=false}
+    else if(ch==='"'&&QuoteStyle===1&&cell==='')quoted=true
+    else if(ch===Delimiter){row.push(cell);cell=''}
+    else if(ch==='\n'||ch==='\r'){if(ch==='\r'&&text[i+1]==='\n')i++;row.push(cell);rows.push(row);row=[];cell=''}
+    else cell+=ch}
+   if(quoted)fail('Unterminated quoted field')
+   if(cell!==''||row.length){row.push(cell);rows.push(row)}
+   const width=Array.isArray(Columns)?Columns.length:Columns??rows[0]?.length??0
+   if(!Number.isInteger(width)||width<1||width>500)throw Object.assign(Error('Unsupported Csv.Document column count'),{hard:true})
+   return fromRows(Array.isArray(Columns)?Columns:cols(width),rows.map(r=>Array.from({length:width},(_,i)=>r[i]??'')))
+  }
   snapshot(list);if(list.length!==1)fail('Expected one delimited snapshot')
   if(rest.length||options!==null&&typeof options!=='number'&&(typeof options!=='object'||Object.keys(options).some(k=>!['Delimiter','Columns','Encoding','QuoteStyle','CsvStyle'].includes(k))))throw Object.assign(Error('Unsupported Csv.Document options'),{hard:true})
   const source=list[0],rows=source.headers===false?source.r:[source.c,...source.r]
@@ -260,6 +277,7 @@ function hostFor(sources=[],culture){
  const combine=bindings['Text.Combine'],numbers=bindings['List.Numbers']
  bindings['Text.Combine']=(items,...rest)=>{if(Array.isArray(items)&&items.some(x=>x!==null&&typeof x!=='string'))fail('Text.Combine needs a list of text');return combine(items,...rest)}
  bindings['List.Numbers']=(start,count,...rest)=>{if(typeof start!=='number'||rest.length&&typeof rest[0]!=='number')fail('List.Numbers needs numbers');return numbers(start,count,...rest)}
+ for(const [min,max,names] of [[0,1,'BinaryFormat.Binary'],[1,1,'BinaryFormat.Record Type.ListItem Type.RecordFields Type.IsOpenRecord Type.OpenRecord Type.ClosedRecord Type.TableRow'],[1,2,'BinaryFormat.Text BinaryFormat.List'],[2,2,'BinaryFormat.ByteOrder Type.TableColumn']])for(const name of names.split(' '))mArity.set(name,[min,max])
  for(const [name,[min,max]] of mArity){
   const fn=bindings[name];if(typeof fn!=='function')continue
   bindings[name]=(...args)=>{
@@ -269,7 +287,7 @@ function hostFor(sources=[],culture){
  }
  return {bindings,arity:mArity,Tbl,eq,index(a,i,optional){const rows=a instanceof Tbl?a.r:a;if(!Array.isArray(rows))fail('Table or list required');if(i&&typeof i==='object'){const hits=rows.filter(x=>Object.keys(i).every(k=>eq(x[k],i[k])));return optional&&!hits.length?null:hits.length===1?hits[0]:fail('Expected one matching row; found '+hits.length)}if(!Number.isInteger(i)||i<0||i>=rows.length)fail('Index out of bounds');return rows[i]}}
 }
-globalThis.quionModel={hostFor,table,Tbl,settle,cultures:Object.keys(cultures)}
+globalThis.quoinModel={hostFor,table,Tbl,settle,cultures:Object.keys(cultures)}
 function extended(){
  const valid=(ok,msg)=>{if(!ok)fail(msg)}
  const stamp=(kind,parts)=>Object.freeze({$kind:kind,...parts})
@@ -484,7 +502,7 @@ function extended(){
  periods['Binary.ApproximateLength']=nil(data=>binary(data).length)
  periods['Binary.Buffer']=nil(data=>binary(data).slice())
  const formats=new WeakMap
- const layout=(size,read)=>{const apply=x=>read(binary(x),{at:0},false);formats.set(apply,{size,read});return apply}
+ const layout=(size,read)=>{const apply=(x,...extra)=>{valid(!extra.length,'Unsupported overload');return read(binary(x),{at:0},false)};formats.set(apply,{size,read});return apply}
  const shape=f=>{const found=formats.get(f);valid(found,'Unsupported binary format');return found}
  const count=n=>{valid(Number.isInteger(n)&&n>=0&&n<=1000000,'Count required');return n}
  const consume=(all,cursor,n)=>{valid(cursor.at+n<=all.length,'Binary too short');const from=cursor.at;cursor.at+=n;return from}
@@ -542,7 +560,7 @@ function extended(){
  const typed=(t,c)=>{if(c?.fields)t.t=rec(c.fields.map(f=>[f.name,f.spec.name]));return t}
  Object.assign(out,{
   'Table.FromRows':(r,c)=>typed(fromRows(shaped(c,r[0]?.length||0),r),c),
-  'Table.FromRecords':(r,c)=>c==null?records(r):typed(records(r).select(shaped(c)),c),
+  'Table.FromRecords':(r,c,missing=0)=>{valid([0,1,2].includes(missing),'Invalid MissingField');if(missing===2){const names=c==null?unique(r.flatMap(Object.keys)):shaped(c);r=r.map(x=>Object.fromEntries(names.map(k=>[k,Object.hasOwn(x,k)?x[k]:null])))}return c==null?records(r):typed(records(r).select(shaped(c)),c)},
   'Table.FromColumns':(columns,c)=>{const names=shaped(c,columns.length);valid(names.length===columns.length,'Column count mismatch');const height=Math.max(0,...columns.map(x=>x.length));return typed(fromRows(names,Array.from({length:height},(_,i)=>columns.map(x=>x[i]??null))),c)},
   'Table.FromList':(list,split,c,missing=null,extra=null)=>{if(extra!==null&&extra!==0)throw Error('Unsupported extra values option');const rows=list.map(x=>split?split(x):[x]),names=shaped(c,rows.reduce((n,x)=>Math.max(n,x.length),1));return typed(fromRows(names,rows.map(x=>names.map((_,i)=>x[i]??missing))),c)}
  })

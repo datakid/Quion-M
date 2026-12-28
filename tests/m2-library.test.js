@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {evaluate} from '../engines/m/index.js'
 import '../m.js'
 
-const value=code=>evaluate({active:'Q',queries:[{name:'Q',code}]},globalThis.quionModel.hostFor([]))
+const value=code=>evaluate({active:'Q',queries:[{name:'Q',code}]},globalThis.quoinModel.hostFor([]))
 
 test('datetime clock windows',()=>{
  assert.equal(value('DateTime.IsInPreviousHour(DateTime.LocalNow() - #duration(0,1,0,0))'),true)
@@ -73,4 +73,20 @@ test('lines, format transforms and row positions',()=>{
 test('variable formats refuse truncated or empty items',()=>{
  assert.throws(()=>value('BinaryFormat.List(BinaryFormat.UnsignedInteger16)(#binary({1,2,3}))'),/too short/)
  assert.throws(()=>value('BinaryFormat.List(BinaryFormat.Null)(#binary({1}))'),/reads no data/)
+})
+
+test('extra arguments are refused',()=>{
+ for(const code of ['Type.ListItem(type {text}, 1)','BinaryFormat.Byte(#binary({1}), 2)','BinaryFormat.ByteOrder(BinaryFormat.Byte, 0, 9)','BinaryFormat.Record([], 1)','BinaryFormat.Transform(BinaryFormat.Byte, each _, 1)','Type.TableColumn(type table [a=text], "a", 3)'])assert.throws(()=>value(code),code)
+})
+
+test('Csv.Document reads text and binary',()=>{
+ assert.equal(value('Table.RowCount(Csv.Document("a,b#(cr,lf)1,2#(lf)"))'),2)
+ assert.equal(value('Csv.Document("x;""a;b""", [Delimiter=";"]){0}[Column2]'),'a;b')
+ assert.equal(value('Csv.Document(Text.ToBinary("a,b")){0}[Column2]'),'b')
+ assert.throws(()=>value('Csv.Document("""open")'),/Unterminated/)
+})
+
+test('Table.FromRecords fills missing fields',()=>{
+ assert.equal(value('Table.FromRecords({[a=1],[a=2,b=3]}, null, MissingField.UseNull){0}[b]'),null)
+ assert.equal(value('Table.FromRecords({[a=1]}, {"a","b"}, MissingField.UseNull){0}[b]'),null)
 })
