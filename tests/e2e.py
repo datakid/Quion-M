@@ -266,6 +266,27 @@ def completion(page, base):
     page.get_by_role("button", name="Table.SelectRows", exact=True).wait_for()
 
 
+def reopen(page, base):
+    page.goto(f"{base}/index.html")
+    page.wait_for_selector("#grid table")
+    page.evaluate("() => { checkpoint(); project.sources.push({ id: 'Dated', c: ['d', 't'], r: [[new Date(2024, 2, 5), new Date(2024, 2, 5, 14, 30, 9)]] }); query('Dated', steps('Quoin.Source(\"Dated\")')); openQuery(project.index) }")
+    page.wait_for_function("() => q.name === 'Dated' && grid.r.length === 1")
+    read = "() => JSON.stringify(grid.r.map(r => grid.c.map(k => [r[k] instanceof Date, r[k].getFullYear(), r[k].getMonth(), r[k].getDate(), r[k].getHours(), r[k].getMinutes(), r[k].getSeconds()])))"
+    before = page.evaluate(read)
+    with page.expect_download() as info:
+        page.evaluate("exportData('Download Project')")
+    saved = pathlib.Path(info.value.path()).read_bytes()
+    page.reload()
+    page.wait_for_selector("#grid table")
+    with page.expect_file_chooser() as chooser:
+        page.evaluate("pick('Open Project')")
+    chooser.value.set_files({"name": "saved.quoin", "mimeType": "application/json", "buffer": saved})
+    page.wait_for_timeout(1500)
+    page.evaluate("() => openQuery(project.queries.findIndex(x => x.name === 'Dated'))")
+    page.wait_for_function("() => q.name === 'Dated' && !error && grid.r.length === 1")
+    assert page.evaluate(read) == before, (before, page.evaluate(read))
+
+
 def run(checks):
     failures = []
     with serve(ROOT) as base, sync_playwright() as p:
@@ -288,4 +309,4 @@ def run(checks):
 
 
 if __name__ == "__main__":
-    run((regression, workbench, imports, workbook, editor, folder, exports, cell_errors, locale, wide, completion, desktop, source_zip))
+    run((regression, workbench, imports, workbook, editor, folder, exports, cell_errors, locale, wide, completion, reopen, desktop, source_zip))
