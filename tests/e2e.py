@@ -247,6 +247,25 @@ def wide(page, base):
     page.wait_for_function("() => grid.c[active] === 'col400' && !!document.querySelector('#grid td.focus[data-col=\"399\"]')")
 
 
+def completion(page, base):
+    page.goto(f"{base}/index.html")
+    page.wait_for_selector("#grid table")
+    page.evaluate("act('Advanced Editor')")
+    page.wait_for_selector("#cm .cm-content")
+    text = "() => [...document.querySelectorAll('#cm .cm-line')].map(x => x.textContent).join('\\n')"
+    page.locator("#cm .cm-content").fill("")
+    page.keyboard.type("Table.SelectRows(Orders, ")
+    signature = page.locator(".mSignature")
+    assert "condition as function" in signature.inner_text() and signature.locator("strong").inner_text() == "condition as function", signature.inner_text()
+    page.keyboard.type("each [Order D")
+    page.locator(".mHelp button", has_text="Order Date").wait_for()
+    page.keyboard.press("Tab")
+    assert "[Order Date" in page.evaluate(text), page.evaluate(text)
+    page.locator("#cm .cm-content").fill("")
+    page.keyboard.type("selectr")
+    page.get_by_role("button", name="Table.SelectRows", exact=True).wait_for()
+
+
 def run(checks):
     failures = []
     with serve(ROOT) as base, sync_playwright() as p:
@@ -269,4 +288,4 @@ def run(checks):
 
 
 if __name__ == "__main__":
-    run((regression, workbench, imports, workbook, editor, folder, exports, cell_errors, locale, wide, desktop, source_zip))
+    run((regression, workbench, imports, workbook, editor, folder, exports, cell_errors, locale, wide, completion, desktop, source_zip))
