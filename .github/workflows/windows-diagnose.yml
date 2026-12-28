@@ -1,0 +1,59 @@
+name: Windows installer check
+on:
+  push:
+    branches: ['**']
+    paths: ['.github/workflows/windows-diagnose.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  diagnose:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - shell: pwsh
+        run: |
+          $log = [System.Collections.Generic.List[string]]::new()
+          function Note($text) { $log.Add($text); Write-Host $text }
+          gh release download v0.1.0-alpha --repo $env:GITHUB_REPOSITORY --pattern '*setup.exe' --pattern '*.msi' --dir pkg
+          $setup = (Get-ChildItem pkg/*setup.exe).FullName
+          $msi = (Get-ChildItem pkg/*.msi).FullName
+          $scanner = Join-Path $env:ProgramFiles 'Windows Defender\MpCmdRun.exe'
+          $keys = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*', 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*', 'HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*'
+          function Scan($path) {
+            $out = & $scanner -Scan -ScanType 3 -File $path -DisableRemediation 2>&1 | Out-String
+            Note "defender $(Split-Path $path -Leaf): exit=$LASTEXITCODE $(($out -split "`n" | Where-Object { $_ -match 'threat|found|fail' }) -join ' ')"
+          }
+          function State($label) {
+            $entries = Get-ItemProperty $keys -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -match 'Quion|Quoin' } | ForEach-Object { "$($_.DisplayName) $($_.DisplayVersion) at [$($_.InstallLocation)]" }
+            $exes = Get-ChildItem "$env:LOCALAPPDATA\Qu*\*.exe", "$env:ProgramFiles\Qu*\*.exe" -ErrorAction SilentlyContinue | ForEach-Object FullName
+            $links = Get-ChildItem "$env:APPDATA\Microsoft\Windows\Start Menu", "$env:ProgramData\Microsoft\Windows\Start Menu", "$env:USERPROFILE\Desktop", "$env:PUBLIC\Desktop" -Recurse -Filter 'Qu*.lnk' -ErrorAction SilentlyContinue | ForEach-Object {
+              $target = (New-Object -ComObject WScript.Shell).CreateShortcut($_.FullName).TargetPath
+              "$($_.FullName) -> $target ok=$([bool]($target -and (Test-Path $target)))"
+            }
+            Note "== $label"
+            Note "entries: $($entries -join ' | ')"
+            Note "files: $($exes -join ' | ')"
+            Note "shortcuts: $($links -join ' | ')"
+          }
+          function Install-Exe { Start-Process $setup -ArgumentList '/S' -Wait }
+          function Install-Msi { Start-Process msiexec -ArgumentList '/i', "`"$msi`"", '/qn' -Wait }
+          function Remove-Msi { Start-Process msiexec -ArgumentList '/x', "`"$msi`"", '/qn' -Wait }
+          function Remove-Exe {
+            $un = Get-ChildItem "$env:LOCALAPPDATA\Qu*\uninstall.exe", "$env:ProgramFiles\Qu*\uninstall.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
+            if ($un) { Start-Process $un.FullName -ArgumentList '/S' -Wait; Start-Sleep 8 }
+          }
+          & $scanner -SignatureUpdate 2>&1 | Out-Null
+          Scan $setup
+          Scan $msi
+          Install-Exe; State 'exe installed'
+          Get-ChildItem "$env:LOCALAPPDATA\Qu*\*.exe", "$env:ProgramFiles\Qu*\*.exe" -ErrorAction SilentlyContinue | ForEach-Object { Scan $_.FullName }
+          Install-Msi; State 'then msi on top'
+          Remove-Exe; State 'then exe uninstalled'
+          Remove-Msi; State 'all removed'
+          Install-Msi; State 'msi installed'
+          Install-Exe; State 'then exe on top'
+          Remove-Msi; State 'then msi uninstalled'
+          Write-Host "::notice title=Installer check::$($log -join '%0A')"
