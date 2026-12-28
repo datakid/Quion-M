@@ -136,7 +136,7 @@ async function readDelimited(file){
  if(file.size>134217728)fail('Delimited file exceeds 128 MiB')
  const {encoding,delimiter}=await sniffDelimited(file)
  const reader=file.stream().pipeThrough(new TextDecoderStream(encoding,{fatal:true})).getReader(),parser=delimitedParser(delimiter)
- try{for(;;){const {value,done}=await reader.read();if(done)break;parser.write(value)}const rows=parser.finish();if(encoding.startsWith('windows'))notify(file.name+' read as '+encoding);return rows}finally{await reader.cancel().catch(()=>{})}
+ try{let since=performance.now();for(;;){const {value,done}=await reader.read();if(done)break;for(let at=0;at<value.length;at+=65536){parser.write(value.slice(at,at+65536));if(performance.now()-since>30){await new Promise(resolve=>setTimeout(resolve));since=performance.now()}}}const rows=parser.finish();if(encoding.startsWith('windows'))notify(file.name+' read as '+encoding);return rows}finally{await reader.cancel().catch(()=>{})}
 }
 function snapDates(rows){return rows.map(row=>row.map(v=>{if(!(v instanceof Date))return v;const snapped=Math.round(v.getTime()/1000)*1000;return Math.abs(snapped-v.getTime())<=10?new Date(snapped):v}))}
 function missingSources(){
