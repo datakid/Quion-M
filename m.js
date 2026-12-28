@@ -222,7 +222,10 @@ for(const [lo,hi,names] of [
  [2,4,'Text.PositionOf List.PositionOf Table.PositionOfAny'],
  [4,7,'Table.Join'],
  [1,5,'Table.FromList'],
- [3,4,'Table.AddRankColumn']])for(const name of names.split(' '))mArity.set(name,[lo,hi])
+ [3,4,'Table.AddRankColumn'],
+ [1,2,'Comparer.FromCulture'],
+ [1,1,'Table.Keys'],
+ [2,2,'Value.ReplaceType Table.ReplaceKeys']])for(const name of names.split(' '))mArity.set(name,[lo,hi])
 const strictInputs=[
  ['Text.Length Text.Upper Text.Lower Text.Proper Text.Trim Text.TrimStart Text.TrimEnd Text.Clean Text.Start Text.End Text.Middle Text.Range Text.Contains Text.StartsWith Text.EndsWith Text.Replace Text.PositionOf Text.Split Text.SplitAny Text.PadStart Text.PadEnd Text.Reverse Text.Remove Text.Select Text.Insert Text.RemoveRange Text.ReplaceRange Text.At Text.BeforeDelimiter Text.AfterDelimiter Text.BetweenDelimiters Text.Repeat Text.ToList Text.PositionOfAny',x=>typeof x==='string','text'],
  ['Number.Abs Number.Sign Number.Sqrt Number.Round Number.RoundUp Number.RoundDown Number.Mod Number.Power Number.Log Number.IsEven Number.IsOdd',x=>typeof x==='number','number'],
@@ -695,6 +698,11 @@ function extended(){
   'DateTime.AddZone':nil((x,hours,minutes=0)=>zoned(day(x),hours*60+minutes)),
   'DateTime.FromFileTime':nil(fileTime),
   'DateTimeZone.FromFileTime':nil(n=>{const d=fileTime(n);return zoned(d,localOffset(d))})
+ })
+ Object.assign(out,{
+  'Value.ReplaceType':(value,type)=>value instanceof Tbl&&type?.fields?new Tbl(value.c,value.r,rec(type.fields.map(f=>[f.name,f.spec.name]))):value,
+  'Comparer.FromCulture':(culture,ignoreCase=false)=>{let collator;try{collator=new Intl.Collator(culture,{sensitivity:ignoreCase?'accent':'variant'})}catch{fail('Unsupported culture: '+culture)}return (a,b)=>a===null||b===null?(a===b?0:a===null?-1:1):Math.sign(collator.compare(a,b))},
+  'Table.Keys':a=>{a.check([]);return []},'Table.ReplaceKeys':a=>a
  })
  Object.assign(out,{
   '#infinity':Infinity,'#nan':NaN,'Number.IsNaN':x=>Number.isNaN(x),

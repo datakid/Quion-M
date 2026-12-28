@@ -143,6 +143,13 @@ export function evaluate({queries,active,step,inspect,limit,items},host){
  env.set('Value.ReplaceMetadata',()=>replace)
  const valueIs=()=>fail('Unsupported dynamic Value.Is')
  env.set('Value.Is',()=>valueIs)
+ const valueAs=()=>fail('Unsupported dynamic Value.As'),evaluateText=()=>fail('Expression.Evaluate must be called directly')
+ env.set('Value.As',()=>valueAs)
+ env.set('Expression.Evaluate',()=>evaluateText)
+ let shared
+ env.set('#shared',()=>{if(!shared){shared=Object.create(null);for(const key of env.keys())if(key!=='#shared')Object.defineProperty(shared,key,{enumerable:true,get:()=>plain(env.get(key)())})}return shared})
+ const unknown={get:name=>()=>fail("The name '"+name+"' wasn't recognized",undefined,false),has:()=>false}
+ let nesting=0
  const byName=new Map(queries.map(q=>[q.name,q]));let budget=Number.isSafeInteger(limit)?Math.max(0,Math.min(limit,2000000000)):200000000
  const owner=new WeakMap,inputs=new Set
  const validate=(name,count,t)=>{
@@ -151,7 +158,7 @@ export function evaluate({queries,active,step,inspect,limit,items},host){
  }
  if(!byName.has(active))fail('Missing query: '+active)
  if(byName.size!==queries.length)fail('Duplicate query name')
- function prepare(name){if(trees.has(name))return;try{if(trees.size>=1024)fail('Dependency limit reached');const q=byName.get(name),tree=q.data?{k:'literal',value:q.data}:parse(q.code);trees.set(name,tree);visit(tree,new Set,n=>{if(byName.has(n.name)){if(name===active)refs.add(n.name);prepare(n.name)}else if(!env.has(n.name))fail('Unsupported or unknown: '+n.name,n.t);else inputs.add(n.name)},{bindings:host?.bindings,queries:byName,validate,mark:n=>owner.set(n,name)})}catch(e){e.query??=name;throw e}}
+ function prepare(name){if(trees.has(name))return;try{if(trees.size>=1024)fail('Dependency limit reached');const q=byName.get(name),tree=q.data?{k:'literal',value:q.data}:parse(q.code);trees.set(name,tree);visit(tree,new Set,n=>{if(byName.has(n.name)){if(name===active)refs.add(n.name);prepare(n.name)}else if(!env.has(n.name))fail('Unsupported or unknown: '+n.name,n.t);else{inputs.add(n.name);if(n.name==='#shared')for(const other of byName.keys())if(other!==name)prepare(other)}},{bindings:host?.bindings,queries:byName,validate,mark:n=>owner.set(n,name)})}catch(e){e.query??=name;throw e}}
  prepare(active)
  const root=trees.get(active),steps=root.k==='let'?root.items.map(x=>({name:x.name,at:x.token.at,end:x.value.end})):[]
  const meta={steps,inputs:[...inputs],dependencies:[...trees.keys()],refs:[...refs],final:root.body?.k==='ref'?root.body.name:null};if(inspect)return meta
@@ -179,7 +186,7 @@ export function evaluate({queries,active,step,inspect,limit,items},host){
    case '-':case '+':{const x=ev(n.body);return x===null?null:n.k==='-'?-num(x):num(x)}
    case 'each':case 'fn':return Object.assign((...a)=>{const p=n.params||['_'];check(a.length<=p.length&&a.length>=(n.spec?.filter(x=>!x.optional).length??1),'Wrong argument count');const values=p.map((x,i)=>i<a.length?enforce(a[i],n.spec?.[i].type):null);return enforce(run(n.body,new Scope(s,p.map((x,i)=>[x,()=>values[i]]))),n.returns)},{preserveMetadata:true})
    case 'unimplemented':fail('Value was not specified',n.t,false)
-   case 'call':{const f=ev(n.base);if(typeof f!=='function')fail('Not a function',n.t);if(f===valueIs){const spec=n.args[1]?.k==='literal'?n.args[1].value:null;if(n.args.length!==2||!spec?.type||spec.fields)fail('Unsupported Value.Is type argument',n.t);const x=ev(n.args[0]);try{enforce(x,{name:spec.type,nullable:spec.nullable});return true}catch(e){if(e.hard!==false)throw e;return false}}if(f===metadata||f===replace)validate(f===metadata?'Value.Metadata':'Value.ReplaceMetadata',n.args.length,n.t);return f(...n.args.map(x=>f.preserveMetadata?run(x,s):ev(x)))}
+   case 'call':{const f=ev(n.base);if(typeof f!=='function')fail('Not a function',n.t);if(f===evaluateText){check(n.args.length===1||n.args.length===2,'Wrong argument count');const code=ev(n.args[0]),names=n.args[1]?ev(n.args[1]):null;if(typeof code!=='string')fail('Expression.Evaluate needs text',n.t,false);if(names!==null&&(typeof names!=='object'||Array.isArray(names)))fail('Expression.Evaluate needs a record of names',n.t,false);if(++nesting>16)fail('Expression.Evaluate nesting limit reached',n.t);try{const scope=new Scope(unknown,names?Object.keys(names).map(k=>[k,()=>names[k]]):[]);return run(parse(code),scope)}finally{nesting--}}if(f===valueAs){const spec=n.args[1]?.k==='literal'?n.args[1].value:null;if(n.args.length!==2||!spec?.type||spec.fields)fail('Unsupported Value.As type argument',n.t);return enforce(ev(n.args[0]),{name:spec.type,nullable:spec.nullable})}if(f===valueIs){const spec=n.args[1]?.k==='literal'?n.args[1].value:null;if(n.args.length!==2||!spec?.type||spec.fields)fail('Unsupported Value.Is type argument',n.t);const x=ev(n.args[0]);try{enforce(x,{name:spec.type,nullable:spec.nullable});return true}catch(e){if(e.hard!==false)throw e;return false}}if(f===metadata||f===replace)validate(f===metadata?'Value.Metadata':'Value.ReplaceMetadata',n.args.length,n.t);return f(...n.args.map(x=>f.preserveMetadata?run(x,s):ev(x)))}
    case '{':{
     const a=[]
     for(const x of n.items){

@@ -397,7 +397,7 @@ Function.Invoke((x)=>x+1,{1})|2
 §
 Value.Add(1,2)|3
 §
-Expression.Evaluate("1+1")|ERR
+Expression.Evaluate("1+1")|2
 §
 let fact=(n)=>if n<=1 then 1 else n*@fact(n-1) in fact(5)|120
 §

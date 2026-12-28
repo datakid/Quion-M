@@ -88,3 +88,18 @@ test('warm runtime sends each source once and resends after a cancelled run',asy
 })
 
 test('row filters work past the old 500,000 step cap',()=>assert.equal(run('Table.RowCount(Table.SelectRows(Table.FromColumns({{1..300000}},{"a"}),each [a]>150000))'),150000))
+
+for(const [code,expected] of [
+ ['Expression.Evaluate("1 + 2 * 3")',7],
+ ['Expression.Evaluate("x * 2", [x = 21])',42],
+ ['Expression.Evaluate("List.Sum({1,2})", #shared)',3],
+ ['let secret = 1 in try Expression.Evaluate("secret") otherwise "hidden"','hidden'],
+ ['try Expression.Evaluate("List.Sum({1})") otherwise "no library without #shared"','no library without #shared'],
+ ['Value.As(1, type number)',1],
+ ['try Value.As("a", type number) otherwise "wrong type"','wrong type'],
+ ['Value.ReplaceType((x) => x + 1, type function (x as number) as number)(1)',2],
+ ['Comparer.FromCulture("en-US", true)("a", "A")',0],
+ ['List.Count(Table.Keys(#table({"a"}, {})))',0]
+])test(code,()=>assert.equal(run(code),expected))
+test('Expression.Evaluate cannot recurse without end',()=>assert.throws(()=>run('let t = "Expression.Evaluate(t, [t = t, Expression.Evaluate = Expression.Evaluate])" in Expression.Evaluate(t, [t = t, Expression.Evaluate = Expression.Evaluate])'),/nesting|engine limits|Circular|recognized/))
+test('#shared exposes other queries to evaluated text',()=>assert.equal(evaluate({queries:[{name:'main',code:'Expression.Evaluate("other + 1", #shared)'},{name:'other',code:'41'}],active:'main'},globalThis.quionModel.hostFor([])),42))
