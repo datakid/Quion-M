@@ -298,6 +298,24 @@ def step_diff(page, base):
         page.evaluate("dialog.close()")
 
 
+def rename_safety(page, base):
+    page.goto(f"{base}/index.html")
+    page.wait_for_selector("#grid table")
+    code = "let Source = 10, Doubled = Source * 2, Result = let x = 1 in x + Doubled in Result"
+    page.evaluate("code => { checkpoint(); query('Cap', steps(code)); openQuery(project.index) }", code)
+    for name, allowed in (("x", False), ("Twice", True)):
+        page.wait_for_function("() => !runtime.pending")
+        page.evaluate("async () => { step = 1; await render(); await act('Rename Step') }")
+        page.locator("dialog input").first.fill(name)
+        page.locator("#buttons button").last.click()
+        if allowed:
+            page.wait_for_function("() => !dialog.open && q.steps[1].k === 'Twice' && q.steps[2].code.includes('x + Twice')")
+        else:
+            page.wait_for_function("() => document.querySelector('#warning')?.textContent.includes('change its result')")
+            assert page.evaluate("q.steps[1].k") == "Doubled"
+            page.evaluate("dialog.close()")
+
+
 def run(checks):
     failures = []
     with serve(ROOT) as base, sync_playwright() as p:
@@ -320,4 +338,4 @@ def run(checks):
 
 
 if __name__ == "__main__":
-    run((regression, workbench, imports, workbook, editor, folder, exports, cell_errors, locale, wide, completion, reopen, step_diff, desktop, source_zip))
+    run((regression, workbench, imports, workbook, editor, folder, exports, cell_errors, locale, wide, completion, reopen, step_diff, rename_safety, desktop, source_zip))

@@ -12,3 +12,5 @@
 - `Table.FromRecords` with null columns and `MissingField.UseNull` takes the first record's fields. Changed.
 - `BinaryFormat.List(BinaryFormat.UnsignedInteger16)` on three bytes does not raise at the top level; the value could not be turned into JSON. Not changed.
 - Excel gives `2.0` and `3.0` for `Text.From(Number.Round(2.5))` and `Text.From(Number.Round(2.5, 0, RoundingMode.Up))`. Quoin gives `2` and `3`. Not changed.
+
+2026-12-29, `check.pq` run by the owner: all 61 cases matched. The `Text.From(Number.Round(…))` difference above is not one of these cases and is still open.
