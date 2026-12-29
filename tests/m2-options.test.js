@@ -15,3 +15,13 @@ test('documented optional arguments of common table functions',()=>{
  assert.equal(value('Date.MonthName(#date(2024,3,5), "fr-FR")'),'mars')
  assert.equal(value('Date.DayOfWeekName(#date(2024,3,5))'),'Tuesday')
 })
+
+test('time and duration arithmetic, culture text and D format',()=>{
+ assert.equal(value('#duration(1,0,0,0) * 2 = #duration(2,0,0,0)'),true)
+ assert.equal(value('2 * #duration(1,0,0,0) / #duration(1,0,0,0)'),2)
+ assert.equal(value('#time(23,0,0) - #time(1,0,0) = #duration(0,22,0,0)'),true)
+ assert.equal(value('Number.ToText(-5, "D3")'),'-005')
+ assert.equal(value('Text.From(1.5, "de-DE")'),'1,5')
+ assert.equal(value('Number.ToText(1.1)'),'1.1')
+ assert.equal(value('Text.From(1.1, "en-US")'),'1.1')
+})

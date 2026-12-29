@@ -55,7 +55,12 @@ let
   {"research M17-equality-chain", "quoin", "try 1 = 2 = 3 otherwise ""error""", "false"},
   {"csv from text", "quoin", "Table.ToRows(Csv.Document(""x;""""a;b"""""", [Delimiter="";""]))", "{{""x"",""a;b""}}"},
   {"records with missing fields", "quoin", "Table.ToRows(Table.FromRecords({[a=1],[a=2,b=3]}, null, MissingField.UseNull))", "{{1},{2}}"},
-  {"loose digit grouping", "quoin", "Number.FromText(""1,2,3"", ""en-US"")", "123"}
+  {"loose digit grouping", "quoin", "Number.FromText(""1,2,3"", ""en-US"")", "123"},
+  {"duration times number", "quoin", "#duration(1,0,0,0) * 2", "#duration(2,0,0,0)"},
+  {"time minus time", "quoin", "#time(23,0,0) - #time(1,0,0)", "#duration(0,22,0,0)"},
+  {"number text with culture", "quoin", "Text.From(1.5, ""de-DE"")", """1,5"""},
+  {"decimal format D3", "quoin", "Number.ToText(5, ""D3"")", """005"""},
+  {"number text without format", "quoin", "Number.ToText(1.1)", """1.1"""}
  },
  show = (v) => try Text.FromBinary(Json.FromValue(v)) otherwise "(cannot display)",
  check = (c) => let got = try Expression.Evaluate(c{2}, #shared), pass = try got[Value] = Expression.Evaluate(c{3}, #shared) otherwise false in [Case = c{0}, Source = c{1}, Pass = pass, Actual = if got[HasError] then got[Error][Message] else show(got[Value])],

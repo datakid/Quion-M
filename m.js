@@ -278,6 +278,9 @@ function hostFor(sources=[],culture){
  bindings['Text.Combine']=(items,...rest)=>{if(Array.isArray(items)&&items.some(x=>x!==null&&typeof x!=='string'))fail('Text.Combine needs a list of text');return combine(items,...rest)}
  bindings['List.Numbers']=(start,count,...rest)=>{if(typeof start!=='number'||rest.length&&typeof rest[0]!=='number')fail('List.Numbers needs numbers');return numbers(start,count,...rest)}
  for(const [min,max,names] of [[0,1,'BinaryFormat.Binary'],[1,1,'BinaryFormat.Record Type.ListItem Type.RecordFields Type.IsOpenRecord Type.OpenRecord Type.ClosedRecord Type.TableRow'],[1,2,'BinaryFormat.Text BinaryFormat.List'],[2,2,'BinaryFormat.ByteOrder Type.TableColumn'],[2,3,'Table.RemoveMatchingRows'],[2,4,'Table.PositionOf'],[1,2,'Date.DayOfWeekName Date.MonthName']])for(const name of names.split(' '))mArity.set(name,[min,max])
+ const textFrom=bindings['Text.From']
+ bindings['Text.From']=(value,culture)=>{if(culture==null||value==null||typeof value==='string'||typeof value==='boolean')return textFrom(value);if(typeof value!=='number')throw Object.assign(Error('Unsupported culture conversion'),{hard:true});return bindings['Number.ToText'](value,null,culture)}
+ mArity.set('Text.From',[1,2])
  for(const [name,[min,max]] of mArity){
   const fn=bindings[name];if(typeof fn!=='function')continue
   bindings[name]=(...args)=>{
@@ -343,7 +346,7 @@ function extended(){
   'Duration.Days':x=>Math.trunc(seconds(x)/86400),'Duration.Hours':x=>Math.trunc(seconds(x)/3600)%24,'Duration.Minutes':x=>Math.trunc(seconds(x)/60)%60,'Duration.Seconds':x=>seconds(x)%60,
   'Error.Record':(Reason,Message=null,Detail=null)=>({Reason,Message,Detail}),
   'Number.FromText':numeric,'Number.From':(x,c)=>x==null?null:typeof x==='string'?numeric(x,c):x.$kind==='duration'?x.seconds/86400:x.$kind==='time'?(x.hour*3600+x.minute*60+x.second)/86400:num(x),
-  'Number.ToText':(x,format=null,culture='en-US')=>{if(x==null)return null;if(format&&!/^[NF][0-9]{0,2}$/i.test(format))throw Error('Unsupported number format');const digits=format?Number(format.slice(1)||2):undefined;return new Intl.NumberFormat(culture,{useGrouping:/^N/i.test(format||''),minimumFractionDigits:digits,maximumFractionDigits:digits??20}).format(x)},
+  'Number.ToText':(x,format=null,culture='en-US')=>{if(x==null)return null;if(/^D[0-9]{0,2}$/i.test(format??'')){if(!Number.isInteger(x))throw Error('An integer is required');return (x<0?'-':'')+String(Math.abs(x)).padStart(Number(format.slice(1)||1),'0')}if(format&&!/^[NF][0-9]{0,2}$/i.test(format))throw Error('Unsupported number format');const digits=format?Number(format.slice(1)||2):undefined;return new Intl.NumberFormat(culture,{useGrouping:/^N/i.test(format||''),minimumFractionDigits:digits,maximumFractionDigits:digits??20}).format(x)},
   'Table.TransformColumnTypes':(a,p,culture)=>change(a,p.map(([k,t])=>{
    if(!['any','text','logical','number','Currency.Type','Percentage.Type','Int64.Type','date','datetime','time','duration','datetimezone'].includes(t))throw Error('Unsupported conversion: '+t)
    if(t==='time'||t==='duration'||t==='datetimezone'){if(culture!=null&&culture!=='en-US')throw Error('Unsupported conversion culture: '+culture);return [k,x=>x==null?null:x.$kind===t?x:t==='time'?typeof x==='string'?out['Time.FromText'](x):x instanceof Date?out['DateTime.Time'](x):typeof x==='number'&&x>=0&&x<1?out['DateTime.Time'](fromSerial(x)):fail('Cannot convert to time'):t==='duration'?typeof x==='string'?out['Duration.FromText'](x):typeof x==='number'?stamp('duration',{seconds:Math.round(x*86400000)/1000}):fail('Cannot convert to duration'):out['DateTimeZone.From'](x),t]}

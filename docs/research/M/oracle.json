@@ -349,5 +349,35 @@
   "source": "quoin",
   "code": "Number.FromText(\"1,2,3\", \"en-US\")",
   "expected": "123"
+ },
+ {
+  "id": "duration times number",
+  "source": "quoin",
+  "code": "#duration(1,0,0,0) * 2",
+  "expected": "#duration(2,0,0,0)"
+ },
+ {
+  "id": "time minus time",
+  "source": "quoin",
+  "code": "#time(23,0,0) - #time(1,0,0)",
+  "expected": "#duration(0,22,0,0)"
+ },
+ {
+  "id": "number text with culture",
+  "source": "quoin",
+  "code": "Text.From(1.5, \"de-DE\")",
+  "expected": "\"1,5\""
+ },
+ {
+  "id": "decimal format D3",
+  "source": "quoin",
+  "code": "Number.ToText(5, \"D3\")",
+  "expected": "\"005\""
+ },
+ {
+  "id": "number text without format",
+  "source": "quoin",
+  "code": "Number.ToText(1.1)",
+  "expected": "\"1.1\""
  }
 ]
