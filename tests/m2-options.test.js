@@ -25,3 +25,10 @@ test('time and duration arithmetic, culture text and D format',()=>{
  assert.equal(value('Number.ToText(1.1)'),'1.1')
  assert.equal(value('Text.From(1.1, "en-US")'),'1.1')
 })
+
+test('time parts of a datetime and percent text',()=>{
+ assert.equal(value('Time.Minute(#datetime(2024,1,1,13,7,0))'),7)
+ assert.equal(value('Time.Second(#time(1,2,3))'),3)
+ assert.equal(value('Time.Hour(null)'),null)
+ assert.equal(value('Percentage.From("12.5%")'),0.125)
+})
