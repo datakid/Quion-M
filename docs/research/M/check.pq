@@ -62,7 +62,8 @@ let
   {"decimal format D3", "quoin", "Number.ToText(5, ""D3"")", """005"""},
   {"number text without format", "quoin", "Number.ToText(1.1)", """1.1"""},
   {"hour of a datetime", "quoin", "Time.Hour(#datetime(2024,1,1,13,0,0))", "13"},
-  {"percent text", "quoin", "Percentage.From(""50%"")", "0.5"}
+  {"percent text", "quoin", "Percentage.From(""50%"")", "0.5"},
+  {"count a column holding an error", "quoin", "List.Count(Table.Column(Table.AddColumn(#table({""a""},{{1},{2}}), ""b"", each if [a]=2 then error ""bad"" else [a]), ""b""))", "2"}
  },
  show = (v) => try Text.FromBinary(Json.FromValue(v)) otherwise "(cannot display)",
  check = (c) => let got = try Expression.Evaluate(c{2}, #shared), pass = try got[Value] = Expression.Evaluate(c{3}, #shared) otherwise false in [Case = c{0}, Source = c{1}, Pass = pass, Actual = if got[HasError] then got[Error][Message] else show(got[Value])],

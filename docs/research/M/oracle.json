@@ -391,5 +391,11 @@
   "source": "quoin",
   "code": "Percentage.From(\"50%\")",
   "expected": "0.5"
+ },
+ {
+  "id": "count a column holding an error",
+  "source": "quoin",
+  "code": "List.Count(Table.Column(Table.AddColumn(#table({\"a\"},{{1},{2}}), \"b\", each if [a]=2 then error \"bad\" else [a]), \"b\"))",
+  "expected": "2"
  }
 ]
