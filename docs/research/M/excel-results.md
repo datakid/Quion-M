@@ -14,3 +14,5 @@
 - Excel gives `2.0` and `3.0` for `Text.From(Number.Round(2.5))` and `Text.From(Number.Round(2.5, 0, RoundingMode.Up))`. Quoin gives `2` and `3`. Not changed.
 
 2026-12-29, `check.pq` run by the owner: all 61 cases matched. The `Text.From(Number.Round(…))` difference above is not one of these cases and is still open.
+
+2026-12-30: the owner reports that the 64-case `check.pq` passed, including counting a column that holds an error.
