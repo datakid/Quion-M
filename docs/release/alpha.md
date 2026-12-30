@@ -1,10 +1,12 @@
-Second alpha of Quoin M (version 0.1.1), a Power Query M workbench. The app was called Quion M before. Expect bugs; keep a copy of your data.
+Third alpha of Quoin M (version 0.1.2), a Power Query M workbench. Expect bugs; keep a copy of your data.
 
-**Upgrading from 0.1.0 on Windows:** run the new `x64-setup.exe` first, then remove every old "Quion M" entry in Settings > Apps. Leave "Delete the application data" unticked, or your saved queries go with it.
+**Fixed, results could be wrong before:**
+- Importing a workbook whose query or table had the same name as one already open skipped it and used the old data. The workbook's names now win and the older item is set aside.
+- Renaming a step could silently change results when a later step used the new name inside it.
 
-**Fixed:** the first alpha shipped two Windows installers that shared a folder, so removing one deleted the app. Only one installer ships now. Saved projects with dates reopen.
+**Also:** file contents show as `[Binary]`, and more time, duration and text conversions match Excel.
 
-**New:** up to 1,000,000 rows, per-cell errors, a locale setting, function signatures and column names in the editor, and row changes in Step Diff.
+**Upgrading from 0.1.1:** run the new installer over it. **From 0.1.0:** run it, then remove every old "Quion M" entry in Settings > Apps, leaving "Delete the application data" unticked.
 
 **Install:** Windows `x64-setup.exe`, macOS `.dmg` (added once its build finishes), Linux `.AppImage`, `.deb` or `.rpm`. The installers are unsigned: on Windows choose "More info", then "Run anyway".
 
