@@ -379,5 +379,17 @@
   "source": "quoin",
   "code": "Number.ToText(1.1)",
   "expected": "\"1.1\""
+ },
+ {
+  "id": "hour of a datetime",
+  "source": "quoin",
+  "code": "Time.Hour(#datetime(2024,1,1,13,0,0))",
+  "expected": "13"
+ },
+ {
+  "id": "percent text",
+  "source": "quoin",
+  "code": "Percentage.From(\"50%\")",
+  "expected": "0.5"
  }
 ]
