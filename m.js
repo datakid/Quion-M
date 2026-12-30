@@ -304,15 +304,21 @@ function extended(){
  const kind=(x,k)=>{valid(x?.$kind===k,'Expected '+k);return x}
  const binary=x=>{valid(x instanceof Uint8Array,'Binary required');return x}
  const bytes=xs=>{valid(Array.isArray(xs)&&xs.every(x=>Number.isInteger(x)&&x>=0&&x<256),'Expected bytes');return Uint8Array.from(xs)}
- function numeric(s,culture){
-  if(s==null)return null
-  valid(typeof s==='string','Text required');if(!s.trim())return null;let parts
-  culture??=activeCulture
- s=latinDigits(s)
+ const marks=new Map,formatters=new Map
+ function separators(culture){
   if(typeof culture!=='string')throw Error('Unsupported number culture options')
+  let found=marks.get(culture);if(found)return found
+  let parts
   try{if(Intl.NumberFormat.supportedLocalesOf(culture).length)parts=new Intl.NumberFormat(/^ar\b/.test(culture)?culture+'-u-nu-latn':culture).formatToParts(12345.6)}catch{fail('Invalid culture')}
   if(!parts)throw Error('Unsupported culture: '+culture)
-  const sep=k=>parts.find(p=>p.type===k)?.value,group=sep('group'),decimal=sep('decimal')
+  const sep=k=>parts.find(p=>p.type===k)?.value;found={group:sep('group'),decimal:sep('decimal')};marks.set(culture,found);return found
+ }
+ function numeric(s,culture){
+  if(s==null)return null
+  valid(typeof s==='string','Text required');if(!s.trim())return null
+  culture??=activeCulture
+ s=latinDigits(s)
+  const {group,decimal}=separators(culture)
   let v=s.trim()
   if(group&&v.includes(group)){
    const integer=v.split(decimal)[0].replace(/^[+-]/,''),chunks=integer.split(group)
@@ -348,7 +354,7 @@ function extended(){
   'Duration.Days':x=>Math.trunc(seconds(x)/86400),'Duration.Hours':x=>Math.trunc(seconds(x)/3600)%24,'Duration.Minutes':x=>Math.trunc(seconds(x)/60)%60,'Duration.Seconds':x=>seconds(x)%60,
   'Error.Record':(Reason,Message=null,Detail=null)=>({Reason,Message,Detail}),
   'Number.FromText':numeric,'Number.From':(x,c)=>x==null?null:typeof x==='string'?numeric(x,c):x.$kind==='duration'?x.seconds/86400:x.$kind==='time'?(x.hour*3600+x.minute*60+x.second)/86400:num(x),
-  'Number.ToText':(x,format=null,culture='en-US')=>{if(x==null)return null;if(/^D[0-9]{0,2}$/i.test(format??'')){if(!Number.isInteger(x))throw Error('An integer is required');return (x<0?'-':'')+String(Math.abs(x)).padStart(Number(format.slice(1)||1),'0')}if(format&&!/^[NF][0-9]{0,2}$/i.test(format))throw Error('Unsupported number format');const digits=format?Number(format.slice(1)||2):undefined;return new Intl.NumberFormat(culture,{useGrouping:/^N/i.test(format||''),minimumFractionDigits:digits,maximumFractionDigits:digits??20}).format(x)},
+  'Number.ToText':(x,format=null,culture='en-US')=>{if(x==null)return null;if(/^D[0-9]{0,2}$/i.test(format??'')){if(!Number.isInteger(x))throw Error('An integer is required');return (x<0?'-':'')+String(Math.abs(x)).padStart(Number(format.slice(1)||1),'0')}if(format&&!/^[NF][0-9]{0,2}$/i.test(format))throw Error('Unsupported number format');const digits=format?Number(format.slice(1)||2):undefined;const id=culture+'|'+(format||'');let made=formatters.get(id);if(!made){made=new Intl.NumberFormat(culture,{useGrouping:/^N/i.test(format||''),minimumFractionDigits:digits,maximumFractionDigits:digits??20});formatters.set(id,made)}return made.format(x)},
   'Table.TransformColumnTypes':(a,p,culture)=>change(a,p.map(([k,t])=>{
    if(!['any','text','logical','number','Currency.Type','Percentage.Type','Int64.Type','date','datetime','time','duration','datetimezone'].includes(t))throw Error('Unsupported conversion: '+t)
    if(t==='time'||t==='duration'||t==='datetimezone'){if(culture!=null&&culture!=='en-US')throw Error('Unsupported conversion culture: '+culture);return [k,x=>x==null?null:x.$kind===t?x:t==='time'?typeof x==='string'?out['Time.FromText'](x):x instanceof Date?out['DateTime.Time'](x):typeof x==='number'&&x>=0&&x<1?out['DateTime.Time'](fromSerial(x)):fail('Cannot convert to time'):t==='duration'?typeof x==='string'?out['Duration.FromText'](x):typeof x==='number'?stamp('duration',{seconds:Math.round(x*86400000)/1000}):fail('Cannot convert to duration'):out['DateTimeZone.From'](x),t]}
