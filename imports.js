@@ -38,19 +38,38 @@ function parseSections(text,filename){
  if(!parts.length)fail('Section contains no expressions')
  return parts
 }
+function setAside(names){
+ const incoming=new Set(names)
+ for(const old of project.queries.filter(x=>incoming.has(x.name))){
+  const next=fresh(old.name+' (previous)',[...project.queries.map(x=>x.name),...incoming])
+  for(const other of project.queries)if(other!==old&&!other.steps.some(s=>s.k===old.name))for(const s of other.steps)try{s.code=rewrite(s.code,old.name,next)}catch{}
+  old.name=next
+ }
+}
+function freeSource(name){
+ const i=project.sources.findIndex(s=>s.id===name)
+ if(i<0)return
+ const next=fresh(name+' (previous)',project.sources.map(s=>s.id))
+ project.sources[i]={...project.sources[i],id:next}
+ const literal=str(name).replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),reads=new RegExp('((?:Quoin\\.Source\\(|Excel\\.CurrentWorkbook\\(\\)\\{\\[\\s*Name\\s*=)\\s*)'+literal,'g')
+ for(const query of project.queries)for(const s of query.steps)s.code=s.code.replace(reads,(_,before)=>before+str(next))
+}
 function reviewParts(parts,filename,file,context='',tables=[]){
  const audit=sourceAudit(parts.concat(project.queries.filter(x=>!parts.some(p=>p.name===x.name)).map(x=>({name:x.name,code:script(x.steps)}))))
  const occupied=new Set(project.queries.map(x=>x.name))
+ const seen=new Set
  const entries=parts.map(({name,code,group,shared,part,at,end},i)=>{
-  const duplicate=occupied.has(name);occupied.add(name)
+  const duplicate=seen.has(name),replaces=occupied.has(name);seen.add(name)
   let state='Syntax checked'
   try{parse(code)}catch(e){state='Draft · '+e.message+' @ '+((at??0)+(e.at??0))}
-  return `<details><summary>${esc(name)} · ${esc(state)}</summary>${part?`<p>${esc(part)} · ${shared==null?'Expression':shared?'Shared':'Private'} · UTF-16 ${at}–${end} · references relative to expression</p>`:''}${auditLine(audit[i])}<pre>${esc(code)}</pre></details><label class="option"><input type="checkbox" name="part" value="${i}" ${duplicate?'disabled':'checked'}>${duplicate?'Name already in use':'Import'} · ${esc(group||filename)}</label>`
+  return `<details><summary>${esc(name)} · ${esc(state)}</summary>${part?`<p>${esc(part)} · ${shared==null?'Expression':shared?'Shared':'Private'} · UTF-16 ${at}–${end} · references relative to expression</p>`:''}${auditLine(audit[i])}<pre>${esc(code)}</pre></details><label class="option"><input type="checkbox" name="part" value="${i}" ${duplicate?'disabled':'checked'}>${duplicate?'Listed twice':replaces?'Import and set the current one aside':'Import'} · ${esc(group||filename)}</label>`
  })
  modal('Import M',`<b>${esc(filename)}</b><p>${esc(context)} · ${parts.length} expressions. The first selected query will preview locally. Keep the original file for metadata.</p>${file&&navigator.storage?.getDirectory?'<label class="option"><input name="keep" type="checkbox">Keep the original file in this browser until site data is removed</label>':''}${tables.length?`<label class="option"><input type="checkbox" name="tables" checked>Load ${tables.length} named tables and ranges as snapshots · ${esc(tables.map(t=>t.name).join(', '))}</label>`:''}${entries.join('')}`,d=>{
   const selected=d.getAll('part').map(i=>parts[i]);if(!selected.length)fail('Select a query or start an empty project to avoid name conflicts')
-  const start=project.queries.length,added=[];checkpoint()
-  if(d.has('tables'))for(const t of tables)if(!project.sources.some(s=>s.id===t.name))addSnapshot(t,filename)
+  const added=[];checkpoint()
+  setAside(selected.map(p=>p.name))
+  if(d.has('tables'))for(const t of tables){freeSource(t.name);addSnapshot(t,filename)}
+  const start=project.queries.length
   for(const p of selected){if(p.group&&!project.groups.includes(p.group))project.groups.push(p.group);const x=query(p.name,steps(p.code),p.group);x.origin=filename;x.shared=p.shared??true;x.parameter=audit[parts.indexOf(p)].kind==='Parameter';added.push(x)}
   if(d.has('keep'))keepOriginal(file).then(key=>{if(!key)return notify('Could not store original. Keep your own copy.');for(const x of added)x.originalKey=key;save()})
   openQuery(start)
