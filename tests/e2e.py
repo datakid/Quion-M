@@ -316,6 +316,37 @@ def rename_safety(page, base):
             page.evaluate("dialog.close()")
 
 
+def many_queries(page, base):
+    page.goto(f"{base}/index.html")
+    page.wait_for_selector("#grid table")
+    with page.expect_file_chooser() as chooser:
+        page.evaluate("act('Inspect Workbook Queries')")
+    chooser.value.set_files(str(ROOT / "tests" / "fixtures" / "multiquery.xlsx"))
+    page.locator("#buttons button", has_text="Import").click()
+
+    def rows(name):
+        page.evaluate("n => openQuery(project.queries.findIndex(x => x.name === n))", name)
+        page.wait_for_function("n => q.name === n && !runtime.pending", arg=name)
+        if page.locator("#mapFile").count():
+            with page.expect_file_chooser() as picker:
+                page.locator("#mapFile").click()
+            picker.value.set_files([{"name": "jan.csv", "mimeType": "text/csv", "buffer": b"Item,Qty\nPen,5\n"}, {"name": "feb.csv", "mimeType": "text/csv", "buffer": b"Item,Qty\nInk,9\n"}])
+        page.wait_for_function("n => q.name === n && !runtime.pending && !error && grid.r.length > 0", arg=name)
+        return page.evaluate("grid.r.map(r => grid.c.map(k => r[k]))")
+
+    assert rows("Sample File") == [["[Binary] feb.csv"]]
+    assert rows("Monthly") == [["feb.csv", "Ink", 9], ["jan.csv", "Pen", 5]]
+    assert [r[3] for r in rows("Merged")] == ["Amira", "Amira", None, "Badr", "Amira"]
+    assert rows("Totals") == [["North", "Amira", 18.5, 3], ["East", None, 4, 1], ["South", "Badr", 2.5, 1]]
+    assert len(rows("Regions (previous)")) == 4
+    page.goto(f"{base}/index.html")
+    page.wait_for_selector("#grid table")
+    page.evaluate("() => { freeSource('Orders'); addSnapshot({ kind: 'Table', name: 'Orders', rows: [['only'], [1]] }, 'x.xlsx') }")
+    assert len(rows("Orders")) > 1000
+    page.evaluate("() => { query('Fresh', steps('Excel.CurrentWorkbook(){[Name=\\\"Orders\\\"]}[Content]')); openQuery(project.index) }")
+    assert rows("Fresh") == [[1]]
+
+
 def run(checks):
     failures = []
     with serve(ROOT) as base, sync_playwright() as p:
@@ -338,4 +369,4 @@ def run(checks):
 
 
 if __name__ == "__main__":
-    run((regression, workbench, imports, workbook, editor, folder, exports, cell_errors, locale, wide, completion, reopen, step_diff, rename_safety, desktop, source_zip))
+    run((regression, workbench, imports, workbook, editor, folder, exports, cell_errors, locale, wide, completion, reopen, step_diff, rename_safety, many_queries, desktop, source_zip))

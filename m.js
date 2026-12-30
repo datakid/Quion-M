@@ -21,6 +21,7 @@ function settle(input){
   if(v===null||typeof v!=='object'||v instanceof Date||v instanceof Uint8Array)return v
   if(depth>32)refuseLimit('Value nesting limit reached')
   if(v instanceof Tbl)return new Tbl(v.c,v.r.map((row,i)=>{const plain={};for(const k of v.c)plain[k]=read(row,k,depth,i)??null;return plain}),v.t)
+  if(v.binaryName)return '[Binary] '+v.binaryName
   if(Array.isArray(v))return v.map((_,i)=>read(v,i,depth))
   if(!isRecord(v))return v
   const plain={};for(const k of Object.keys(v))plain[k]=read(v,k,depth);return plain
@@ -53,7 +54,7 @@ class Tbl{
   return new Tbl([...this.c,k],rows,{...this.t,[k]:t})
  }
 }
-const fromRows=(c,r)=>new Tbl(c,r.map(a=>{const row={};for(let i=0;i<c.length;i++){const k=c[i];if(k==='__proto__')Object.defineProperty(row,k,{value:a[i]??null,enumerable:true,writable:true,configurable:true});else row[k]=a[i]??null}return row})), records=r=>new Tbl(unique(r.flatMap(Object.keys)),r), isRecord=x=>x!==null&&typeof x==='object'&&[null,Object.prototype].includes(Object.getPrototypeOf(x)),table=v=>v instanceof Tbl?v:Array.isArray(v)?v.length&&v.every(isRecord)?records(v):fromRows(['Value'],v.map(x=>[x])):isRecord(v)?records([v]):fromRows(['Value'],[[v]])
+const fromRows=(c,r)=>new Tbl(c,r.map(a=>{const row={};for(let i=0;i<c.length;i++){const k=c[i];if(k==='__proto__')Object.defineProperty(row,k,{value:a[i]??null,enumerable:true,writable:true,configurable:true});else row[k]=a[i]??null}return row})), records=r=>new Tbl(unique(r.flatMap(Object.keys)),r), isRecord=x=>x!==null&&typeof x==='object'&&[null,Object.prototype].includes(Object.getPrototypeOf(x)),table=v=>v?.binaryName?fromRows(['Value'],[['[Binary] '+v.binaryName]]):v instanceof Tbl?v:Array.isArray(v)?v.length&&v.every(isRecord)?records(v):fromRows(['Value'],v.map(x=>[x])):isRecord(v)?records([v]):fromRows(['Value'],[[v]])
 const cultures={'en-US':['mdy','/'],'en-GB':['dmy','/'],'ar-EG':['dmy','/'],'fr-FR':['dmy','/'],'de-DE':['dmy','.'],'es-ES':['dmy','/'],'it-IT':['dmy','/'],'pt-BR':['dmy','/'],'nl-NL':['dmy','-'],'tr-TR':['dmy','.']}
 let activeCulture='en-US'
 const latinDigits=s=>s.replace(/[\u0660-\u0669\u06f0-\u06f9]/g,c=>c.charCodeAt(0)&15).replace(/\u066b/g,'.').replace(/\u066c/g,',').replace(/[\u200e\u200f\u061c]/g,'')
@@ -239,8 +240,9 @@ function hostFor(sources=[],culture){
  bindings['Quion.Source']=bindings['Quoin.Source']
  bindings['Excel.CurrentWorkbook']=()=>new Tbl(['Name','Content'],sources.map(s=>({Name:s.id,get Content(){return fromRows(s.c,s.r)}})))
  const handles=new WeakSet
- bindings['File.Contents']=path=>{if(typeof path!=='string'||!path)fail('Expected a nonempty file path');const list=sources.filter(x=>x.path===path);if(!list.length)throw Object.assign(Error('Map this path in Sources: '+path),{hard:true});handles.add(list);return list}
- const folder=path=>{if(typeof path!=='string'||!path)fail('Expected a nonempty folder path');const root=path.replace(/[\\/]+$/,''),files=new Map;for(const s of sources){const rest=s.path?.slice(root.length+1);if(rest&&s.path.startsWith(root)&&/[\\/]/.test(s.path[root.length])&&!/[\\/]/.test(rest)){if(!files.has(rest))files.set(rest,[]);files.get(rest).push(s)}}if(!files.size)throw Object.assign(Error('Map this folder in Sources: '+path),{hard:true});const separator=path.includes('/')?'/':'\\';return new Tbl(['Content','Name','Extension','Folder Path','Attributes'],[...files].sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:0).map(([name,list])=>{handles.add(list);const dot=name.lastIndexOf('.');return {Content:list,Name:name,Extension:dot<0?'':name.slice(dot),'Folder Path':root+separator,Attributes:{Hidden:false}}}))}
+ const mark=(list,path)=>Object.defineProperty(list,'binaryName',{value:String(path).split(/[\\/]/).pop(),configurable:true})
+ bindings['File.Contents']=path=>{if(typeof path!=='string'||!path)fail('Expected a nonempty file path');const list=sources.filter(x=>x.path===path);if(!list.length)throw Object.assign(Error('Map this path in Sources: '+path),{hard:true});mark(list,path);handles.add(list);return list}
+ const folder=path=>{if(typeof path!=='string'||!path)fail('Expected a nonempty folder path');const root=path.replace(/[\\/]+$/,''),files=new Map;for(const s of sources){const rest=s.path?.slice(root.length+1);if(rest&&s.path.startsWith(root)&&/[\\/]/.test(s.path[root.length])&&!/[\\/]/.test(rest)){if(!files.has(rest))files.set(rest,[]);files.get(rest).push(s)}}if(!files.size)throw Object.assign(Error('Map this folder in Sources: '+path),{hard:true});const separator=path.includes('/')?'/':'\\';return new Tbl(['Content','Name','Extension','Folder Path','Attributes'],[...files].sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:0).map(([name,list])=>{mark(list,name);handles.add(list);const dot=name.lastIndexOf('.');return {Content:list,Name:name,Extension:dot<0?'':name.slice(dot),'Folder Path':root+separator,Attributes:{Hidden:false}}}))}
  bindings['Folder.Files']=folder
  bindings['Folder.Contents']=folder
  function snapshot(x){if(!handles.has(x))throw Object.assign(Error('Expected a mapped File.Contents snapshot, not raw bytes or a list'),{hard:true})}
