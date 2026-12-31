@@ -135,6 +135,19 @@ jobs:
       - run: rustup default stable
       - run: cargo test --no-default-features
       - run: npx --yes @tauri-apps/cli@2.13.0 build
+      - name: Mount the disk image and start the app with a query file
+        run: |
+          volume=$(hdiutil attach target/release/bundle/dmg/*.dmg -nobrowse -readonly | awk -F'\t' '/Volumes/ {print $NF}' | head -1)
+          app=$(find "$volume" -maxdepth 1 -name '*.app' | head -1)
+          cp -R "$app" "$RUNNER_TEMP/app.app"
+          hdiutil detach "$volume"
+          printf 'let\n    a = 1\nin\n    a\n' > "$RUNNER_TEMP/smoke.pq"
+          "$RUNNER_TEMP/app.app/Contents/MacOS/quoin-m" "$RUNNER_TEMP/smoke.pq" &
+          pid=$!
+          sleep 20
+          kill -0 $pid
+          echo "::notice title=macOS::app from the disk image is still running after 20 seconds"
+          kill $pid
       - uses: actions/upload-artifact@v7
         with:
           name: quoin-m-macOS
