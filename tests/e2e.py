@@ -355,6 +355,16 @@ def many_queries(page, base):
     assert rows("Fresh") == [[1]]
 
 
+def cancel(page, base):
+    page.goto(f"{base}/index.html")
+    page.wait_for_selector("#grid table")
+    page.evaluate("() => { checkpoint(); query('Slow', steps('List.Count(List.Generate(() => 0, each true, each _ + 1))')); openQuery(project.index) }")
+    page.locator("footer button", has_text="Cancel Run").click()
+    page.wait_for_function("() => !runtime.pending && error.includes('Cancelled')", timeout=5000)
+    page.evaluate("() => openQuery(0)")
+    page.wait_for_function("() => !runtime.pending && !error && grid.r.length > 1000", timeout=15000)
+
+
 def run(checks):
     failures = []
     with serve(ROOT) as base, sync_playwright() as p:
@@ -377,4 +387,4 @@ def run(checks):
 
 
 if __name__ == "__main__":
-    run((regression, workbench, imports, workbook, editor, folder, exports, cell_errors, locale, wide, completion, reopen, step_diff, rename_safety, many_queries, desktop, source_zip))
+    run((regression, workbench, imports, workbook, editor, folder, exports, cell_errors, locale, wide, completion, reopen, step_diff, rename_safety, many_queries, cancel, desktop, source_zip))
