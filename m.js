@@ -304,15 +304,21 @@ function extended(){
  const kind=(x,k)=>{valid(x?.$kind===k,'Expected '+k);return x}
  const binary=x=>{valid(x instanceof Uint8Array,'Binary required');return x}
  const bytes=xs=>{valid(Array.isArray(xs)&&xs.every(x=>Number.isInteger(x)&&x>=0&&x<256),'Expected bytes');return Uint8Array.from(xs)}
- function numeric(s,culture){
-  if(s==null)return null
-  valid(typeof s==='string','Text required');if(!s.trim())return null;let parts
-  culture??=activeCulture
- s=latinDigits(s)
+ const marks=new Map,formatters=new Map
+ function separators(culture){
   if(typeof culture!=='string')throw Error('Unsupported number culture options')
+  let found=marks.get(culture);if(found)return found
+  let parts
   try{if(Intl.NumberFormat.supportedLocalesOf(culture).length)parts=new Intl.NumberFormat(/^ar\b/.test(culture)?culture+'-u-nu-latn':culture).formatToParts(12345.6)}catch{fail('Invalid culture')}
   if(!parts)throw Error('Unsupported culture: '+culture)
-  const sep=k=>parts.find(p=>p.type===k)?.value,group=sep('group'),decimal=sep('decimal')
+  const sep=k=>parts.find(p=>p.type===k)?.value;found={group:sep('group'),decimal:sep('decimal')};marks.set(culture,found);return found
+ }
+ function numeric(s,culture){
+  if(s==null)return null
+  valid(typeof s==='string','Text required');if(!s.trim())return null
+  culture??=activeCulture
+ s=latinDigits(s)
+  const {group,decimal}=separators(culture)
   let v=s.trim()
   if(group&&v.includes(group)){
    const integer=v.split(decimal)[0].replace(/^[+-]/,''),chunks=integer.split(group)
@@ -348,7 +354,7 @@ function extended(){
   'Duration.Days':x=>Math.trunc(seconds(x)/86400),'Duration.Hours':x=>Math.trunc(seconds(x)/3600)%24,'Duration.Minutes':x=>Math.trunc(seconds(x)/60)%60,'Duration.Seconds':x=>seconds(x)%60,
   'Error.Record':(Reason,Message=null,Detail=null)=>({Reason,Message,Detail}),
   'Number.FromText':numeric,'Number.From':(x,c)=>x==null?null:typeof x==='string'?numeric(x,c):x.$kind==='duration'?x.seconds/86400:x.$kind==='time'?(x.hour*3600+x.minute*60+x.second)/86400:num(x),
-  'Number.ToText':(x,format=null,culture='en-US')=>{if(x==null)return null;if(/^D[0-9]{0,2}$/i.test(format??'')){if(!Number.isInteger(x))throw Error('An integer is required');return (x<0?'-':'')+String(Math.abs(x)).padStart(Number(format.slice(1)||1),'0')}if(format&&!/^[NF][0-9]{0,2}$/i.test(format))throw Error('Unsupported number format');const digits=format?Number(format.slice(1)||2):undefined;return new Intl.NumberFormat(culture,{useGrouping:/^N/i.test(format||''),minimumFractionDigits:digits,maximumFractionDigits:digits??20}).format(x)},
+  'Number.ToText':(x,format=null,culture='en-US')=>{if(x==null)return null;if(/^D[0-9]{0,2}$/i.test(format??'')){if(!Number.isInteger(x))throw Error('An integer is required');return (x<0?'-':'')+String(Math.abs(x)).padStart(Number(format.slice(1)||1),'0')}if(format&&!/^[NF][0-9]{0,2}$/i.test(format))throw Error('Unsupported number format');const digits=format?Number(format.slice(1)||2):undefined;const id=culture+'|'+(format||'');let made=formatters.get(id);if(!made){made=new Intl.NumberFormat(culture,{useGrouping:/^N/i.test(format||''),minimumFractionDigits:digits,maximumFractionDigits:digits??20});formatters.set(id,made)}return made.format(x)},
   'Table.TransformColumnTypes':(a,p,culture)=>change(a,p.map(([k,t])=>{
    if(!['any','text','logical','number','Currency.Type','Percentage.Type','Int64.Type','date','datetime','time','duration','datetimezone'].includes(t))throw Error('Unsupported conversion: '+t)
    if(t==='time'||t==='duration'||t==='datetimezone'){if(culture!=null&&culture!=='en-US')throw Error('Unsupported conversion culture: '+culture);return [k,x=>x==null?null:x.$kind===t?x:t==='time'?typeof x==='string'?out['Time.FromText'](x):x instanceof Date?out['DateTime.Time'](x):typeof x==='number'&&x>=0&&x<1?out['DateTime.Time'](fromSerial(x)):fail('Cannot convert to time'):t==='duration'?typeof x==='string'?out['Duration.FromText'](x):typeof x==='number'?stamp('duration',{seconds:Math.round(x*86400000)/1000}):fail('Cannot convert to duration'):out['DateTimeZone.From'](x),t]}
@@ -371,7 +377,7 @@ function extended(){
   },
   'List.Generate':(init,condition,next,select=x=>x)=>{const a=[];for(let x=init();predicate(condition(x));x=next(x)){if(a.length>=100000)throw Object.assign(Error('Enumeration limit reached'),{hard:true});a.push(select(x))}return a},
   'List.Single':xs=>xs.length===1?xs[0]:fail('Expected one item'),
-  'List.RemoveItems':(xs,ys)=>xs.filter(x=>!ys.some(y=>eq(x,y))),
+  'List.RemoveItems':(xs,ys)=>{const id=v=>key({v},['v']),drop=new Set(ys.map(id));return xs.filter(x=>!drop.has(id(x)))},
   'List.Product':xs=>clean(xs).length?clean(xs).reduce((a,x)=>a*num(x),1):null,
   'List.Dates':(start,n,step)=>range(n).map(i=>new Date(+date(start)+i*seconds(step)*1000)),
   'List.First':(xs,d=null)=>xs.length?xs[0]:d,'List.Last':(xs,d=null)=>xs.length?xs.at(-1):d,
@@ -638,7 +644,7 @@ function extended(){
   'Table.MatchesAllRows':(a,f)=>a.r.every(x=>predicate(f(x))),'Table.MatchesAnyRows':(a,f)=>a.r.some(x=>predicate(f(x))),
   'Table.PrefixColumns':(a,prefix)=>out['Table.TransformColumnNames'](a,name=>prefix+'.'+name),
   'Table.Profile':(a,...extra)=>{if(extra.length)throw Error('Unsupported profile aggregates');return new Tbl(['Column','Min','Max','Average','StandardDeviation','Count','NullCount','DistinctCount'],a.c.map(k=>{const all=a.r.map(x=>x[k]??null),present=all.filter(x=>x!==null),numeric=present.length>0&&present.every(x=>typeof x==='number'),ordered=present.every(x=>typeof x==='number'||typeof x==='string'||x instanceof Date)&&present.length>0,sorted=ordered?present.slice().sort(compare):[],mean=numeric?present.reduce((p,q)=>p+q,0)/present.length:null;return {Column:k,Min:sorted[0]??null,Max:sorted.at(-1)??null,Average:mean,StandardDeviation:numeric?out['List.StandardDeviation'](present):null,Count:all.length,NullCount:all.length-present.length,DistinctCount:distinct(all).length}}))},
-  'Table.RemoveMatchingRows':(a,rows,by)=>{const names=by==null?null:arr(by);if(names)a.check(names);const drop=arr(rows).map(row=>names?Object.fromEntries(names.map(k=>[k,row[k]])):row);return a.rows(a.r.filter(x=>!drop.some(row=>matches(x,row))))},
+  'Table.RemoveMatchingRows':(a,rows,by)=>{const names=by==null?null:arr(by);if(names)a.check(names);const drop=arr(rows).map(row=>names?Object.fromEntries(names.map(k=>[k,row[k]])):row);const shapes=new Map;for(const row of drop){valid(isRecord(row),'Record required');const fields=Object.keys(row).sort(),id=JSON.stringify(fields);if(!shapes.has(id))shapes.set(id,{fields,seen:new Set});shapes.get(id).seen.add(key(row,fields))}const list=[...shapes.values()];return a.rows(a.r.filter(x=>!list.some(({fields,seen})=>fields.every(k=>own(x,k))&&seen.has(key(x,fields)))))},
   'Table.ReplaceMatchingRows':(a,pairs)=>{if(pairs.length===2&&!Array.isArray(pairs[0]))pairs=[pairs];return a.rows(a.r.map(x=>{const found=pairs.find(p=>matches(x,p[0]));return found?found[1]:x}))},
   'Table.ReplaceRows':(a,offset,n,rows)=>out['Table.InsertRows'](out['Table.RemoveRows'](a,offset,n),offset,rows),
   'Table.SingleRow':a=>{valid(a.r.length===1,'Expected exactly one row');return a.r[0]},
@@ -781,7 +787,7 @@ function extended(){
 }
 const lib={
  'QuoteStyle.None':0,'QuoteStyle.Csv':1,'Order.Ascending':1,'Order.Descending':-1,'Int64.Type':'Int64.Type','Currency.Type':'Currency.Type','Percentage.Type':'Percentage.Type','Number.Type':'number','Text.Type':'text','Date.Type':'date','Replacer.ReplaceValue':(x,a,b)=>eq(x,a)?b:x,'Replacer.ReplaceText':(x,a,b)=>x==null?null:String(x).replaceAll(a,b),
- '#date':(y,m,d)=>new Date(y,m-1,d),'#datetime':(y,m,d,h,i,s)=>new Date(y,m-1,d,h,i,s),'#table':fromRows,'Table.FromRows':(r,c=cols(r[0]?.length||0))=>fromRows(c,r),'Table.FromRecords':(r,c)=>c?records(r).select(c):records(r),'Table.ToRecords':a=>a.r,'Table.ToRows':a=>a.r.map(x=>a.c.map(k=>x[k]??null)),'Table.FromList':(l,f,c=['Column1'])=>fromRows(c,l.map(x=>f?f(x):[x])),'Table.Column':(a,k)=>a.col(k),'Table.ColumnNames':a=>a.c,'Table.RowCount':a=>a.r.length,'Table.ColumnCount':a=>a.c.length,'Table.Buffer':a=>a,
+ '#date':(y,m,d)=>new Date(y,m-1,d),'#datetime':(y,m,d,h,i,s)=>new Date(y,m-1,d,h,i,s),'#table':fromRows,'Table.FromRows':(r,c=cols(r[0]?.length||0))=>fromRows(c,r),'Table.FromRecords':(r,c)=>c?records(r).select(c):records(r),'Table.ToRecords':a=>a.r,'Table.ToRows':a=>a.r.map(x=>a.c.map(k=>x[k]??null)),'Table.FromList':(l,f,c=['Column1'])=>fromRows(c,l.map(x=>f?f(x):[x])),'Table.Column':(a,k)=>{try{return a.col(k)}catch(e){if(e.hard)throw e;a.check([k]);const out=new Array(a.r.length);a.r.forEach((x,i)=>Object.defineProperty(out,i,{enumerable:true,configurable:true,get:()=>x[k]??null}));return out}},'Table.ColumnNames':a=>a.c,'Table.RowCount':a=>a.r.length,'Table.ColumnCount':a=>a.c.length,'Table.Buffer':a=>a,
  'Table.SelectRows':(a,f)=>a.rows(a.r.filter(x=>predicate(f(x)))),'Table.SelectColumns':(a,c)=>a.select(c),'Table.RemoveColumns':(a,c)=>a.check(c).select(a.c.filter(k=>!arr(c).includes(k))),'Table.ReorderColumns':(a,c)=>a.select(unique([...c,...a.c])),
  'Table.RenameColumns':(a,p)=>{if(typeof p[0]==='string')p=[p];let b=rec(p);a.check(Object.keys(b));let c=a.c.map(k=>own(b,k)?b[k]:k);return new Tbl(c,a.r.map(x=>{const row={};c.forEach((name,i)=>Object.defineProperty(row,name,Object.getOwnPropertyDescriptor(x,a.c[i])??{value:null,enumerable:true,writable:true,configurable:true}));return row}),mapObj(c,(_,i)=>a.t[a.c[i]]))},
  'Table.AddColumn':(a,k,f,t)=>a.add(k,x=>f(x),t),'Table.AddIndexColumn':(a,k,i=0,d=1)=>a.add(k,(_,j)=>i+d*j,'Int64.Type'),'Table.DuplicateColumn':(a,k,n)=>a.check(k).add(n,x=>x[k],a.t[k]),'Table.TransformColumns':change,'Table.TransformColumnTypes':(a,p)=>change(a,p.map(([k,t])=>[k,x=>convert(x,t),t])),
@@ -792,7 +798,7 @@ const lib={
  'Table.FillDown':(a,c)=>change(a,c.map(k=>{let v=null;return [k,x=>v=x??v,a.t[k]]})),'Table.FillUp':(a,c)=>lib['Table.ReverseRows'](lib['Table.FillDown'](lib['Table.ReverseRows'](a),c)),
  'Table.Transpose':a=>fromRows(cols(a.r.length),a.c.map(k=>a.col(k))),'Table.PromoteHeaders':a=>fromRows(a.c.map(k=>text(a.r[0]?.[k]??k)),lib['Table.ToRows'](a).slice(1)),'Table.DemoteHeaders':a=>fromRows(cols(a.c.length),[a.c,...lib['Table.ToRows'](a)]),
  'Table.Unpivot':(a,c,k,v)=>{let rest=a.c.filter(x=>!c.includes(x));return new Tbl([...rest,k,v],a.r.flatMap(x=>c.filter(h=>x[h]!=null).map(h=>({...mapObj(rest,i=>x[i]),[k]:h,[v]:x[h]}))))},'Table.UnpivotOtherColumns':(a,c,k,v)=>lib['Table.Unpivot'](a,a.c.filter(x=>!c.includes(x)),k,v),
- 'Table.Pivot':(a,l,k,v,f)=>{let c=a.c.filter(x=>x!==k&&x!==v);return new Tbl([...c,...l.map(String)],[...groups(a,c).values()].map(g=>({...mapObj(c,h=>g[0][h]),...mapObj(l,h=>{let vs=g.filter(x=>eq(x[k],h)).map(x=>x[v]);return !vs.length?null:f?f(vs):vs.length>1?fail('Multiple pivot values'):vs[0]})})))},
+ 'Table.Pivot':(a,l,k,v,f)=>{let c=a.c.filter(x=>x!==k&&x!==v);const ids=new Map(l.map(h=>[h,key({v:h},['v'])]));return new Tbl([...c,...l.map(String)],[...groups(a,c).values()].map(g=>{const found=new Map;for(const x of g){const id=key({v:x[k]},['v']);found.has(id)?found.get(id).push(x[v]):found.set(id,[x[v]])}return {...mapObj(c,h=>g[0][h]),...mapObj(l,h=>{let vs=found.get(ids.get(h))??[];return !vs.length?null:f?f(vs):vs.length>1?fail('Multiple pivot values'):vs[0]})}}))},
  'Splitter.SplitTextByDelimiter':d=>x=>String(x??'').split(d),'Table.SplitColumn':(a,k,f,c)=>{let b=a.c.flatMap(v=>v===k?c:[v]);return new Tbl(b,a.check(k).r.map(x=>{let {[k]:v,...z}=x,l=f(v);return {...z,...mapObj(c,(_,i)=>l[i]??null)}}))},
  'List.Sum':sum,'List.Average':a=>clean(a).length?sum(a)/clean(a).length:null,'List.Min':a=>clean(a).sort(compare)[0]??null,'List.Max':a=>clean(a).sort(compare).at(-1)??null,'List.Median':a=>{let b=clean(a).sort(compare),i=b.length/2;return !b.length?null:b.length%2?b[Math.floor(i)]:(b[i-1]+b[i])/2},'List.Count':a=>a.length,'List.NonNullCount':a=>clean(a).length,'List.RemoveNulls':clean,'List.Distinct':unique,'List.Numbers':(i,n,d)=>range(n,i,d),'List.Contains':(a,x)=>a.some(v=>eq(v,x)),'List.Transform':transformList,'List.Select':(a,f)=>a.filter(x=>predicate(f(x))),'List.Accumulate':(a,s,f)=>a.reduce((v,x)=>f(v,x),s),'List.Combine':a=>a.flat(),'List.First':a=>a[0]??null,'List.Last':a=>a.at(-1)??null,'Record.Field':(x,k)=>own(x,k)?x[k]:fail('Missing field: '+k),'Record.FieldValues':Object.values,'Record.FieldNames':Object.keys,
  'Record.HasFields':(x,keys)=>arr(keys).every(k=>own(x,k)),
@@ -830,8 +836,8 @@ const lib={
  'List.Sort':(a,d=1)=>a.slice().sort(typeof d==='function'?d:(x,y)=>compare(x,y)*d),
  'List.Positions':a=>range(a.length),'List.PositionOf':(a,x)=>a.findIndex(y=>eq(x,y)),
  'List.AnyTrue':a=>a.some(predicate),'List.AllTrue':a=>a.every(predicate),
- 'List.ContainsAll':(a,b)=>b.every(x=>lib['List.Contains'](a,x)),
- 'List.ContainsAny':(a,b)=>b.some(x=>lib['List.Contains'](a,x)),
+ 'List.ContainsAll':(a,b)=>{const id=v=>key({v},['v']),have=new Set(a.map(id));return b.every(x=>have.has(id(x)))},
+ 'List.ContainsAny':(a,b)=>{const id=v=>key({v},['v']),have=new Set(a.map(id));return b.some(x=>have.has(id(x)))},
  'List.Zip':a=>range(Math.max(0,...a.map(x=>x.length))).map(i=>a.map(x=>x[i]??null)),
  'List.Repeat':(a,n)=>{if(a.length*n>1000000)refuseLimit('Result too large');return range(n).flatMap(()=>a)},
  'List.TransformMany':(a,f,g)=>a.flatMap(x=>f(x).map(y=>g(x,y))),
