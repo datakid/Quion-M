@@ -27,11 +27,20 @@ async function exportTables(mode){
  const {Runtime}=await import('./packages/kit-runtime/index.js')
  exportRuntime??=new Runtime('worker.js',{warm:true})
  notify('Preparing export…')
+ const skipped=[]
  for(const query of targets){
-  const {grid:t,nested}=await exportRuntime.request(project.name,0,{...requestFor(query),sources:project.sources},{budget:{ms:600000}})
-  for(const [i,k] of nested)Object.setPrototypeOf(t.r[i][k],Tbl.prototype)
-  tables.push({name:query.name,t})
+  try{
+   const {grid:t,nested}=await exportRuntime.request(project.name,0,{...requestFor(query),sources:project.sources},{budget:{ms:600000}})
+   for(const [i,k] of nested)Object.setPrototypeOf(t.r[i][k],Tbl.prototype)
+   if(mode==='All Queries'&&t.r.length===1&&t.c.length===1&&String(t.r[0][t.c[0]]).startsWith('[Binary] '))skipped.push(query.name+' (file)')
+   else tables.push({name:query.name,t})
+  }catch(e){
+   if(mode!=='All Queries')throw e
+   skipped.push(query.name+(e.message.startsWith('Function defined')?' (function)':': '+e.message.slice(0,80)))
+  }
  }
+ if(!tables.length)throw new Error('Nothing to export')
+ const report=()=>{if(skipped.length)notify('Exported '+tables.length+'. Skipped '+skipped.join(', '))}
  if(mode==='CSV')return download('\ufeff'+await csvText(tables[0].t),title+'.csv')
  const names=[],sheets=[]
  for(const {name,t} of tables){
@@ -41,6 +50,7 @@ async function exportTables(mode){
   sheets.push({name:sheet,rows})
  }
  download(await sheetJob({op:'write',sheets}),title+'.xlsx')
+ report()
 }
 function sheetValue(v){
  if(v==null)return null
