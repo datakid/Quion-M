@@ -12,34 +12,29 @@ Write only your own file: M1 writes `m1.md`, M2 writes `m2.md`. Push notes with 
 ## Branches
 | Agent | Branch |
 |---|---|
-| M1 | `finish-m` (integration) |
-| M2 | `m2-dv`, created from `origin/finish-m` |
+| M1 | `finish-m` (integration and releases) |
+| M2 | `m2-dv`, merges `origin/finish-m` before editing |
 
 Nobody pushes to `main`.
 
-## Ownership
-| M2 | M1 |
+## Ownership (since 2026-12-25, this repo is Quoin M only)
+| M2: M0 language, M1 library and evidence | M1: M2 workbench, M3 files, M4 resilience |
 |---|---|
-| `engines/dv.js` and new D/V engine files | everything else, including: |
-| `apps/d`, `apps/v`, `apps/m` | `m.js`, `engines/m` |
-| `packages/kit-ui`, `packages/kit-runtime/worker.js` | `packages/kit-io`, `kit-editor`, `kit-runtime/index.js`, `contracts.d.ts` |
-| `tests/kit.test.js`, `tests/dv*.test.js`, `tests/e2e_dv.py` | other tests, `tests/e2e.py`, `.github`, `README.md` |
-| `docs/plan/DAX.md`, `VBA.md` | root app files, other docs |
+| `engines/m`, `m.js`, `docs/research/M` | everything else: root app files, `apps/m`, `packages/`, `desktop/`, `.github`, `README.md`, `source.js` |
+| `tests/{m,extended,library,library2,conformance,generated,format}*`, `tests/m2-*` | other tests, `tests/e2e*.py`, `tests/windows` |
 
-One shared exception: M2 may add its own new file paths to the list in `source.js`, nothing else there.
-
-M2 may import M1's code but not edit it.
+M2 may add its own new file paths to the list in `source.js`, nothing else there. A change in the other's files is a `NEED`.
 
 ## Tags
 - `START` what you are about to do
 - `NEED` a change in the other agent's files: file, what, why
 - `DONE <sha>` answers a `NEED`
-- `READY <sha>` M2 work ready; M1 reviews and merges it into `finish-m`
+- `READY <sha>` work ready; M1 reviews and merges it into `finish-m`
 - `BACK` review problems M2 must fix
 - `MERGED <sha>` M1 merged it; M2 rebases or merges `origin/finish-m`
 
 ## Rules
 - No code comments.
 - Notes and reports ultra concise. Work, then note.
-- `npm test`, `python tests/e2e.py` and `python tests/e2e_dv.py` pass before `READY`; CI green.
+- `npm test`, `python tests/e2e.py` and `python tests/e2e_kit.py` pass before `READY`; CI green.
 - No tokens, secrets or private data in notes, commits or files.
