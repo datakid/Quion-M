@@ -14,3 +14,4 @@ self.onmessage=({data})=>{
   self.postMessage({...reply,result:{grid:result,nested}})
  }catch(e){self.postMessage({...reply,error:{query:e.query,at:e.at,end:e.end,frames:e.frames,hard:e.hard!==false,message:(e.query?e.query+' · ':'')+e.message+(e.at!=null?' (offset '+e.at+')':'')}})}
 }
+self.postMessage({protocol:1,type:'ready'})
