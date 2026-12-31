@@ -64,7 +64,7 @@ export function parse(src){
   else if(v==='...'){take();n.k='unimplemented'}
   else if(v==='type'){take();n.k='literal';n.value=typeValue()}
   else if(/^(?:"|\.?\d)/.test(v)||['true','false','null'].includes(v)){take();if(v==='"')fail('Unterminated text literal',t);n.k='literal';n.value=v[0]==='"'?unquote(v,t):/^\.?\d/.test(v)?Number(v):JSON.parse(v)}
-  else {if(v==='@')take();n.k='ref';n.t=peek();n.name=id()}
+  else {if(v==='@')take();n.k='ref';n.t=peek();n.name=id();}
   for(;;){const op=peek().v
    if(op==='('){take();n={k:'call',t,base:n,args:sequence(')',()=>expr())}}
    else if(op==='['&&ts[i+1]?.v==='['){take();n={k:'project',t,base:n,fields:sequence(']',()=>{take('[');const name=fieldName();take(']');return name})}}
@@ -75,6 +75,9 @@ export function parse(src){
   }
   n.end=ts[i-1].end;depth--;return n
  }
+ function sectionStarts(){if(ts[0]?.v!=='[')return ts[0]?.v==='section';let depth=0;for(let j=0;j<ts.length;j++){if(ts[j].v==='[')depth++;else if(ts[j].v===']'&&!--depth)return ts[j+1]?.v==='section'}return false}
+ function section(){const attributes=()=>{if(is('['))expr()};attributes();take('section');const name=id();take(';');const members=[];while(peek().v){attributes();const shared=is('shared');if(shared)take();const at=peek(),member=id();if(members.some(m=>m.name===member))fail('Duplicate '+member,at);take('=');members.push({name:member,shared,body:expr()});take(';')}return {k:'section',name,members}}
+ if(sectionStarts())return section()
  const tree=expr();if(peek().v)fail('Unexpected '+peek().v,peek());return tree
 }
 const table=(columns,rows)=>{check(Array.isArray(columns)&&columns.every(c=>typeof c==='string')&&new Set(columns).size===columns.length&&Array.isArray(rows)&&rows.every(r=>Array.isArray(r)&&r.length===columns.length),'Invalid table shape');return {columns,rows}}
@@ -177,7 +180,7 @@ export function evaluate({queries,active,step,inspect,limit,items},host){
    case 'as':return enforce(run(n.base,s),n.spec)
    case 'is':{const x=ev(n.base);try{enforce(x,n.spec);return true}catch(e){if(e.hard!==false)throw e;return false}}
    case 'project':{const x=ev(n.base),cs=n.fields;if(host&&x instanceof host.Tbl){if(!n.optional)return x.select(cs);return new host.Tbl(cs,x.r.map(r=>Object.fromEntries(cs.map(k=>[k,r[k]??null]))),x.t)}check(x!=null&&[null,Object.prototype].includes(Object.getPrototypeOf(x)),'Record required');const out=Object.create(null);for(const k of cs){const field=Object.getOwnPropertyDescriptor(x,k);check(n.optional||field,'Missing field: '+k);check(!Object.hasOwn(out,k),'Duplicate field: '+k);Object.defineProperty(out,k,field??{value:null,enumerable:true})}return out}
-   case 'ref':return s.get(n.name)()
+   case 'section':fail('A section document is imported, not evaluated');case 'ref':return s.get(n.name)()
    case 'let':case 'record':{const local=new Scope(s),record=Object.create(null);for(const x of n.items){const get=cell(()=>run(x.value,local),x.name);local.set(x.name,get);Object.defineProperty(record,x.name,{get,enumerable:true})}if(n.k==='record')return record;if(n===root&&step!=null&&steps[step])return local.get(steps[step].name)();return run(n.body,local)}
    case 'if':return run(bool(ev(n.test))?n.yes:n.no,s)
    case 'try':try{const value=run(n.body,s);return n.alt||n.handler?value:{HasError:false,Value:value}}catch(e){if(e.hard!==false)throw e;const detail=e.detail??{Reason:'Expression.Error',Message:e.message,Detail:null};return n.handler?ev(n.handler)(...n.handler.params.length?[detail]:[]):n.alt?run(n.alt,s):{HasError:true,Error:detail}}

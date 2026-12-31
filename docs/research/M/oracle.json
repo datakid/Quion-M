@@ -397,5 +397,35 @@
   "source": "quoin",
   "code": "List.Count(Table.Column(Table.AddColumn(#table({\"a\"},{{1},{2}}), \"b\", each if [a]=2 then error \"bad\" else [a]), \"b\"))",
   "expected": "2"
+ },
+ {
+  "id": "probe decimal text 0",
+  "source": "quoin",
+  "code": "Text.From(Number.Round(2.4))",
+  "expected": "\"2\""
+ },
+ {
+  "id": "probe decimal text 1",
+  "source": "quoin",
+  "code": "Text.From(Number.Round(10))",
+  "expected": "\"10\""
+ },
+ {
+  "id": "probe decimal text 2",
+  "source": "quoin",
+  "code": "Text.From(2.0)",
+  "expected": "\"2\""
+ },
+ {
+  "id": "probe decimal text 3",
+  "source": "quoin",
+  "code": "Text.From(2.5)",
+  "expected": "\"2.5\""
+ },
+ {
+  "id": "probe decimal text 4",
+  "source": "quoin",
+  "code": "Text.From(Number.Round(2.567, 2))",
+  "expected": "\"2.57\""
  }
 ]
