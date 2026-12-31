@@ -335,6 +335,14 @@ def many_queries(page, base):
         return page.evaluate("grid.r.map(r => grid.c.map(k => r[k]))")
 
     assert rows("Sample File") == [["[Binary] feb.csv"]]
+    rows("Monthly")
+    with page.expect_download() as info:
+        page.evaluate("exportData('All Queries')")
+    with zipfile.ZipFile(info.value.path()) as book:
+        names = book.read("xl/workbook.xml").decode()
+    assert all(f'name="{n}"' in names for n in ("Monthly", "Merged", "Totals")), names
+    assert 'name="fnTax"' not in names and 'name="Sample File"' not in names, names
+    assert "Skipped" in page.inner_text("#toast")
     assert rows("Monthly") == [["feb.csv", "Ink", 9], ["jan.csv", "Pen", 5]]
     assert [r[3] for r in rows("Merged")] == ["Amira", "Amira", None, "Badr", "Amira"]
     assert rows("Totals") == [["North", "Amira", 18.5, 3], ["East", None, 4, 1], ["South", "Badr", 2.5, 1]]
