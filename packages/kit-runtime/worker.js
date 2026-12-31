@@ -53,3 +53,4 @@ self.onmessage=async({data})=>{
   postMessage({...reply,type:'done',result})
  }catch(e){postMessage({...reply,type:'error',error:{message:e.message,at:e.at,query:e.query}})}
 }
+self.postMessage({protocol:1,type:'ready'})

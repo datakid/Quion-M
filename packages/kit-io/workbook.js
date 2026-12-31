@@ -19,3 +19,4 @@ self.onmessage=async({data})=>{
   postMessage({...reply,type:'done',result:{sheets}})
  }catch(e){postMessage({...reply,type:'error',error:{message:e.message}})}
 }
+self.postMessage({protocol:1,type:'ready'})
