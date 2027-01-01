@@ -12,7 +12,7 @@ Never paste a certificate, password or token into a chat or a file. Add them in 
 | Certificate from an authority, with cloud signing | paid yearly | your name | identity check. Works with the hook below. |
 | Azure Artifact Signing | monthly | your name | individuals only in the US and Canada. |
 
-The hook: set the variable `WINDOWS_SIGN_COMMAND` to the provider's signing command with `%1` where the file goes, and put its credential in the secret `WINDOWS_SIGN_SECRET` (the command reads it from the environment). The build then signs the app and installer and fails if the signature is not valid.
+The hook: set the variable `WINDOWS_SIGN_COMMAND` to the provider's signing command with `%1` where the file goes (if the program path contains spaces, use the JSON form `{"cmd": "C:\\path with spaces\\tool.exe", "args": ["sign", "%1"]}`), and put its credential in the secret `WINDOWS_SIGN_SECRET` (the command reads it from the environment). The build then signs the app and installer and fails if the signature is not valid.
 
 ## macOS
 

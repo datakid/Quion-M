@@ -38,7 +38,8 @@ jobs:
         env:
           SIGN_COMMAND: ${{ vars.WINDOWS_SIGN_COMMAND }}
         run: |
-          @{ bundle = @{ windows = @{ signCommand = $env:SIGN_COMMAND } } } | ConvertTo-Json -Depth 5 | Set-Content sign.conf.json
+          $command = if ($env:SIGN_COMMAND.TrimStart().StartsWith('{')) { $env:SIGN_COMMAND | ConvertFrom-Json } else { $env:SIGN_COMMAND }
+          @{ bundle = @{ windows = @{ signCommand = $command } } } | ConvertTo-Json -Depth 5 | Set-Content sign.conf.json
           "BUILD_ARGS=--config sign.conf.json" >> $env:GITHUB_ENV
       - run: npx --yes @tauri-apps/cli@2.13.0 build ${{ env.BUILD_ARGS }}
         env:
