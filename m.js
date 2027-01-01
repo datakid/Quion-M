@@ -242,6 +242,7 @@ function hostFor(sources=[],culture){
  const handles=new WeakSet
  const mark=(list,path)=>Object.defineProperty(list,'binaryName',{value:String(path).split(/[\\/]/).pop(),configurable:true})
  bindings['File.Contents']=path=>{if(typeof path!=='string'||!path)fail('Expected a nonempty file path');const list=sources.filter(x=>x.path===path);if(!list.length)throw Object.assign(Error('Map this path in Sources: '+path),{hard:true});mark(list,path);handles.add(list);return list}
+ bindings['Web.Contents']=(url,options=null)=>{if(options!=null)throw Object.assign(Error('Unsupported Web.Contents options'),{hard:true});return bindings['File.Contents'](url)}
  const folder=path=>{if(typeof path!=='string'||!path)fail('Expected a nonempty folder path');const root=path.replace(/[\\/]+$/,''),files=new Map;for(const s of sources){const rest=s.path?.slice(root.length+1);if(rest&&s.path.startsWith(root)&&/[\\/]/.test(s.path[root.length])&&!/[\\/]/.test(rest)){if(!files.has(rest))files.set(rest,[]);files.get(rest).push(s)}}if(!files.size)throw Object.assign(Error('Map this folder in Sources: '+path),{hard:true});const separator=path.includes('/')?'/':'\\';return new Tbl(['Content','Name','Extension','Folder Path','Attributes'],[...files].sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:0).map(([name,list])=>{mark(list,name);handles.add(list);const dot=name.lastIndexOf('.');return {Content:list,Name:name,Extension:dot<0?'':name.slice(dot),'Folder Path':root+separator,Attributes:{Hidden:false}}}))}
  bindings['Folder.Files']=folder
  bindings['Folder.Contents']=folder

@@ -50,3 +50,11 @@ test('dates written in another culture',()=>{
  assert.equal(value('Date.ToText(null, [Culture="fr-FR"])'),null)
  assert.throws(()=>value('Date.ToText(#date(2024,3,5), "D", "fr-FR")'),/Unsupported/)
 })
+
+test('Web.Contents reads a mapped copy and never fetches',()=>{
+ const host=globalThis.quoinModel.hostFor([{path:'https://example.test/a.csv',name:'a',c:['Column1'],r:[['x']]}])
+ const run=code=>evaluate({active:'Q',queries:[{name:'Q',code}]},host)
+ assert.equal(run('Table.RowCount(Csv.Document(Web.Contents("https://example.test/a.csv")))'),2)
+ assert.throws(()=>run('Csv.Document(Web.Contents("https://example.test/other.csv"))'),/Map this path/)
+ assert.throws(()=>run('Web.Contents("https://example.test/a.csv", [Timeout=1])'),/Unsupported Web.Contents options/)
+})
