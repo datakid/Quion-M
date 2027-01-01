@@ -365,6 +365,26 @@ def cancel(page, base):
     page.wait_for_function("() => !runtime.pending && !error && grid.r.length > 1000", timeout=15000)
 
 
+def templates(page, base):
+    for fixture, query_name, expected in (("template.pbit", "Sales", [["North", 100, 14], ["South", 50, 7]]), ("macro.xlsm", "Totals", None)):
+        page.goto(f"{base}/index.html")
+        page.wait_for_selector("#grid table")
+        with page.expect_file_chooser() as chooser:
+            page.evaluate("act('Inspect Workbook Queries')")
+        chooser.value.set_files(str(ROOT / "tests" / "fixtures" / fixture))
+        page.locator("#buttons button", has_text="Import").click()
+        page.wait_for_function("n => project.queries.some(x => x.name === n)", arg=query_name)
+        page.evaluate("n => openQuery(project.queries.findIndex(x => x.name === n))", query_name)
+        page.wait_for_function("n => q.name === n && !runtime.pending", arg=query_name)
+        if expected:
+            page.wait_for_function("() => !error && grid.r.length === 2")
+            got = page.evaluate("grid.r.map(r => grid.c.map(k => r[k]))")
+            assert [[a, b, round(c, 6)] for a, b, c in got] == expected, got
+            assert not page.evaluate("project.queries.some(x => x.name === 'Calculated')")
+        else:
+            assert page.locator("#mapFile").count() or not page.evaluate("error"), page.evaluate("error")
+
+
 def run(checks):
     failures = []
     with serve(ROOT) as base, sync_playwright() as p:
@@ -387,4 +407,4 @@ def run(checks):
 
 
 if __name__ == "__main__":
-    run((regression, workbench, imports, workbook, editor, folder, exports, cell_errors, locale, wide, completion, reopen, step_diff, rename_safety, many_queries, cancel, desktop, source_zip))
+    run((regression, workbench, imports, workbook, editor, folder, exports, cell_errors, locale, wide, completion, reopen, step_diff, rename_safety, many_queries, cancel, templates, desktop, source_zip))
