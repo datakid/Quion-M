@@ -11,7 +11,7 @@ const value=code=>evaluate({active:'Q',queries:[{name:'Q',code}]},globalThis.quo
 
 for(const c of cases){
  const code=c.inputRef?.text
- if(code==null||stricter.has(c.id)||/^\s*(\[.*\]\s*)?section\b/.test(code))continue
+ if(code==null||stricter.has(c.id))continue
  test(c.id,()=>{if(c.expectedRef.parse==='ok')parse(code);else assert.throws(()=>parse(code))})
 }
 
