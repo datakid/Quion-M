@@ -306,6 +306,20 @@ function hostFor(sources=[],culture){
    return made}
   mArity.set(name,[1,2])
  }
+ for(const name of ['Date.ToText','DateTime.ToText']){
+  const plain=bindings[name]
+  bindings[name]=(value,options,culture)=>{
+   const record=options&&typeof options==='object',format=record?options.Format:options,wanted=(record?options.Culture:undefined)??culture
+   if(value==null||wanted==null||wanted==='en-US')return plain(value,options,culture)
+   const refuse=()=>{throw Object.assign(Error('Unsupported date format for '+wanted),{hard:true})}
+   if(!(value instanceof Date)||!Object.hasOwn(cultures,wanted)||record&&Object.keys(options).some(k=>k!=='Format'&&k!=='Culture'))refuse()
+   if(format==null)return localDate(value,wanted)
+   const label=(part,style)=>new Intl.DateTimeFormat(wanted+'-u-ca-gregory-nu-latn',part==='month'?{day:'numeric',month:style}:{weekday:style}).formatToParts(value).find(p=>p.type===part).value
+   const two=n=>String(n).padStart(2,'0'),parts={yyyy:()=>String(value.getFullYear()).padStart(4,'0'),MMMM:()=>label('month','long'),MMM:()=>label('month','short'),MM:()=>two(value.getMonth()+1),M:()=>String(value.getMonth()+1),dddd:()=>label('weekday','long'),ddd:()=>label('weekday','short'),dd:()=>two(value.getDate()),d:()=>String(value.getDate()),HH:()=>two(value.getHours()),H:()=>String(value.getHours()),mm:()=>two(value.getMinutes()),ss:()=>two(value.getSeconds())}
+   if(typeof format!=='string'||format.length<2)refuse()
+   return format.replace(/yyyy|MMMM|MMM|MM|M|dddd|ddd|dd|d|HH|H|mm|ss|[A-Za-z]/g,token=>parts[token]?parts[token]():refuse())}
+  mArity.set(name,[1,3])
+ }
  for(const [name,[min,max]] of mArity){
   const fn=bindings[name];if(typeof fn!=='function')continue
   bindings[name]=(...args)=>{

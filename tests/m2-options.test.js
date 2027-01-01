@@ -42,3 +42,11 @@ test('dates read with a culture or format',()=>{
  assert.throws(()=>value('Date.FromText("31/02/2024",[Format="dd/MM/yyyy"])'),/Invalid date/)
  assert.throws(()=>value('Date.From("15/03/2024","xx-XX")'),/Unsupported/)
 })
+
+test('dates written in another culture',()=>{
+ assert.equal(value('Date.ToText(#date(2024,3,5), "dd/MM/yyyy", "en-GB")'),'05/03/2024')
+ assert.equal(value('Date.ToText(#date(2024,3,5), [Format="d MMM yyyy", Culture="de-DE"])'),'5 März 2024')
+ assert.equal(value('DateTime.ToText(#datetime(2024,3,5,14,7,0), [Format="HH:mm dd.MM", Culture="de-DE"])'),'14:07 05.03')
+ assert.equal(value('Date.ToText(null, [Culture="fr-FR"])'),null)
+ assert.throws(()=>value('Date.ToText(#date(2024,3,5), "D", "fr-FR")'),/Unsupported/)
+})

@@ -457,5 +457,23 @@
   "source": "quoin",
   "code": "Time.From(\"2:05 PM\",\"en-US\")",
   "expected": "#time(14,5,0)"
+ },
+ {
+  "id": "date to text 0",
+  "source": "quoin",
+  "code": "Date.ToText(#date(2024,3,15), [Format=\"d MMMM yyyy\", Culture=\"en-GB\"])",
+  "expected": "\"15 March 2024\""
+ },
+ {
+  "id": "date to text 1",
+  "source": "quoin",
+  "code": "Date.ToText(#date(2024,3,15), [Format=\"dddd d MMMM\", Culture=\"fr-FR\"])",
+  "expected": "\"vendredi 15 mars\""
+ },
+ {
+  "id": "date to text 2",
+  "source": "quoin",
+  "code": "Date.ToText(#date(2024,3,15), [Format=\"d MMMM yyyy\", Culture=\"ar-EG\"])",
+  "expected": "\"15 \u0645\u0627\u0631\u0633 2024\""
  }
 ]
