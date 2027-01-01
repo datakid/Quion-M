@@ -427,5 +427,53 @@
   "source": "quoin",
   "code": "Text.From(Number.Round(2.567, 2))",
   "expected": "\"2.57\""
+ },
+ {
+  "id": "date text 0",
+  "source": "quoin",
+  "code": "Date.From(\"15/03/2024\",\"en-GB\")",
+  "expected": "#date(2024,3,15)"
+ },
+ {
+  "id": "date text 1",
+  "source": "quoin",
+  "code": "Date.FromText(\"20240315\",[Format=\"yyyyMMdd\"])",
+  "expected": "#date(2024,3,15)"
+ },
+ {
+  "id": "date text 2",
+  "source": "quoin",
+  "code": "Date.FromText(\"15-Mar-2024\",[Format=\"dd-MMM-yyyy\", Culture=\"en-US\"])",
+  "expected": "#date(2024,3,15)"
+ },
+ {
+  "id": "date text 3",
+  "source": "quoin",
+  "code": "DateTime.From(\"15/03/2024 14:05\",\"en-GB\")",
+  "expected": "#datetime(2024,3,15,14,5,0)"
+ },
+ {
+  "id": "date text 4",
+  "source": "quoin",
+  "code": "Time.From(\"2:05 PM\",\"en-US\")",
+  "expected": "#time(14,5,0)"
+ },
+ {
+  "id": "date to text 0",
+  "source": "quoin",
+  "code": "Date.ToText(#date(2024,3,15), [Format=\"d MMMM yyyy\", Culture=\"en-GB\"])",
+  "expected": "\"15 March 2024\""
+ },
+ {
+  "id": "date to text 1",
+  "source": "quoin",
+  "code": "Date.ToText(#date(2024,3,15), [Format=\"dddd d MMMM\", Culture=\"fr-FR\"])",
+  "expected": "\"vendredi 15 mars\""
+ },
+ {
+  "id": "date to text 2",
+  "source": "quoin",
+  "code": "Date.ToText(#date(2024,3,15), [Format=\"d MMMM yyyy\", Culture=\"ar-EG\"])",
+  "expected": "\"15 \u0645\u0627\u0631\u0633 2024\""
  }
 ]

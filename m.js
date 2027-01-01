@@ -283,6 +283,43 @@ function hostFor(sources=[],culture){
  const textFrom=bindings['Text.From']
  bindings['Text.From']=(value,culture)=>{if(culture==null||value==null||typeof value==='string'||typeof value==='boolean')return textFrom(value);if(typeof value!=='number')throw Object.assign(Error('Unsupported culture conversion'),{hard:true});return bindings['Number.ToText'](value,null,culture)}
  mArity.set('Text.From',[1,2])
+ const need=(ok,message)=>{if(!ok)throw Error(message)}
+ const byFormat=(input,format,culture)=>{const names=style=>Array.from({length:12},(_,i)=>new Intl.DateTimeFormat(culture,{month:style}).format(new Date(2000,i,1)));const found={y:null,M:1,d:1,H:0,m:0,s:0},reads=[];let pattern=''
+  for(const token of format.match(/yyyy|MMMM|MMM|MM|M|dd|d|HH|H|mm|ss|[A-Za-z]|[^A-Za-z]+/g)??[]){
+   if(token==='yyyy'){pattern+='(\\d{4})';reads.push(['y'])}else if(token==='MMM'||token==='MMMM'){const list=names(token==='MMM'?'short':'long');pattern+='('+list.map(n=>n.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|')+')';reads.push(['M',list])}
+   else if(/^(MM?|dd?|HH?|mm|ss)$/.test(token)){pattern+=token.length===2?'(\\d\\d)':'(\\d{1,2})';reads.push([token[0]])}
+   else if(/^[A-Za-z]+$/.test(token))throw Object.assign(Error('Unsupported date format: '+format),{hard:true});else pattern+=token.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')}
+  const hit=new RegExp('^'+pattern+'$','i').exec(input.trim());need(hit,'Invalid date: '+input)
+  reads.forEach(([part,list],i)=>found[part]=list?list.findIndex(n=>n.toLowerCase()===hit[i+1].toLowerCase())+1:+hit[i+1])
+  const made=new Date(2000,0,1);made.setFullYear(found.y??2000,found.M-1,found.d);made.setHours(found.H,found.m,found.s,0);need(found.y!==null&&made.getMonth()===found.M-1&&made.getDate()===found.d&&found.H<24&&found.m<60&&found.s<60,'Invalid date: '+input);return made}
+ for(const [name,kindOfValue] of [['Date.From','date'],['Date.FromText','date'],['DateTime.From','datetime'],['DateTime.FromText','datetime'],['Time.From','time'],['Time.FromText','time']]){
+  const plain=bindings[name];if(!plain)continue
+  bindings[name]=(value,options)=>{
+   if(typeof value!=='string')return plain(value)
+   if(!value.trim())return null
+   if(options==null&&kindOfValue!=='time')return plain(value)
+   const settings=typeof options==='string'?{Culture:options}:options??{},{Culture:culture,Format:format}=settings
+   if(Object.keys(settings).some(k=>k!=='Culture'&&k!=='Format')||culture!=null&&!Object.hasOwn(cultures,culture))throw Object.assign(Error('Unsupported date options'),{hard:true})
+   if(kindOfValue==='time'){const t=/^(\d{1,2}):(\d\d)(?::(\d\d))?\s*([AP]M)?$/i.exec(value.trim());if(format||!t)return plain(value);const hour=t[4]?+t[1]%12+(/p/i.test(t[4])?12:0):+t[1];need(!t[4]||+t[1]>=1&&+t[1]<=12,'Invalid time');return bindings['#time'](hour,+t[2],+(t[3]??0))}
+   const made=format?byFormat(value,format,culture??'en-US'):parseDate(value,culture)
+   if(kindOfValue==='date')made.setHours(0,0,0,0)
+   return made}
+  mArity.set(name,[1,2])
+ }
+ for(const name of ['Date.ToText','DateTime.ToText']){
+  const plain=bindings[name]
+  bindings[name]=(value,options,culture)=>{
+   const record=options&&typeof options==='object',format=record?options.Format:options,wanted=(record?options.Culture:undefined)??culture
+   if(value==null||wanted==null||wanted==='en-US')return plain(value,options,culture)
+   const refuse=()=>{throw Object.assign(Error('Unsupported date format for '+wanted),{hard:true})}
+   if(!(value instanceof Date)||!Object.hasOwn(cultures,wanted)||record&&Object.keys(options).some(k=>k!=='Format'&&k!=='Culture'))refuse()
+   if(format==null)return localDate(value,wanted)
+   const label=(part,style)=>new Intl.DateTimeFormat(wanted+'-u-ca-gregory-nu-latn',part==='month'?{day:'numeric',month:style}:{weekday:style}).formatToParts(value).find(p=>p.type===part).value
+   const two=n=>String(n).padStart(2,'0'),parts={yyyy:()=>String(value.getFullYear()).padStart(4,'0'),MMMM:()=>label('month','long'),MMM:()=>label('month','short'),MM:()=>two(value.getMonth()+1),M:()=>String(value.getMonth()+1),dddd:()=>label('weekday','long'),ddd:()=>label('weekday','short'),dd:()=>two(value.getDate()),d:()=>String(value.getDate()),HH:()=>two(value.getHours()),H:()=>String(value.getHours()),mm:()=>two(value.getMinutes()),ss:()=>two(value.getSeconds())}
+   if(typeof format!=='string'||format.length<2)refuse()
+   return format.replace(/yyyy|MMMM|MMM|MM|M|dddd|ddd|dd|d|HH|H|mm|ss|[A-Za-z]/g,token=>parts[token]?parts[token]():refuse())}
+  mArity.set(name,[1,3])
+ }
  for(const [name,[min,max]] of mArity){
   const fn=bindings[name];if(typeof fn!=='function')continue
   bindings[name]=(...args)=>{
