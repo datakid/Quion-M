@@ -32,3 +32,13 @@ test('time parts of a datetime and percent text',()=>{
  assert.equal(value('Time.Hour(null)'),null)
  assert.equal(value('Percentage.From("12.5%")'),0.125)
 })
+
+test('dates read with a culture or format',()=>{
+ assert.equal(value('Date.From("15/03/2024","en-GB") = #date(2024,3,15)'),true)
+ assert.equal(value('Date.FromText("3/4/2024",[Culture="en-US"]) = #date(2024,3,4)'),true)
+ assert.equal(value('Date.FromText("15 03 2024",[Format="dd MM yyyy"]) = #date(2024,3,15)'),true)
+ assert.equal(value('Date.From("")'),null)
+ assert.equal(value('Time.From("12:00 AM") = #time(0,0,0)'),true)
+ assert.throws(()=>value('Date.FromText("31/02/2024",[Format="dd/MM/yyyy"])'),/Invalid date/)
+ assert.throws(()=>value('Date.From("15/03/2024","xx-XX")'),/Unsupported/)
+})

@@ -68,7 +68,12 @@ let
   {"probe decimal text 1", "quoin", "Text.From(Number.Round(10))", """10"""},
   {"probe decimal text 2", "quoin", "Text.From(2.0)", """2"""},
   {"probe decimal text 3", "quoin", "Text.From(2.5)", """2.5"""},
-  {"probe decimal text 4", "quoin", "Text.From(Number.Round(2.567, 2))", """2.57"""}
+  {"probe decimal text 4", "quoin", "Text.From(Number.Round(2.567, 2))", """2.57"""},
+  {"date text 0", "quoin", "Date.From(""15/03/2024"",""en-GB"")", "#date(2024,3,15)"},
+  {"date text 1", "quoin", "Date.FromText(""20240315"",[Format=""yyyyMMdd""])", "#date(2024,3,15)"},
+  {"date text 2", "quoin", "Date.FromText(""15-Mar-2024"",[Format=""dd-MMM-yyyy"", Culture=""en-US""])", "#date(2024,3,15)"},
+  {"date text 3", "quoin", "DateTime.From(""15/03/2024 14:05"",""en-GB"")", "#datetime(2024,3,15,14,5,0)"},
+  {"date text 4", "quoin", "Time.From(""2:05 PM"",""en-US"")", "#time(14,5,0)"}
  },
  show = (v) => try Text.FromBinary(Json.FromValue(v)) otherwise "(cannot display)",
  check = (c) => let got = try Expression.Evaluate(c{2}, #shared), pass = try got[Value] = Expression.Evaluate(c{3}, #shared) otherwise false in [Case = c{0}, Source = c{1}, Pass = pass, Actual = if got[HasError] then got[Error][Message] else show(got[Value])],
