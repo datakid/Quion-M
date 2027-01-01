@@ -61,6 +61,7 @@
   addEventListener('DOMContentLoaded', async () => {
     const choose = window.chooseBinding
     window.chooseBinding = async (path, folder = false) => {
+      if (/^https?:/i.test(path)) return choose(path, folder)
       try {
         await bind(path, folder)
       } catch (error) {

@@ -182,6 +182,16 @@ def desktop(page, base):
     page.wait_for_function("() => !error && grid.r.length === 2")
     opened = page.evaluate("window.calls.filter(c => c[0] === 'open_source').map(c => c[1])")
     assert opened == ["C:\\Data\\sales.csv"], opened
+    page.evaluate("() => { checkpoint(); query('Web', steps('Table.PromoteHeaders(Csv.Document(File.Contents(\"https://example.test/data/list.csv?k=1\")))')); openQuery(project.index) }")
+    page.locator("#mapFile", has_text="a copy of example.test/data/list.csv").wait_for()
+    page.evaluate("window.calls.length = 0")
+    with page.expect_file_chooser() as chooser:
+        page.locator("#mapFile").click()
+    chooser.value.set_files({"name": "list.csv", "mimeType": "text/csv", "buffer": b"a\n1\n"})
+    page.wait_for_function("() => q.name === 'Web' && !error && grid.r.length === 1")
+    assert not page.evaluate("window.calls.some(c => c[0] === 'open_source')")
+    page.evaluate("() => openQuery(project.queries.findIndex(x => x.name === 'Disk'))")
+    page.wait_for_function("() => q.name === 'Disk' && !runtime.pending")
     page.evaluate("exportData('CSV')")
     page.wait_for_function("() => window.savedText && window.savedText.includes('S,2')")
 
