@@ -20,3 +20,5 @@
 2026-12-30, an Arabic workbook from the owner with seven linked queries: all six results Excel had loaded to sheets matched cell for cell (totals rows aside; the seventh is connection-only). The file is not committed.
 
 2026-12-30: the owner reports that the 64-case `check.pq` passed, including counting a column that holds an error.
+
+2027-01-01: seven of the owner's workbooks, 53 queries. All 25 results loaded to sheets had the same values as Excel (14 also in the same order, 11 in a different row order). 22 more run but are not loaded to a sheet. 6 need Web.Contents, which is not supported.
