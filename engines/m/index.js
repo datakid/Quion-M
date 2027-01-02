@@ -76,7 +76,7 @@ export function parse(src){
   n.end=ts[i-1].end;depth--;return n
  }
  function sectionStarts(){if(ts[0]?.v!=='[')return ts[0]?.v==='section';let depth=0;for(let j=0;j<ts.length;j++){if(ts[j].v==='[')depth++;else if(ts[j].v===']'&&!--depth)return ts[j+1]?.v==='section'}return false}
- function section(){const attributes=()=>{if(is('['))expr()};attributes();take('section');const name=id();take(';');const members=[];while(peek().v){attributes();const shared=is('shared');if(shared)take();const at=peek(),member=id();if(members.some(m=>m.name===member))fail('Duplicate '+member,at);take('=');members.push({name:member,shared,body:expr()});take(';')}return {k:'section',name,members}}
+ function section(){const attributes=()=>{if(is('['))expr()};attributes();take('section');const name=id();take(';');const members=[];while(peek().v){attributes();const shared=is('shared');if(shared)take();const at=peek(),member=id();if(members.some(m=>m.name===member))fail('Duplicate '+member,at);take('=');const from=peek().at,body=expr(),end=ts[i-1].end;members.push({name:member,shared,body,at:from,end});take(';')}return {k:'section',name,members}}
  if(sectionStarts())return section()
  const tree=expr();if(peek().v)fail('Unexpected '+peek().v,peek());return tree
 }

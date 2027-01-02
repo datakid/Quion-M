@@ -12,3 +12,8 @@ test('section documents parse into members',()=>{
  assert.throws(()=>parse('section S; A = 1'))
  assert.throws(()=>run([{name:'Q',code:'section S; A = 1;'}]),/imported, not evaluated/)
 })
+
+test('members keep the source span of their expression',()=>{
+ const code='section S;\nshared A = 1 + 2;\nB = "x";'
+ assert.deepEqual(parse(code).members.map(m=>code.slice(m.at,m.end)),['1 + 2','"x"'])
+})
