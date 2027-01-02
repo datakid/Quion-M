@@ -91,7 +91,7 @@ async function previewResult(rev){
  try{
   const {dependencies:paths,inputs}=engine.evaluate({...request,inspect:true},hostFor(sources))
   const code=request.queries.filter(x=>paths.includes(x.name))
-  const snapshots=inputs.some(name=>['Quoin.Source','Quion.Source','File.Contents','Excel.CurrentWorkbook'].includes(name))?sources:[]
+  const snapshots=inputs.some(name=>['Quoin.Source','Quion.Source','File.Contents','Web.Contents','Excel.CurrentWorkbook'].includes(name))?sources:[]
   if(!inputs.includes('DateTime.LocalNow'))key=JSON.stringify([request.active,request.step,request.culture,code,snapshots.map(x=>{if(!sourceIds.has(x))sourceIds.set(x,++sourceCounter);return sourceIds.get(x)})])
  }catch{}
  if(key&&previewCache.has(key)){cacheHit=true;return previewCache.get(key)}

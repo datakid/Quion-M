@@ -36,7 +36,7 @@ function sourceAudit(items){
    if(n.k==='call'){
     const key=target(n.base,scope),range=host.arity.get(key)
     if(range&&(n.args.length<range[0]||n.args.length>range[1]))unknown.push(`Unsupported overload: ${key} @ ${n.base.t.at}–${n.base.t.end}`)
-    if(key==='File.Contents')paths.push({path:resolve(n.args[0],scope),step,at:n.base.t.at})
+    if(key==='File.Contents'||key==='Web.Contents')paths.push({path:resolve(n.args[0],scope),step,at:n.base.t.at})
    }
    for(const key of ['left','right','body','base','index','test','yes','no','alt','handler'])walk(n[key],scope,step)
    for(const arg of n.args||(n.k==='{'?n.items:[]))walk(arg,scope,step)
